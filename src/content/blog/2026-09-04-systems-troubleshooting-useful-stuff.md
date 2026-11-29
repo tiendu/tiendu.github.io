@@ -2,10 +2,12 @@
 title: "Linux, But Only the Useful Stuff"
 date: 2026-09-04
 updatedDate: 2026-11-29
-description: "Linux troubleshooting field notes: quick diagnostics for CPU, memory, storage, stuck processes, systemd services, and container limits, with commands and annotated output."
+description: "Linux troubleshooting field notes for CPU, memory, storage, processes, services and container limits, plus a compact Windows / PowerShell 7 reference."
 topic: "Field Notes"
 keywords:
   - "Linux"
+  - "Windows"
+  - "PowerShell"
   - "troubleshooting"
   - "CPU"
   - "memory"
@@ -22,7 +24,7 @@ pinned: true
 ---
 Linux troubleshooting notes for when something is slow, stuck, or broken. Find the symptom, run a few checks, and follow the evidence.
 
-Commands assume Linux. Replace example PIDs (`1234`), paths (`/var/log`), units (`app.service`) and container names (`app`) with your own. Some commands need root privileges or additional packages, especially `sysstat`, `lsof` and `strace`. All sample outputs are illustrative.
+Commands assume Linux unless otherwise noted. A short Windows / PowerShell 7 section follows the Linux diagnostics. Replace example PIDs (`1234`), paths (`/var/log`), units (`app.service`) and container names (`app`) with your own. Some commands need root privileges or additional packages, especially `sysstat`, `lsof` and `strace`. All sample outputs are illustrative.
 
 ## Start here: quick diagnosis
 
@@ -493,6 +495,81 @@ cat /proc/self/limits
 `/proc/self/limits` describes the process reading it, not the affected service. Inspect `/proc/<pid>/limits` for that process when relevant. Collect the same metrics and logs over comparable intervals. Look for the smallest condition that separates the working case from the failing one, then reproduce it in a controlled environment rather than increasing production load blindly.
 
 Choose a reversible mitigation when possible, record each change, and verify recovery by repeating the original user operation. A green service status is not enough.
+
+## Windows / PowerShell 7
+
+Same problems, different tools. Run these from `pwsh` on the affected Windows host. Some checks need an elevated shell; performance counter names below assume English Windows.
+
+### CPU, memory, storage and processes
+
+```powershell
+Get-Uptime
+Get-Volume | Select-Object DriveLetter, HealthStatus, SizeRemaining, Size
+Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 10
+Get-CimInstance Win32_Process -Filter 'ProcessId=1234' |
+    Select-Object ProcessId, ParentProcessId, CommandLine
+```
+
+```powershell
+Get-Counter @(
+    '\Processor(_Total)\% Processor Time'
+    '\Memory\Available MBytes'
+    '\Memory\Committed Bytes'
+    '\Memory\Commit Limit'
+    '\Memory\Pages Input/sec'
+    '\PhysicalDisk(*)\Avg. Disk sec/Transfer'
+) -SampleInterval 1 -MaxSamples 5
+```
+
+- `Get-Process` reports cumulative CPU seconds, not current CPU utilization. Working set includes shared resident pages; a large working set alone does not prove a leak.
+- Compare committed memory with the commit limit. Sustained page reads and low available memory can indicate pressure, but page reads also include file-backed pages.
+- Disk latency is in seconds: `0.020` means 20 ms. Compare against a healthy interval and the storage workload.
+
+### Services, listeners and logs
+
+```powershell
+Get-Service app
+Get-CimInstance Win32_Service -Filter "Name='app'" |
+    Select-Object State, StartName, PathName, ProcessId, ExitCode
+Get-NetTCPConnection -State Listen |
+    Select-Object LocalAddress, LocalPort, OwningProcess
+Test-NetConnection 127.0.0.1 -Port 8080
+Get-Process -Id 1234
+```
+
+```powershell
+Get-WinEvent -FilterHashtable @{
+    LogName   = 'System', 'Application'
+    StartTime = (Get-Date).AddMinutes(-30)
+    Level     = 1, 2, 3
+} | Select-Object TimeCreated, ProviderName, Id, Message
+
+Get-Content C:\logs\app.log -Tail 100 -Wait
+```
+
+A running service is not a health check. If the program works interactively but fails as a service, compare the service account, environment, working directory, ACLs and Session 0 isolation. Inspect unfiltered events if warnings and errors alone do not explain the failure.
+
+```powershell
+whoami /all
+Get-Acl C:\logs\app.log
+icacls C:\logs\app.log
+Get-NetIPConfiguration
+Get-NetRoute
+Resolve-DnsName example.com
+```
+
+### Windows containers
+
+```powershell
+docker stats --no-stream
+docker inspect app
+docker logs --tail 100 app
+Get-Service hns, vmcompute
+hnsdiag list networks
+hnsdiag list endpoints
+```
+
+On Windows container hosts with Host Networking Service (HNS) and `hnsdiag` available, compare Docker's network configuration with the actual HNS networks and endpoints. A container may exist without a working network attachment. Check the listener, address, route and actual request before blaming the application.
 
 ## Useful distinctions to remember
 
