@@ -1,9 +1,9 @@
 ---
-title: "Systems Troubleshooting, But Only the Useful Stuff"
+title: "Linux, But Only the Useful Stuff"
 date: 2026-09-04
-updatedDate: 2026-11-27
+updatedDate: 2026-11-29
 description: "Linux troubleshooting field notes: quick diagnostics for CPU, memory, storage, stuck processes, systemd services, and container limits, with commands and annotated output."
-topic: "Systems & Reliability"
+topic: "Field Notes"
 keywords:
   - "Linux"
   - "troubleshooting"
@@ -472,6 +472,27 @@ Before restarting, capture the timestamp, relevant logs, process/thread state, r
 Restarting can be the correct mitigation. It is not evidence of the root cause. Prefer a controlled service stop or SIGTERM when appropriate; SIGKILL gives the process no opportunity to clean up.
 
 After mitigation, repeat the **actual failing operation** and watch for recurrence.
+
+## Intermittent failures and the first few minutes
+
+When the system is actively failing, establish the affected user operation and its blast radius before changing things. Record the time, release and affected nodes. Assign someone to coordinate changes if several people are involved. Preserve evidence when safe; do not delay an urgent mitigation simply to collect more logs.
+
+For a failure that only happens sometimes, compare the same operation on a healthy and an unhealthy instance. Keep as many variables fixed as possible: request, version, concurrency, node, route, dependency and time window. A useful starting fingerprint on each Linux host:
+
+```bash
+date -u +%FT%TZ
+uname -r
+uptime
+free -h
+df -h
+df -i
+ip route
+cat /proc/self/limits
+```
+
+`/proc/self/limits` describes the process reading it, not the affected service. Inspect `/proc/<pid>/limits` for that process when relevant. Collect the same metrics and logs over comparable intervals. Look for the smallest condition that separates the working case from the failing one, then reproduce it in a controlled environment rather than increasing production load blindly.
+
+Choose a reversible mitigation when possible, record each change, and verify recovery by repeating the original user operation. A green service status is not enough.
 
 ## Useful distinctions to remember
 

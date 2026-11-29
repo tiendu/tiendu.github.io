@@ -1,8 +1,9 @@
 ---
 title: "The Platypus Problem: Behavior First, Behavior Only"
 date: 2026-03-08
+updatedDate: 2026-11-29
 description: "Categories cannot reliably predict capability. Extensible software grows by composing behavioral contracts instead of freezing incomplete knowledge into inheritance hierarchies."
-topic: "Software Engineering"
+topic: "Engineering"
 keywords:
   - "behavior-first design"
   - "capability-oriented design"
@@ -352,6 +353,30 @@ class Withdrawable(Protocol):
 The account remains a concrete object. Its identity still exists. Its state still matters. Its invariants still hold. None of that requires callers to depend on a taxonomic hierarchy.
 
 Nouns may describe the domain. Verbs can structure the architecture.
+
+In Python, these choices are independent. A dataclass can describe a value, a plain class can manage state, and a protocol can describe the part of either object that a consumer needs. For example:
+
+```python
+from dataclasses import dataclass
+from typing import Protocol
+
+
+@dataclass(frozen=True)
+class PaymentRequest:
+    order_id: str
+    amount_cents: int
+    currency: str
+
+
+class PaymentSender(Protocol):
+    def send(self, request: PaymentRequest) -> None: ...
+
+
+def submit(sender: PaymentSender, request: PaymentRequest) -> None:
+    sender.send(request)
+```
+
+`submit` does not need to know which class implements `send`. Compose the concrete sender at the application boundary. The dataclass generates convenient value-like methods; it does not make payment validation, authorization or idempotency automatic. Those remain part of the real behavioral contract. Python type checkers can check structural compatibility, but matching signatures alone do not prove that two implementations behave alike.
 
 ## Behavior Is More Than a Method Name
 

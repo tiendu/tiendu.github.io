@@ -1,9 +1,9 @@
 ---
 title: "Bash, But Only the Useful Stuff"
 date: 2025-11-20
-updatedDate: 2026-11-27
+updatedDate: 2026-11-29
 description: "Bash field notes: practical parameter expansion, quoting, arrays, pattern matching, redirection, error handling, and debugging recipes using native shell features."
-topic: "Systems & Reliability"
+topic: "Field Notes"
 keywords:
   - "Bash"
   - "Linux"
@@ -636,6 +636,23 @@ Save scripts as UTF-8 without BOM and with LF line endings. `bash script.sh` cho
 | `wait -n -p var` | 5.1 |
 
 macOS commonly ships Bash 3.2. A newer Bash installed separately is not necessarily the interpreter invoked by your script. GNU and BSD tool differences are a separate issue.
+
+## Process text with sed and awk
+
+For a file that may be larger than memory, let a stream processor do the work. Use `sed` to change or select lines and `awk` when the fields or values matter.
+
+```bash
+sed -n '1,10p' file.txt                  # select a range
+sed 's/foo/bar/g' file.txt               # replace without modifying the input
+sed -n 's/foo/bar/p' file.txt            # print only lines where substitution succeeded
+awk -F '\t' '{print $1, $3}' data.tsv     # select two tab-separated fields
+awk '!seen[$0]++' file.txt               # deduplicate, preserving input order
+awk '{sum[$1]+=$2} END {for (k in sum) print k, sum[k]}' file.txt | sort
+```
+
+The last example expects whitespace-separated keys and numeric values. `awk` does not guarantee associative-array iteration order; `sort` makes the output reproducible. Deduplication and aggregation keep their keys in memory, so they are not constant-memory operations.
+
+`sed` prints its pattern space automatically unless `-n` is used. Adding `p` without `-n` can print a matching line twice. Prefer single quotes around the program and pass a shell value with `awk -v name="$value"` instead of interpolating it into the program. For CSV with quoted delimiters or structured formats, use a parser rather than splitting on commas.
 
 ## When not to use Bash
 

@@ -80,15 +80,24 @@ version-pinned CDN *only if the post contains diagrams*. When JavaScript or the
 CDN is unavailable, readers see the original source rather than an empty box.
 This avoids adding new build dependencies to the GitHub Pages workflow.
 
-Place Markdown posts in `src/content/blog/`. Use descriptive source filenames and
-this frontmatter format:
+Place published Markdown posts in `src/content/blog/`. Keep unpublished posts,
+unfinished drafts, and original versions of merged articles in the root
+`archived/` directory, outside Astro's content collection. Archived files remain
+in the public Git repository but are not part of the built website.
+
+Use one of three public topics: `Engineering`, `Field Notes`, or `Essays`.
+Keep existing article URLs when revising titles. For merged articles, a static
+HTML redirect in `public/` can preserve the old URL without adding an article
+back to the collection.
+
+Use descriptive source filenames and this frontmatter format:
 
 ```yaml
 ---
 title: "Diagnosing Intermittent Production Failures: An SRE Playbook"
 date: 2026-02-23
 description: "A specific one- or two-sentence summary of the problem and what the article teaches."
-topic: "Reliability & Operations"
+topic: "Field Notes"
 keywords:
   - "SRE"
   - "production debugging"

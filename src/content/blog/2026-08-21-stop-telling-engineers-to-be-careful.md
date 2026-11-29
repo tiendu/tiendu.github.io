@@ -1,8 +1,9 @@
 ---
 title: "Stop Telling Engineers to Be Careful"
 date: 2026-08-21
+updatedDate: 2026-11-29
 description: "What poka-yoke and jidoka from manufacturing taught me about guardrails, containment, and building systems that do not depend on perfect human attention."
-topic: "Systems & Reliability"
+topic: "Engineering"
 keywords:
   - "reliability engineering"
   - "poka-yoke"
@@ -412,6 +413,14 @@ None of this removes people from engineering or operations. Quite the opposite.
 I want engineers spending their attention on the things humans are good at: understanding ambiguous failures, making trade-offs, correlating weak signals, deciding what changed, and improving the design afterward.
 
 I do not want them spending that attention remembering that command number 47 in a runbook must never be executed from one particular terminal.
+
+## Test the failure boundary
+
+A guardrail is only useful if it still works when something goes wrong. Start with a real user journey, such as uploading a file, queuing a job, running a worker and publishing a result. At each important boundary, ask what happens if the next operation fails.
+
+Kill the worker halfway through a test job. Does a partial output become visible as a successful result? Can a retry duplicate work? Can another worker recover the job? Can a user see that it failed, and can an operator determine where it failed? Exercise those cases in a controlled test environment, not on live user data.
+
+When a production failure teaches us something reproducible, turn it into a regression test where practical. The test becomes part of the system's memory. It should protect the failure behavior we care about rather than merely improve a coverage number.
 
 ## Prevent, contain, then learn
 

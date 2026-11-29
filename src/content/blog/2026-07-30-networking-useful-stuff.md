@@ -3,7 +3,7 @@ title: "Networking, But Only the Useful Stuff"
 date: 2026-07-30
 updatedDate: 2026-11-27
 description: "Networking field notes: diagnose DNS, routing, TCP, TLS, NAT, firewalls and cloud connectivity with practical commands, packet captures and cross-platform tips."
-topic: "Systems & Reliability"
+topic: "Field Notes"
 keywords:
   - "networking"
   - "IP"

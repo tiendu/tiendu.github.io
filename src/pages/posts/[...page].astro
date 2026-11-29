@@ -58,8 +58,8 @@ const {
 const pageTitle = currentPage === 1 ? "Posts" : `Posts — Page ${currentPage}`;
 const pageDescription =
   currentPage === 1
-    ? "Field notes, engineering references, and lessons from systems that failed."
-    : `Page ${currentPage} of the complete notes archive.`;
+    ? "Things I've built, things I've learned, and things I've been thinking about."
+    : `Page ${currentPage} of the published notes.`;
 const pageRoute = (page: number) => (page === 1 ? "/posts/" : `/posts/${page}/`);
 ---
 <SystemPageLayout

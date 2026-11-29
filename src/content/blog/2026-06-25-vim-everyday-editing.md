@@ -1,9 +1,9 @@
 ---
-title: "Vim: Everyday Editing"
+title: "Vim, But Only the Useful Stuff"
 date: 2026-06-25
 updatedDate: 2026-11-27
 description: "A practical guide to everyday Vim editing: navigating text, composing commands, repeating changes, working with multiple files, and using the shell."
-topic: "Systems & Reliability"
+topic: "Field Notes"
 keywords:
   - "Vim"
   - "text editor"

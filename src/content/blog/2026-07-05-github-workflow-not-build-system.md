@@ -1,8 +1,9 @@
 ---
-title: "Your GitHub Workflow Is Not Your Build System"
+title: "Your CI Is Not Your Build System"
 date: 2026-07-05
+updatedDate: 2026-11-29
 description: "Why CI/CD workflows should orchestrate builds and environment selection instead of containing build, test, configuration, packaging, and deployment logic."
-topic: "Systems & Reliability"
+topic: "Engineering"
 keywords:
   - "CI/CD"
   - "GitHub Actions"
@@ -583,6 +584,33 @@ make ci
 ```
 
 That does not make the local machine identical to GitHub Actions. It does make the build implementation reusable.
+
+---
+
+### What belongs in Make, just, or a script?
+
+Use Make when the dependency graph and file timestamps matter. A `justfile` is fine when all you need is a named command with arguments. Use either as a thin command menu if the project already has one. Put retries, cleanup, argument parsing and substantial control flow in a script or a language suited to the problem. There is no need to introduce another task runner merely to wrap an existing command.
+
+### Moving the same build to Jenkins
+
+The same interface can be called from a Jenkins declarative pipeline:
+
+```groovy
+pipeline {
+    agent any
+    stages {
+        stage('CI') {
+            steps {
+                sh 'make ci'
+            }
+        }
+    }
+}
+```
+
+This assumes a compatible Unix agent with the repository checked out and the required tools installed. Secrets, agent selection, triggers and permissions still need to be configured in the new CI system. Run both providers against the same commits before switching branch protection; deliberately fail a test as well as checking successful runs. Verify artifacts and any deployment paths separately. Only retire the old workflow after the behavior you depend on has survived the migration.
+
+The point is not that Jenkins is better. The point is that changing CI should not require writing the build again.
 
 ---
 

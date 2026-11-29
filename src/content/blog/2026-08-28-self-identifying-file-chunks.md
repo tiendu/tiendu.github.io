@@ -2,7 +2,7 @@
 title: "Let the Chunk Tell You Where It Belongs"
 date: 2026-08-28
 description: "A small reliability idea for resumable file transfers: encode chunk position in chunk size so surviving bytes remain useful even when progress metadata disappears."
-topic: "Systems & Reliability"
+topic: "Engineering"
 keywords:
   - "file transfer"
   - "chunked download"

@@ -3,7 +3,7 @@ title: "I Built an IPAM Proxy for Docker on Windows. Then I Found HNS."
 date: 2026-11-19
 updatedDate: 2026-11-27
 description: "I built an IPAM proxy for Windows containers, discovered native HNS allocation, and brought the proxy back when multiple prefixes exposed an address reservation problem. The eventual fix was two HNS flags."
-topic: "Systems & Reliability"
+topic: "Engineering"
 keywords:
   - "Windows"
   - "Docker"

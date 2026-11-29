@@ -2,7 +2,7 @@
 title: "Building a Windows VM I Can Debug"
 date: 2026-10-13
 description: "Notes from automating Windows setup: boot prompts, early drivers, large uploads, and returning to the desktop for debugging."
-topic: "Systems & Reliability"
+topic: "Engineering"
 keywords:
   - "Windows"
   - "QEMU"
