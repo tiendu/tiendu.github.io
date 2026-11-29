@@ -67,3 +67,6 @@ urlSlug: "before-i-forget"
 26. Where did I come from? Where am I going? How long have I got? You can wonder about these things without demanding an answer before you live.
 
 27. Live. Not every day needs a purpose, a lesson, or something to show for it. Sometimes being alive is enough.
+
+28. You cannot live without the current, but you need not surrender yourself to it. Accept the world around you without allowing it to decide everything for you.
+
