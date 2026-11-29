@@ -1,8 +1,8 @@
 ---
-title: "Linux, But Only the Useful Stuff"
+title: "Systems, But Only the Useful Stuff"
 date: 2026-09-04
 updatedDate: 2026-11-29
-description: "Linux troubleshooting field notes for CPU, memory, storage, processes, services and container limits, plus a compact Windows / PowerShell 7 reference."
+description: "Systems troubleshooting field notes for CPU, memory, storage, processes, services and containers on Linux and Windows, with practical shell and PowerShell 7 diagnostics."
 topic: "Field Notes"
 keywords:
   - "Linux"
@@ -22,9 +22,9 @@ keywords:
 urlSlug: "systems-troubleshooting-useful-stuff"
 pinned: true
 ---
-Linux troubleshooting notes for when something is slow, stuck, or broken. Find the symptom, run a few checks, and follow the evidence.
+Systems troubleshooting notes for when something is slow, stuck, or broken. Find the symptom, run a few checks, and follow the evidence.
 
-Commands assume Linux unless otherwise noted. A short Windows / PowerShell 7 section follows the Linux diagnostics. Replace example PIDs (`1234`), paths (`/var/log`), units (`app.service`) and container names (`app`) with your own. Some commands need root privileges or additional packages, especially `sysstat`, `lsof` and `strace`. All sample outputs are illustrative.
+Most examples use Linux. For Windows, see the Windows / PowerShell 7 section below. Replace example PIDs (`1234`), paths (`/var/log`), units (`app.service`) and container names (`app`) with your own. Some commands need root privileges or additional packages, especially `sysstat`, `lsof` and `strace`. All sample outputs are illustrative.
 
 ## Start here: quick diagnosis
 

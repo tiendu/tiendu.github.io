@@ -1,8 +1,8 @@
 ---
 title: "Networking, But Only the Useful Stuff"
 date: 2026-07-30
-updatedDate: 2026-11-27
-description: "Networking field notes: diagnose DNS, routing, TCP, TLS, NAT, firewalls and cloud connectivity with practical commands, packet captures and cross-platform tips."
+updatedDate: 2026-11-29
+description: "Networking field notes: diagnose DNS, routing, TCP, TLS, NAT, firewalls and cloud connectivity with practical commands, packet captures and Windows / PowerShell 7 diagnostics."
 topic: "Field Notes"
 keywords:
   - "networking"
@@ -22,12 +22,13 @@ keywords:
   - "Linux"
   - "troubleshooting"
   - "PowerShell"
+  - "Windows"
 urlSlug: "networking-useful-stuff"
 pinned: true
 ---
 Networking notes for when a connection fails, a route looks wrong, or a service cannot reach another machine. Start from the failing client and find the last thing that worked.
 
-Commands assume Linux unless noted. Replace the example addresses, interfaces, ports and names with your own. `example.com` and the public-looking IPs in `192.0.2.0/24`, `198.51.100.0/24` and `203.0.113.0/24` are documentation examples, not test endpoints. All sample outputs and packet captures are illustrative. Some tools need installation or elevated privileges.
+Most examples use Linux. For Windows, see the Windows / PowerShell 7 section below; the final command reference also covers macOS. Replace the example addresses, interfaces, ports and names with your own. `example.com` and the public-looking IPs in `192.0.2.0/24`, `198.51.100.0/24` and `203.0.113.0/24` are documentation examples, not test endpoints. All sample outputs and packet captures are illustrative. Some tools need installation or elevated privileges.
 
 ## Start here: quick diagnosis
 
@@ -529,6 +530,143 @@ mtr -rw -c 10 api.example.com
 - TCP traceroute to the actual service port can be more relevant than default UDP probes, but the paths need not be identical.
 
 If throughput rather than connectivity is the problem, use `ss -ti` for TCP details such as RTT, retransmissions and congestion window, and `ip -s link` for interface counters. Use `iperf3` only against a cooperating endpoint you control or are authorized to test; a throughput test creates traffic and can affect production.
+
+## Windows / PowerShell 7
+
+Same packet, different tools. Run these from `pwsh` on the affected Windows machine, not from a Linux shell in WSL. The networking cmdlets come from Windows modules, not PowerShell itself; availability depends on the Windows version and installed features. If a module does not load in PowerShell 7, try the relevant checks in Windows PowerShell (`powershell.exe`). Some checks need an elevated shell.
+
+### Interfaces, addresses and routes
+
+```powershell
+Get-NetAdapter
+Get-NetIPConfiguration
+Get-NetIPAddress -AddressFamily IPv4
+Get-NetRoute -AddressFamily IPv4
+Get-NetIPInterface -AddressFamily IPv4 |
+    Select-Object InterfaceIndex, InterfaceAlias, InterfaceMetric, NlMtu
+Find-NetRoute -RemoteIPAddress 10.20.3.20
+Get-NetNeighbor -AddressFamily IPv4
+```
+
+`Find-NetRoute` shows the local address and route Windows selects for a destination. For competing routes, compare prefix length first, then route and interface metrics. Check the selected source address too: a VPN, secondary NIC or virtual adapter can change the path even when the destination stays the same.
+
+```powershell
+Test-NetConnection 10.20.3.20 -DiagnoseRouting -InformationLevel Detailed
+Get-NetAdapterStatistics
+```
+
+Routing diagnostics show a local decision, not successful delivery. Rising interface errors or discards deserve investigation; compare counter deltas rather than totals since boot.
+
+### DNS, TCP and HTTPS
+
+```powershell
+Get-DnsClientServerAddress
+Get-DnsClientNrptPolicy -Effective
+Resolve-DnsName api.example.com -Type A -DnsOnly
+Resolve-DnsName api.example.com -Type AAAA -DnsOnly
+[System.Net.Dns]::GetHostAddresses('api.example.com')
+Test-NetConnection api.example.com -Port 443 -InformationLevel Detailed
+curl.exe -v --connect-timeout 5 https://api.example.com/
+```
+
+Use `Resolve-DnsName -Server` with the address of an expected resolver to compare DNS answers. NRPT (Name Resolution Policy Table) can direct particular namespaces to different resolvers, which matters with split DNS and VPNs. A direct DNS query and the application's normal lookup are not necessarily equivalent.
+
+In `Test-NetConnection`, look at `RemoteAddress`, `SourceAddress`, `InterfaceAlias` and `TcpTestSucceeded`. A failed ICMP ping does not imply a failed TCP connection. A successful TCP test does not establish TLS or HTTP health.
+
+Use `curl.exe` explicitly for native curl options, rather than relying on shell aliases. For a direct connection (where policy permits), to test a specific address while preserving the HTTP hostname and TLS SNI, use `curl.exe --resolve api.example.com:443:203.0.113.42 -v https://api.example.com/` (replace the documentation address). Do not disable certificate verification to make the test pass.
+
+### Listeners, processes and the firewall
+
+On the server:
+
+```powershell
+Get-NetTCPConnection -State Listen -LocalPort 8080 |
+    Select-Object LocalAddress, LocalPort, OwningProcess
+Get-NetTCPConnection -LocalPort 8080 |
+    Group-Object State | Select-Object Name, Count
+Get-NetUDPEndpoint
+Get-Process -Id 1234
+Test-NetConnection 127.0.0.1 -Port 8080
+```
+
+An IPv4 listener on `127.0.0.1` is local only; one on `0.0.0.0` listens on all local IPv4 addresses. Compare the loopback test with a test to the server's actual address and repeat it from the remote client. Replace `1234` with the listener's `OwningProcess`.
+
+```powershell
+Get-NetConnectionProfile
+Get-NetFirewallProfile -PolicyStore ActiveStore |
+    Select-Object Name, Enabled, DefaultInboundAction, DefaultOutboundAction
+Get-NetFirewallRule -PolicyStore ActiveStore -Enabled True -Direction Inbound |
+    Select-Object DisplayName, Profile, Action
+```
+
+Inspect the port, address and application filters of a relevant rule rather than trusting its display name:
+
+```powershell
+$rule = Get-NetFirewallRule -PolicyStore ActiveStore -DisplayName 'App rule'
+$rule | Get-NetFirewallPortFilter
+$rule | Get-NetFirewallAddressFilter
+$rule | Get-NetFirewallApplicationFilter
+```
+
+Replace `App rule` with the actual rule name as displayed. Check its profile and applicable block rules, as well as upstream cloud security rules. Do not turn off the firewall to diagnose a port.
+
+### Proxies, VPNs and MTU
+
+```powershell
+Get-ChildItem Env: | Where-Object Name -Match '^(http|https|all|no)_proxy$'
+netsh.exe winhttp show proxy
+Get-NetIPInterface | Select-Object InterfaceAlias, AddressFamily, NlMtu, InterfaceMetric
+tracert.exe -d 10.20.3.20
+ping.exe -4 -n 3 -f -l 1472 10.20.3.20
+```
+
+WinHTTP proxy settings, per-user proxy settings and application environment variables can differ. Inspect the configuration used by the failing process, including the service account if applicable. Redact credentials from proxy output.
+
+The ping example sends an IPv4 packet of 1500 bytes, assuming standard IP and ICMP headers, with fragmentation prohibited. Reduce the payload to investigate a suspected MTU problem. As on Linux, missing ICMP replies are not proof of an MTU issue.
+
+### Observe the packets
+
+On supported Windows versions, Packet Monitor (`pktmon`) can capture traffic at multiple components of the Windows networking stack. Run from an elevated shell. Check for an existing capture first and only capture traffic you are authorized to inspect.
+
+```powershell
+pktmon status
+pktmon filter list
+pktmon list
+# In a dedicated diagnostic session, after checking existing filters:
+pktmon start --capture --pkt-size 128 --file-name nettrace.etl
+# Reproduce the failed request once, then stop the capture.
+pktmon stop
+pktmon etl2pcap nettrace.etl --out nettrace.pcapng
+```
+
+Open the capture in Wireshark. Existing Packet Monitor filters can affect what is collected. The same packet may appear more than once at different components; do not mistake every duplicate for a TCP retransmission. A truncated capture may omit application data. Captures can still contain sensitive information. See the [Packet Monitor documentation](https://learn.microsoft.com/en-us/windows-server/networking/technologies/pktmon/pktmon) for version-specific options and drop diagnostics.
+
+### Windows containers: Docker, HNS and endpoints
+
+On a Windows container host, Docker's network configuration is only one view. Host Networking Service (HNS) manages networks, endpoints and policies, while Host Compute Service (HCS) participates in attaching containers to them.
+
+```powershell
+docker network ls
+docker network inspect nat
+docker inspect --format '{{json .NetworkSettings.Networks}}' app
+Get-Service hns, vmcompute
+hnsdiag list networks
+hnsdiag list endpoints
+Get-NetNat
+# Inside the affected Windows container, if ipconfig.exe is available:
+docker exec app ipconfig /all
+```
+
+Replace `nat` and `app` with the actual network and container. `hnsdiag` and the relevant services must be available on the host; `Get-NetNat` shows WinNAT configuration, not every HNS forwarding or NAT policy. A Linux container running through WSL or a VM has a different networking stack.
+
+| Observation | Next check |
+|---|---|
+| Container exists but cannot reach its gateway | Endpoint attachment, subnet, gateway and virtual switch |
+| Container can reach its subnet but not external addresses | Routes, outbound NAT policy and upstream firewall |
+| Host reaches a service but container cannot | Container DNS, source address, endpoint policy and routes |
+| Published port is unreachable | Listener, port mapping, HNS policy and host/cloud firewall |
+
+Do not delete HNS networks or restart HNS as a first diagnostic step; these can disrupt other workloads. See [Windows container networking](https://learn.microsoft.com/en-us/virtualization/windowscontainers/container-networking/architecture) for the underlying model. For CPU, memory, services and event logs, see the companion [systems notes](/2026/09/04/systems-troubleshooting-useful-stuff.html).
 
 ## Linux, macOS and Windows quick reference
 
