@@ -1,13 +1,13 @@
 ---
 import SystemPageLayout from "../../layouts/SystemPageLayout.astro";
 
-const games = [
-  { title: "BLACKJACK", href: "/games/blackjack/", type: "CARD GAME" },
+const games = ([
+  { title: "BLACKJACK", href: "/games/blackjack/", type: "CARD GAME", draft: true },
   { title: "SIX", href: "/games/six/", type: "DICE SURVIVAL" },
   { title: "MINES", href: "/games/mines/", type: "PUZZLE" },
   { title: "NUMBER", href: "/games/number/", type: "PARTY" },
-  { title: "WISP", href: "/games/wisp/", type: "MAZE CHASE" },
-] as const;
+  { title: "WISP", href: "/games/wisp/", type: "MAZE CHASE", draft: true },
+] as const).filter((game) => import.meta.env.DEV || !("draft" in game && game.draft));
 ---
 <SystemPageLayout
   title="Games"
