@@ -7,6 +7,7 @@ import { directionGlyph, materialGlyphAt, MATERIAL_GLYPHS,
   mixColor, mixMembraneColor, rgba, setFont } from "./glyphs.mjs";
 import { clamp, invLerp, lerp, rotate, smoothstep } from "./math.mjs";
 import { drawRadialInterior, drawRadialMargin, drawManubrium } from "./radial-bell.mjs";
+import { bellOptics } from "./optics.mjs";
 
 // Pigment belongs to the membrane, not to separate outlined organs or blobs.
 // The lower margin has an irregular, vertically varying wash of coral tissue.
@@ -233,6 +234,7 @@ export function drawBell(frame, jelly, time) {
       const rimGap = nearMargin ? rimV - v : 1;
       const pigment = marginalPigmentAt(u, rimGap, jelly.pulse, jelly.anatomyPhase);
       const membraneDepth = clamp(profileGap / Math.max(0.075, silhouette * 0.68), 0, 1);
+      const optical = bellOptics(u, v, silhouette, jelly.pulse);
 
       const { crownGlow, warmZone, lowerGlass, internal, fineGrain } = sample;
       const centerGlass = Math.max(0, 1 - absU / Math.max(0.17, profile)) * sample.centerFactor;
@@ -266,7 +268,7 @@ export function drawBell(frame, jelly, time) {
       // glass stays porous, while crown highlights remain softly granular.
       if (lerp(sample.grain, fineGrain, 0.32) > poreThreshold) continue;
 
-      const materialOpacity = lerp(1.12, 0.82, lowerGlass);
+      const materialOpacity = lerp(1.12, 0.82, lowerGlass) * optical.opacity;
       const pulseLight = 1 + jelly.pulse * (1 - lowerGlass) * 0.06;
       const alpha =
         (0.34 + tissueDensity * 0.54)
@@ -281,7 +283,7 @@ export function drawBell(frame, jelly, time) {
       const warmth = smoothstep(clamp(warmZone * 0.9 + pigment * 1.22, 0, 1));
       const crown = crownGlow * (0.65 + sample.glyph * 0.35);
       // Diffuse emission follows the membrane depth, not a separate halo.
-      const fluorescence = membraneDepth * (0.035 + 0.055 * centerGlass);
+      const fluorescence = membraneDepth * (0.025 + 0.040 * centerGlass) + optical.scatter;
       // Static pigment channels and reactive light share the existing marks.
       // Light changes colour and opacity, never the pore pattern or geometry.
       const wave = jelly.light?.flashAt?.(u, v) ?? 0;

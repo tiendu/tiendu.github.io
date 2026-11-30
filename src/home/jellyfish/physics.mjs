@@ -1,5 +1,6 @@
 import { hypot2, TAU } from "./math.mjs";
 import { exceedsRelativeMotion, relaxTrail } from "./repair.mjs";
+import { spatialBend } from "./spatial-bend.mjs";
 
 export class VerletChain {
   constructor({
@@ -191,6 +192,9 @@ export class VerletChain {
       this.y[i + 1] += (targetY - nextY) * this.bendLimitStiffness;
       incoming = Math.atan2(this.y[i + 1] - y, this.x[i + 1] - x);
     }
+    if (this.z) for (let i = 1; i < this.count - 1; i++) {
+      spatialBend(this, i, this.maxBendAngle, this.bendLimitStiffness);
+    }
   }
 
   #limitVelocityHistory() {
@@ -340,7 +344,8 @@ export class VerletChain {
       const ax = this.x[i] - this.x[i - 1], ay = this.y[i] - this.y[i - 1];
       const bx = this.x[i + 1] - this.x[i], by = this.y[i + 1] - this.y[i];
       const turn = Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
-      if (!Number.isFinite(turn) || Math.abs(turn) > bendLimit) return true;
+      if (!Number.isFinite(turn) || Math.abs(turn) > bendLimit
+        || (this.z && bendLimit < Math.PI && spatialBend(this, i, bendLimit))) return true;
       total += turn;
       if (Math.abs(total) > totalLimit) return true;
     }

@@ -75,6 +75,8 @@ export function stepRibbon(item, dt, sample, rootRoll) {
   if (!(dt > 0) || !Number.isFinite(dt)) return;
   const state = item.surface ?? initRibbon(item);
   const { rest, roll, omega, next } = state, chain = item.chain;
+  const flowU = state.flowU ??= new Float64Array(chain.count);
+  const flowV = state.flowV ??= new Float64Array(chain.count);
   const h = Math.min(dt, 1 / 30), last = roll.length - 1;
   const damping = Math.exp(-2.4 * h);
   const anchor = rootRoll ?? rest[0];
@@ -85,6 +87,7 @@ export function stepRibbon(item, dt, sample, rootRoll) {
   for (let i = 1; i <= last; i++) {
     const t = i / last, a = roll[i];
     const { u, v } = crossFlow(chain, i, h, sample(chain.x[i], chain.y[i], t));
+    flowU[i] = u; flowV[i] = v;
     const c = Math.cos(a), s = Math.sin(a);
     const parallel = c * u + s * v, normal = -s * u + c * v;
     const torque = clamp(parallel * normal * 0.035, -3.8, 3.8) * smoothstep(t * 4);
@@ -107,7 +110,7 @@ export function stepRibbon(item, dt, sample, rootRoll) {
   for (let i = 1; i <= last; i++) omega[i] = clamp((next[i] - roll[i]) / h, -1.6, 1.6);
   roll.set(next);
   if (item.frill) stepFrill(item, h, i => {
-    const { u, v } = crossFlow(chain, i, h, sample(chain.x[i], chain.y[i], i / last));
+    const u = flowU[i], v = flowV[i];
     const c = Math.cos(roll[i]), s = Math.sin(roll[i]);
     return { u: u * c + v * s, v: -u * s + v * c };
   });
@@ -115,10 +118,11 @@ export function stepRibbon(item, dt, sample, rootRoll) {
 
 // Painter's algorithm on small depth bins. Coalesce neighboring links in
 // each bin to preserve mask continuity and avoid a Canvas save per glyph.
-export function trailRuns(jelly) {
+export function trailRuns(jelly, include = () => true) {
   const binSize = Math.max(1.5, jelly.baseSize * 0.012);
   const bins = new Map();
   const append = (parent, item, branch) => {
+    if (!include(item)) return;
     const { chain } = item;
     for (let i = 0; i < chain.count - 1; i++) {
       const z = chain.z ? (chain.z[i] + chain.z[i + 1]) * 0.5 : (item.layer ?? 0) * jelly.baseSize * 0.25;
@@ -172,4 +176,19 @@ export function frillPointAt(item, along, q) {
   };
   const a = at(i), b = at(j);
   return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t) };
+}
+
+// Exact node cross-section: compute the material frame once for all five
+// vertices instead of interpolating each point through two separate frames.
+export function frillRowAt(item, i) {
+  const {chain, frill, surface} = item;
+  const frame = stripFrame(chain, i), a = surface.roll[i];
+  const d = ribbonDirector(chain, i, a, frame);
+  const n = ribbonDirector(chain, i, a + Math.PI / 2, frame);
+  const w = frillHalfWidth(item), z = chain.z?.[i] ?? 0;
+  return Array.from({length:5}, (_,j) => {
+    const k = i * 5 + j, u = frill.u[k] * w, v = frill.v[k] * w;
+    return {x:chain.x[i]+d.x*u+n.x*v, y:chain.y[i]+d.y*u+n.y*v,
+      z:z+d.z*u+n.z*v};
+  });
 }

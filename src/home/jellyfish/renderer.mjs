@@ -5,7 +5,7 @@ import { GlyphAtlas, drawGlyph, glyphModeFor } from "./glyph-atlas.mjs";
 import { buildOcclusionSpans, projectedBellPoint, trailOcclusionFor } from "./occlusion.mjs";
 import { keepTrailDirection, MAX_VISUAL_TILT } from "./orientation.mjs";
 import { clamp } from "./math.mjs";
-import { trailRuns } from "./ribbon-surface.mjs";
+import { surfaceRuns } from "./frill-render.mjs";
 import { canvasPixelRatio } from "./render-quality.mjs";
 import { drawRibbonStructure, drawTentacle } from "./tissue.mjs";
 
@@ -93,7 +93,7 @@ export class AsciiRenderer {
   }
 
   #drawProjectedRun(jelly, run, time) {
-    const { parent, item, branch, start, end } = run;
+    const { parent, item, branch, start, end, panels } = run;
     const projection = this.attachments.get(parent);
     const ctx = this.ctx;
     const occlusion = this.trailMasks.get(parent);
@@ -102,7 +102,7 @@ export class AsciiRenderer {
     ctx.translate(projection.x, projection.y);
     keepTrailDirection(ctx, parent, this.extraTilt);
     if (parent.arm) drawRibbonStructure(this, occlusion, jelly, item, opacity, time,
-      branch ? 0.8 : 1, branch, start, end);
+      branch ? 0.8 : 1, branch, start, end, panels);
     else drawTentacle(this, occlusion, jelly, item, opacity, start, end);
     ctx.restore();
   }
@@ -138,7 +138,7 @@ export class AsciiRenderer {
     drawBell(this, jelly, time);
     this.trailMasks = new Map(jelly.chains.map(item => [item,
       trailOcclusionFor(jelly, item, this.attachments.get(item), visualTilt, this.bellOcclusion)]));
-    for (const run of trailRuns(jelly)) this.#drawProjectedRun(jelly, run, time);
+    for (const run of surfaceRuns(jelly)) this.#drawProjectedRun(jelly, run, time);
     ctx.restore();
   }
 

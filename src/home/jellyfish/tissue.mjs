@@ -7,6 +7,7 @@ import { fiberGlyphAt, glyphSeedAt, materialGlyphAt, MATERIAL_GLYPHS, mixColor, 
 import { drawGlyph } from "./glyph-atlas.mjs";
 import { ribbonMaterialAt, tissuePresence } from "./material.mjs";
 import { clamp, invLerp, lerp, smoothstep, TAU } from "./math.mjs";
+import { tentacleTaper } from "./swimming.mjs";
 
 // Read motion from the actual Verlet chain instead of animating ribbon faces in
 // isolation. Bend rolls the sheet around its centerline; retained velocity lets
@@ -68,8 +69,8 @@ export function drawTentacle(frame, occlusion, jelly, item, opacity = 1, start =
     const fadeStart = item.tentacleTier === "extra" ? 0.70 : item.tentacleTier === "long" ? 0.79 : 0.84;
     const tipFade = 1 - smoothstep(invLerp(fadeStart, 1, along));
     const rootFade = rootEmergenceScale(item, along);
-    const alpha = baseAlpha * lerp(1, 0.34, along) * tipFade * rootFade * tissuePresence(item, along)
-      * depthShade(jelly, item, along);
+    const alpha = baseAlpha * lerp(1, 0.50, along) * tipFade * rootFade * tissuePresence(item, along)
+      * depthShade(jelly, item, along) * Math.sqrt(tentacleTaper(along));
     if (alpha < 0.010) continue;
     const nx = -dy / distance;
     const ny = dx / distance;
@@ -277,11 +278,11 @@ function maskRibbon(frame, occlusion, jelly, item, opacity, time, widthScale, br
 }
 
 export function drawRibbonStructure(frame, occlusion, jelly, item, opacity, time, widthScale = 1, branch = false,
-  start = 0, end = item.chain.count - 1) {
+  start = 0, end = item.chain.count - 1, panels) {
   if (item.frill) {
     // Draw actual folded panels rather than a flat projected ribbon.
     drawFrilledSurface(frame, occlusion, jelly, item, start, end,
-      along => ribbonAlphaAt(frame, jelly, item, opacity, along, branch));
+      along => ribbonAlphaAt(frame, jelly, item, opacity, along, branch), panels);
     return;
   }
   const rows = maskRibbon(frame, occlusion, jelly, item, opacity, time, widthScale, branch, start, end);

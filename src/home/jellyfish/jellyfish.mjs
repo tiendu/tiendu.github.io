@@ -12,6 +12,7 @@ import { TENTACLE_COUNT, tentacleLengthFor, tentaclePlanAt } from "./tentacles.m
 import { oralArmPlanAt, oralArmSizeLimit } from "./oral-arms.mjs";
 import { radialPhaseFor, tentacleAngle, oralArmAngle } from "./radial-anatomy.mjs";
 import { anatomicalAnchorFor } from "./geometry.mjs";
+import { displacedFraction, swimmingImpulse, bellDrag, relaxTentacleLength } from "./swimming.mjs";
 
 export function heroSizeFor(width, height) {
   const widthFactor = height < 420
@@ -298,9 +299,11 @@ export class Jellyfish {
   }
 
   step(dt, time, ocean, width, height, profile) {
-    this.phase = (this.phase + dt / this.period) % 1;
+    const rhythm = 1 + 0.065 * Math.sin(time * 0.083 + this.anatomyPhase);
+    this.phase = (this.phase + dt / this.period * rhythm) % 1;
     const pulse = pulseEnvelope(this.phase);
-    const pulseDelta = pulseVelocity(this.previousPulse, pulse);
+    const previousPulse = this.previousPulse;
+    const pulseDelta = pulseVelocity(previousPulse, pulse);
     this.previousPulse = pulse;
     this.pulse = pulse;
 
@@ -314,7 +317,9 @@ export class Jellyfish {
 
     this.vx += flow.x * 0.030 * dt;
     this.vy += (this.settle + flow.y * 0.018) * dt;
-    if (pulseDelta > 0) this.vy -= pulseDelta * this.thrust;
+    const impulse = swimmingImpulse(this, previousPulse, pulse, this.propulsion);
+    this.vx += impulse.x;
+    this.vy += impulse.y;
 
     const targetX = this.homeX + Math.sin(time * 0.038 + this.twist) * width * 0.032;
     const targetY = this.homeY + Math.sin(time * 0.049 + this.anatomyPhase) * height * 0.032;
@@ -330,8 +335,9 @@ export class Jellyfish {
       this.vy += (7 + 16 * proximity) * proximity * dt;
     }
 
-    this.vx *= Math.exp(-0.22 * dt);
-    this.vy *= Math.exp(-0.115 * dt);
+    const dragged = bellDrag(this.vx, this.vy, flow, dt);
+    this.vx = dragged.x;
+    this.vy = dragged.y;
     this.vx = clamp(this.vx, -10.5, 10.5);
     this.vy = clamp(this.vy, -13.2, 9.3);
     this.x += this.vx * dt;
@@ -350,9 +356,9 @@ export class Jellyfish {
     }
     if (this.y > maxY) this.vy -= (this.y - maxY) * 0.14 * dt;
 
-    // The bell already receives its thrust above. Only appendages sample
-    // this wake, so propulsion is not counted twice.
-    this.propulsion.step(dt, this, pulseDelta, ocean, time);
+    // The same displaced-volume fraction drives impulse and shed wake.
+    // Recovery uses previously shed circulation, not the direct outflow.
+    this.propulsion.step(dt, this, displacedFraction(previousPulse, pulse), ocean, time);
 
     // Gather from one pre-integration pose, including branches. No chain
     // observes another chain's partially advanced contact geometry.
@@ -361,6 +367,11 @@ export class Jellyfish {
       ocean, this.propulsion, time, pulseDelta, flow, profile);
     for (const item of this.chains) {
       const anchor = anatomicalAnchorFor(this, item);
+      if (!item.arm) {
+        const nominal = tentacleLengthFor(this.baseSize, this.aspect, height, this.homeY, item.tentacleRatio)
+          / (item.chain.count - 1);
+        relaxTentacleLength(item.chain, nominal, item, time, dt);
+      }
       const chainLength = (item.chain.count - 1) * item.chain.segmentLength;
       const envelope = {
         maxRise: this.baseSize * (item.arm ? 0.15 : 0.11),
@@ -381,7 +392,7 @@ export class Jellyfish {
       );
       item.chain.clipTrailEnvelope(anchor.x, anchor.y, envelope);
       if (item.arm) stepRibbon(item, dt, (x, y, along) =>
-        appendageFlow(ocean, this.propulsion, x, y, time, fluidSensitivityFor(item, along)));
+        water.velocity(item.chain, along, x, y, fluidSensitivityFor(item, along)));
       if (profile) workspace.record(item.chain, profile);
 
       for (const branch of item.branches) {

@@ -1,5 +1,6 @@
 import { clamp, smoothstep } from "./math.mjs";
 import { appendageFlow } from "./propulsion.mjs";
+import { depthWaterVelocity } from "./depth.mjs";
 
 // The ocean and bell wake supply acceleration proxies, not measured fluid
 // velocities. This empirical response time converts them for relative drag.
@@ -115,6 +116,8 @@ export class TissueFlow {
       this.sourceCount++;
       source.body = body; source.x = x; source.y = y; source.z = chain.z?.[i] ?? 0; source.radius = radius;
       source.slipX = slip.x; source.slipY = slip.y; source.weight = freedom * area * coverage;
+      source.slipZ = chain.z ? clamp((chain.z[i] - chain.pz[i]) / dt
+        - depthWaterVelocity(x, y, chain.z[i], base, this.time, scale), -22 * scale, 22 * scale) : 0;
       const key = `${gx},${gy}`;
       let bucket = this.grid.get(key);
       if (!bucket) {
@@ -154,7 +157,7 @@ export class TissueFlow {
     const gx = Math.floor(x / this.cell), gy = Math.floor(y / this.cell);
     if (!Number.isSafeInteger(gx) || !Number.isSafeInteger(gy)) return { x: 0, y: 0, shelter: 0 };
     const speed = Math.hypot(base.x, base.y);
-    let vx = 0, vy = 0, total = 0, shelter = 0;
+    let vx = 0, vy = 0, vz = 0, total = 0, shelter = 0;
     for (const s of this.nearby(gx, gy)) {
       const depth = body.depth[s.body.id];
       if (!depth) continue;
@@ -165,6 +168,7 @@ export class TissueFlow {
       const weight = (1 - r2) ** 2 * depth * s.weight;
       vx += s.slipX * weight;
       vy += s.slipY * weight;
+      vz += s.slipZ * weight;
       total += weight;
       if (s.body.arm && speed > 0.01) {
         const downstream = (dx * base.x + dy * base.y) / (speed * s.radius);
@@ -172,11 +176,34 @@ export class TissueFlow {
       }
     }
     const velocity = bounded(vx * 0.62 / Math.max(1, total), vy * 0.62 / Math.max(1, total), 10 * this.scale);
-    return { ...velocity, shelter: Math.min(0.18, shelter * 0.55) };
+    return { ...velocity, shelter: Math.min(0.18, shelter * 0.55),
+      ...(chain.z ? { z: clamp(vz * 0.62 / Math.max(1, total), -3 * this.scale, 3 * this.scale) } : {}) };
+  }
+
+  baseAt(chain, along, x, y, sensitivity) {
+    const base = appendageFlow(this.ocean, this.propulsion, x, y, this.time, sensitivity);
+    if (chain.z) {
+      const i = Math.round(clamp(along, 0, 1) * (chain.count - 1));
+      base.z = depthWaterVelocity(x, y, chain.z[i], base, this.time, this.scale);
+    }
+    return base;
+  }
+
+  // Empirical velocity in CSS px/s; no retained tissue velocity subtracted.
+  // A ribbon's torque and frill solver subtract their own current velocity.
+  velocity(chain, along, x, y, sensitivity) {
+    const base = this.baseAt(chain, along, x, y, sensitivity);
+    const i = Math.round(clamp(along, 0, 1) * (chain.count - 1));
+    const freedom = smoothstep((along - 0.08) / 0.22);
+    if (!freedom) return base;
+    const local = this.disturbance(chain, x, y, base, chain.z?.[i] ?? 0);
+    return { x: (base.x * (1 - local.shelter * freedom)) * RESPONSE_TIME + local.x * sensitivity * freedom,
+      y: (base.y * (1 - local.shelter * freedom)) * RESPONSE_TIME + local.y * sensitivity * freedom,
+      ...(chain.z ? { z: base.z + (local.z ?? 0) * sensitivity * freedom } : {}) };
   }
 
   sample(chain, along, x, y, sensitivity) {
-    const base = appendageFlow(this.ocean, this.propulsion, x, y, this.time, sensitivity);
+    const base = this.baseAt(chain, along, x, y, sensitivity);
     const body = this.bodies.get(chain);
     if (!body) return base;
     const t = clamp(along, 0, 1);
@@ -194,6 +221,7 @@ export class TissueFlow {
     const dragY = rate * (shelteredY * RESPONSE_TIME + local.y * sensitivity - body.vy[i]);
     const delta = bounded(shelteredX * (1 - rate * RESPONSE_TIME) + dragX - base.x,
       shelteredY * (1 - rate * RESPONSE_TIME) + dragY - base.y, MAX_FEEDBACK * this.scale);
-    return { x: base.x + delta.x, y: base.y + delta.y, wakeWeight: base.wakeWeight };
+    return { x: base.x + delta.x, y: base.y + delta.y, wakeWeight: base.wakeWeight,
+      ...(chain.z ? { z: base.z + (local.z ?? 0) * sensitivity * freedom } : {}) };
   }
 }

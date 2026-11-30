@@ -1,21 +1,24 @@
 import { clamp, smoothstep } from "./math.mjs";
+import { contactRows, surfaceExtent, closestFrill } from "./surface-contact.mjs";
+import { tentacleTaper } from "./swimming.mjs";
 
-// Layer is an approximate depth coordinate, not a real 3D collision shape.
-// Contact is deliberately compliant: overlap is allowed, and there are no
-// position projections, friction constraints, knots or persistent locks.
+// Compliant spatial contact. Mixed frill/filament pairs use the actual shell
+// in the narrow phase; other pairs retain the existing centerline envelope.
+// No rigid locks or positional projection: tissue can slide and overlap.
 function rootFreedom(along) {
   return smoothstep((along - 0.08) / 0.16);
 }
 
 function radiusAt(body, along) {
-  return body.radius * (body.arm ? 0.45 + 0.55 * Math.sin(Math.PI * along) : 1 - along * 0.35);
+  return body.radius * (body.arm ? 0.45 + 0.55 * Math.sin(Math.PI * along)
+    : body.item.tentacleTier ? tentacleTaper(along) : 1 - along * 0.35);
 }
 
 function addBody(bodies, item, family, arm, scale) {
   const chain = item.chain;
   if (!chain || chain.count < 2) return;
   const width = item.width ?? 3 * scale;
-  bodies.push({ chain, family, arm, layer: item.layer ?? family.layer ?? 0,
+  bodies.push({ chain, item, family, arm, layer: item.layer ?? family.layer ?? 0,
     radius: arm ? clamp(width * 1.25, 1.5 * scale, 5.8 * scale) : 0.75 * scale,
     inverseMass: arm ? 0.24 : 1,
     x: new Float64Array(chain.count), y: new Float64Array(chain.count), z: new Float64Array(chain.count) });
@@ -56,9 +59,11 @@ export function buildContactForces(items, anatomyScale = 1, workspace = {}) {
       grid: new Map(), buckets: [], segments: [],
       nearest: new Array(bodies.length), distances: new Float64Array(bodies.length),
       fractions: new Float64Array(bodies.length), active: [],
+      normals: new Float64Array(bodies.length * 3), reaches: new Float64Array(bodies.length),
     });
   }
-  const { bodies, forces, maxRadius, grid, buckets, segments, nearest, distances, fractions, active } = workspace;
+  const { bodies, forces, maxRadius, grid, buckets, segments, nearest, distances, fractions, active,
+    normals, reaches } = workspace;
   const cell = Math.max(4, maxRadius * 2.5);
   grid.clear();
   nearest.fill(null);
@@ -72,6 +77,7 @@ export function buildContactForces(items, anatomyScale = 1, workspace = {}) {
     body.x.fill(0);
     body.y.fill(0);
     body.z.fill(0);
+    body.rows = body.item.frill && chain.z ? contactRows(body.item) : null;
     for (let j = 1; j < chain.count - 1; j += 1) {
       if (body.freedom[j + 1] === 0) continue;
       const ax = chain.x[j], ay = chain.y[j];
@@ -82,7 +88,9 @@ export function buildContactForces(items, anatomyScale = 1, workspace = {}) {
       // A damaged chain must not turn one segment into an enormous grid scan.
       const segmentLimit = Math.max(12 * scale, (chain.segmentLength ?? 0) * 4);
       if (!Number.isFinite(length2) || length2 < 1e-8 || length2 > segmentLimit ** 2) continue;
-      const pad = Math.max(body.radii[j], body.radii[j + 1]) + maxRadius;
+      const extent = body.rows ? surfaceExtent(body.rows, chain, j) : 0;
+      if (!Number.isFinite(extent)) continue;
+      const pad = Math.max(body.radii[j], body.radii[j + 1], extent + 0.35 * scale) + maxRadius;
       const x0 = Math.floor((Math.min(ax, ax + dx) - pad) / cell);
       const x1 = Math.floor((Math.max(ax, ax + dx) + pad) / cell);
       const y0 = Math.floor((Math.min(ay, ay + dy) - pad) / cell);
@@ -131,20 +139,31 @@ export function buildContactForces(items, anatomyScale = 1, workspace = {}) {
         const spatial = !!(chain.z && bodies[seg.id].chain.z);
         const length2 = spatial ? seg.length2 : seg.dx * seg.dx + seg.dy * seg.dy;
         if (length2 < 1e-8) continue;
-        const t = clamp(((x - seg.ax) * seg.dx + (y - seg.ay) * seg.dy
+        let t = clamp(((x - seg.ax) * seg.dx + (y - seg.ay) * seg.dy
           + (spatial ? (z - seg.az) * seg.dz : 0)) / length2, 0, 1);
-        const dx = x - seg.ax - seg.dx * t, dy = y - seg.ay - seg.dy * t;
-        const dz = spatial ? z - seg.az - seg.dz * t : 0;
-        const d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 >= seg.pad2 || (nearest[seg.id] && d2 >= distances[seg.id])) continue;
+        let dx = x - seg.ax - seg.dx * t, dy = y - seg.ay - seg.dy * t;
+        let dz = spatial ? z - seg.az - seg.dz * t : 0;
+        let d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 >= seg.pad2) continue;
         const b = bodies[seg.id];
-        const reach = r + b.radii[seg.j] * (1 - t) + b.radii[seg.j + 1] * t;
+        let reach = r + b.radii[seg.j] * (1 - t) + b.radii[seg.j + 1] * t;
+        if (!a.arm && spatial && b.rows) {
+          reach = r + 0.35 * scale;
+          const limit2 = Math.min(reach*reach, nearest[seg.id] ? distances[seg.id] : Infinity);
+          const hit = closestFrill({x,y,z}, b.rows, seg.j, limit2);
+          if (!hit) continue;
+          t = hit.t; d2 = hit.d2;
+          dx = x-hit.point.x; dy = y-hit.point.y; dz = z-hit.point.z;
+        }
+        if (nearest[seg.id] && d2 >= distances[seg.id]) continue;
         const free = b.freedom[seg.j] * (1 - t) + b.freedom[seg.j + 1] * t;
         if (d2 >= reach * reach || !free) continue;
         if (!nearest[seg.id]) active.push(seg.id);
         nearest[seg.id] = seg;
         distances[seg.id] = d2;
         fractions[seg.id] = t;
+        normals[seg.id*3] = dx; normals[seg.id*3+1] = dy; normals[seg.id*3+2] = dz;
+        reaches[seg.id] = reach;
       }
       // Preserve accumulation order, including reciprocal reactions.
       active.sort((a, b) => a - b);
@@ -152,9 +171,8 @@ export function buildContactForces(items, anatomyScale = 1, workspace = {}) {
         const seg = nearest[other];
         const b = bodies[other];
         const t = fractions[other];
-        const dx = x - seg.ax - seg.dx * t, dy = y - seg.ay - seg.dy * t;
-        const dz = chain.z && b.chain.z ? z - seg.az - seg.dz * t : 0;
-        const reach = r + b.radii[seg.j] * (1 - t) + b.radii[seg.j + 1] * t;
+        const dx = normals[other*3], dy = normals[other*3+1], dz = normals[other*3+2];
+        const reach = reaches[other];
         const distance = Math.sqrt(distances[other]);
         // Smoothly regularize near zero separation rather than choosing a
         // random side at an exact crossing. Soft contact is not impenetrable.

@@ -2,6 +2,7 @@ import { bellPoint, bellProfileAt, skirtRimAt } from "./geometry.mjs";
 import { drawGlyph } from "./glyph-atlas.mjs";
 import { glyphSeedAt, mixColor, MATERIAL_GLYPHS, materialGlyphAt } from "./glyphs.mjs";
 import { clamp, lerp, TAU } from "./math.mjs";
+import { bellOptics } from "./optics.mjs";
 import { radialPhaseFor, innerSheetAt, septumAngle, gonadPointAt,
   lappetAngle, rhopaliumAngle, marginPointAt, manubriumPointAt, MARGIN_STEP } from "./radial-anatomy.mjs";
 
@@ -15,8 +16,11 @@ function mark(frame, jelly, time, p, id, lane, color, alpha, inside = true) {
     || p.v > skirtRimAt(jelly, p.u, time))) return;
   const depth = clamp(0.62 + p.z * 0.40, 0.35, 0.95);
   const point = bellPoint(jelly, p.u, p.v);
+  const optical = inside ? bellOptics(p.u, p.v,
+    bellProfileAt(p.v, jelly.pulse, jelly.anatomyPhase), jelly.pulse) : null;
+  const visibility = optical ? 1.35 * Math.sqrt(optical.transmission) : 1;
   frame.ctx.fillStyle = mixColor(jelly.palette.armDark, color, 0.52 + depth * 0.28,
-    clamp(alpha * depth, 0, 1));
+    clamp(alpha * depth * visibility, 0, 1));
   const seed = glyphSeedAt(id, lane, jelly.anatomyPhase);
   drawGlyph(frame, materialGlyphAt(0.12 + seed * 0.20, seed, MATERIAL_GLYPHS.membrane), point.x, point.y, false);
 }
