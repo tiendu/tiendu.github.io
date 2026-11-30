@@ -1,4 +1,5 @@
 import { WIDTH, HEIGHT, TILE, cell, passable, makeMap, PLAYER_SPAWNS } from './maps.mjs';
+import { terrainBlocks, hitBrick, restoreBrick, hitSteel } from './terrain.mjs';
 import { stageRules, startingLives, enemyKind } from './difficulty.mjs';
 export { stageRules } from './difficulty.mjs';
 export const HZ=30, DT=1/HZ, DIRS=[[0,-1],[1,0],[0,1],[-1,0]], R=.34;
@@ -15,18 +16,18 @@ export function createWorld(ids,botCount=0,seed=1){
  const g={seed:seed>>>0,rng:seed>>>0||1,stage:1,tick:0,players,score:0,nextId:1,status:'playing',effects:[]}; loadStage(g);return g;
 }
 function loadStage(g){
- const map=makeMap(g.stage,(g.seed+Math.imul(g.stage,2654435761))>>>0);Object.assign(g,map);
+ const map=makeMap(g.stage,(g.seed+Math.imul(g.stage,2654435761))>>>0);Object.assign(g,map);g.brickMasks={};g.steelDamage={};
  g.enemies=[];g.bullets=[];g.pickups=[];g.effects=[];g.rules=stageRules(g.stage,g.players.filter(p=>!p.bot).length,g.players.filter(p=>p.bot).length);g.bases[0].hp=g.rules.allyHP;g.spawned=0;g.killed=0;g.spawnIn=g.rules.firstSpawn;g.freeze=0;g.elapsed=0;g.nextIn=0;g.status='playing';
- for(const p of g.players){Object.assign(p,PLAYER_SPAWNS[p.seat],{dir:0,dead:p.lives<=0,respawn:0,hp:1,shield:g.rules.shield,cool:0,slide:-1,aiUntil:0});}
+ for(const p of g.players){Object.assign(p,PLAYER_SPAWNS[p.seat],{dir:0,dead:p.lives<=0,respawn:0,hp:1,shield:g.rules.shield,cool:0,slide:-1,aiUntil:0,shotTick:-100,shotBarrel:0,nextBarrel:0});}
 }
 function tileAt(g,x,y){return x<0||y<0||x>=WIDTH||y>=HEIGHT?TILE.steel:g.tiles[cell(Math.floor(x),Math.floor(y))];}
 function blocked(g,t,x,y){
- if(x<R||y<R||x>WIDTH-R||y>HEIGHT-R)return true;
- for(const xx of [x-R,x+R])for(const yy of [y-R,y+R])if(!passable(tileAt(g,xx,yy)))return true;
+ if(terrainBlocks(g,x,y,R))return true;
  return [...g.players,...g.enemies,...g.bases.filter(b=>b.hp>0)].some(o=>o!==t&&!o.dead&&overlaps({x,y},o));
 }
 function move(g,t,dir,speed){
  if(dir>=0){t.dir=dir;t.slide=dir;}else if(tileAt(g,t.x,t.y)===TILE.ice&&t.slide>=0)dir=t.slide;else{t.slide=-1;return;}
+ if(tileAt(g,t.x,t.y)===TILE.mud)speed*=.65;
  const [dx,dy]=DIRS[dir];let x=t.x,y=t.y;
  // Align to tile lanes on turns, but never teleport through an obstacle.
  const axis=dx?'y':'x', target=Math.floor(t[axis])+.5, correction=clamp(target-t[axis],-speed*DT,speed*DT);
@@ -35,12 +36,21 @@ function move(g,t,dir,speed){
  if(!blocked(g,t,xx,yy)){x=xx;y=yy;}else t.slide=-1;
  t.x=x;t.y=y;
 }
-function effect(g,x,y,type){g.effects.push({id:g.nextId++,x,y,type,ttl:.35});}
+function effect(g,x,y,type,detail={}){g.effects.push({id:g.nextId++,x,y,type,ttl:.35,...detail});}
 function fire(g,t){
  const limit=t.team==='ally'&&t.level>=2?2:1;
  if(t.cool>0||g.bullets.filter(b=>b.owner===t.id).length>=limit)return;
- const [dx,dy]=DIRS[t.dir];g.bullets.push({id:g.nextId++,owner:t.id,team:t.team,x:t.x+dx*.36,y:t.y+dy*.36,dir:t.dir,speed:t.team==='ally'?(t.level>=1?11:9):kinds[t.kind].shot,steel:t.team==='ally'&&t.level>=3});
- t.cool=t.team==='ally'?(t.level>=1?.22:.32):(.7+rand(g)*.8)*(g.rules.enemyFire??1);effect(g,t.x+dx*.47,t.y+dy*.47,'flash');
+ const [dx,dy]=DIRS[t.dir],level=t.team==='ally'?(t.level??0):0;
+ const barrel=level===2?(t.nextBarrel??0):0;
+ // The barrels alternate; no extra shot, damage or cooldown is granted.
+ // Local +x rotates with the tank, i.e. (-dy,dx).
+ const offset=level===2?(barrel===0?-.12:.12):0;
+ if(level===2)t.nextBarrel=1-barrel;
+ t.shotTick=g.tick;t.shotBarrel=barrel;
+ const x=t.x-dy*offset,y=t.y+dx*offset;
+ g.bullets.push({id:g.nextId++,owner:t.id,team:t.team,x:x+dx*.32,y:y+dy*.32,dir:t.dir,speed:t.team==='ally'?(level>=1?11:9):kinds[t.kind].shot,level,steel:level===3});
+ t.cool=t.team==='ally'?(level>=1?.22:.32):(.7+rand(g)*.8)*(g.rules.enemyFire??1);
+ effect(g,x+dx*.39,y+dy*.39,'flash',{level,dir:t.dir,team:t.team});
 }
 function kill(g,t,owner){
  effect(g,t.x,t.y,'blast');t.dead=true;
@@ -81,7 +91,9 @@ function bulletStep(g,b){
   b.x+=dx*b.speed*DT/steps;b.y+=dy*b.speed*DT/steps;
   if(b.x<0||b.y<0||b.x>=WIDTH||b.y>=HEIGHT)return false;
   const n=cell(Math.floor(b.x),Math.floor(b.y)),tile=g.tiles[n];
-  if(tile===TILE.brick||tile===TILE.steel){if(tile===TILE.brick||b.steel)g.tiles[n]=0;effect(g,b.x,b.y,tile===TILE.brick?'brick':'spark');return false;}
+  const level=b.team==='ally'?(b.level??(b.steel?3:0)):0;
+  if(tile===TILE.brick&&hitBrick(g,n,b.x,b.y,b.dir,level)){effect(g,b.x,b.y,'brick',{level});return false;}
+  if(tile===TILE.steel){const damaged=hitSteel(g,n,level>=3);effect(g,b.x,b.y,damaged?'metal':'spark',{level});return false;}
   for(const base of g.bases)if(base.hp>0&&overlaps(b,base,.47)){
    if((b.team==='ally'||base.team==='ally')&&!(base.team==='ally'&&b.team==='ally'&&g.players.some(p=>p.id===b.owner&&p.bot))){base.hp--;effect(g,base.x,base.y,base.hp?'spark':'blast');if(base.team==='enemy'&&!base.hp){g.score+=1000;const p=g.players.find(p=>p.id===b.owner);if(p)p.score+=1000;}}return false;
   }
@@ -130,12 +142,12 @@ function spawn(g){
  g.spawnIn=g.rules.recovery?g.rules.interval*(g.rules.objective==='siege'?1-Math.min(.2,g.elapsed/600):1):Math.max(.45,g.rules.interval-Math.min(1.2,g.elapsed/100));
 }
 function applyPickup(g,p,kind){
- if(kind===0)p.level=Math.min(3,p.level+1);
+ if(kind===0&&p.level<3){p.level++;p.nextBarrel=0;p.shotTick=-100;effect(g,p.x,p.y,'upgrade',{level:p.level});}
  if(kind===1)p.lives=Math.min(9,p.lives+1);
  if(kind===2)p.shield=8;
  if(kind===3)g.freeze=6;
  if(kind===4)for(const e of g.enemies)if(!e.dead)kill(g,e,p.id);
- if(kind===5){const b=g.bases[0],x=Math.floor(b.x),y=Math.floor(b.y);for(const [dx,dy] of [[-1,0],[1,0],[-1,-1],[0,-1],[1,-1]])if(![...g.players,...g.enemies].some(t=>!t.dead&&overlaps(t,{x:x+dx+.5,y:y+dy+.5},.85)))g.tiles[cell(x+dx,y+dy)]=TILE.brick;}
+ if(kind===5){const b=g.bases[0],x=Math.floor(b.x),y=Math.floor(b.y);for(const [dx,dy] of [[-1,0],[1,0],[-1,-1],[0,-1],[1,-1]])if(![...g.players,...g.enemies].some(t=>!t.dead&&overlaps(t,{x:x+dx+.5,y:y+dy+.5},.85)))restoreBrick(g,cell(x+dx,y+dy));}
 }
 export function step(g,inputs={}){
  g.tick++;g.effects=g.effects.filter(e=>(e.ttl-=DT)>0);
@@ -144,7 +156,7 @@ export function step(g,inputs={}){
  g.elapsed+=DT;g.freeze=Math.max(0,g.freeze-DT);g.spawnIn-=DT;
  for(const t of [...g.players,...g.enemies]){
   t.cool=Math.max(0,t.cool-DT);t.shield=Math.max(0,t.shield-DT);
-  if(t.dead){if(t.team==='ally'&&t.lives>0&&(t.respawn-=DT)<=0){const p=PLAYER_SPAWNS[t.seat];if(!blocked(g,t,p.x,p.y))Object.assign(t,p,{dead:false,hp:1,shield:g.rules.shield??2,dir:0,aiUntil:0});}continue;}
+  if(t.dead){if(t.team==='ally'&&t.lives>0&&(t.respawn-=DT)<=0){const p=PLAYER_SPAWNS[t.seat];if(!blocked(g,t,p.x,p.y))Object.assign(t,p,{dead:false,hp:1,shield:g.rules.shield??2,dir:0,aiUntil:0,shotTick:-100,shotBarrel:0,nextBarrel:0});}continue;}
   if(t.team==='enemy'&&g.freeze>0)continue;
   const input=t.team==='enemy'||t.bot?ai(g,t):validInput(inputs[t.id])?inputs[t.id]:NEUTRAL;
   move(g,t,input.dir,t.team==='ally'?3.4:g.rules.enemySpeed!==undefined?kinds[t.kind].speed*g.rules.enemySpeed:kinds[t.kind].speed+Math.min(.8,g.stage*.02));if(input.fire)fire(g,t);

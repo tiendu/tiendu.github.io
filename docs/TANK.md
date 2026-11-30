@@ -22,7 +22,7 @@ ROM assets, game engine, or additional npm dependencies. The game is listed as
   elimination quota; each destroyed enemy HQ earns 1,000 points. Reinforcements
   continue afterward, so camping cannot generate unlimited score or lives.
 - Maps are checked for connectivity; brick fortifications can be destroyed by
-  any cannon. Steel requires the highest cannon upgrade.
+  any cannon. Steel requires the highest cannon upgrade. See Terrain below.
 - WASD or arrows + Space. One gamepad per device: D-pad or left stick +
   A / right trigger. Touch: drag the compact fixed joystick in four directions and hold FIRE independently.
   The joystick uses a radial 15% dead zone, direction hysteresis, and pointer
@@ -36,6 +36,65 @@ ROM assets, game engine, or additional npm dependencies. The game is listed as
   ring and YOU identify your tank. The next objective appears during the
   three-second stage transition. The connection indicator reports snapshot
   freshness (LIVE / SYNC DELAY / RECONNECTING / OFFLINE), not measured RTT.
+
+## Terrain
+
+| Terrain | Tanks | Shells |
+| --- | --- | --- |
+| Brick | Blocked by remaining masonry | Light removes 1–2 quadrants; Striker/Twin clear the struck face; Titan clears the tile |
+| Steel | Blocked until destroyed | Only Titan damages steel; three hits destroy one tile |
+| Forest | Normal movement; visual concealment | Pass through |
+| Water | Blocked | Pass through |
+| Ice | Slides until leaving ice, turning or hitting an obstacle | Pass through |
+| Mud | 65% movement speed | Pass through |
+| Bridge | Normal movement across water | Pass through |
+
+Brick tiles are split into four 16×16 sprite quadrants. A Light shell
+removes the struck quadrant, or two along the middle seam, so a centered
+tank can open a full tile in two hits. Striker and Twin shells remove the
+struck face (up to two adjacent quadrants) even on off-center hits. A Titan
+shell removes the entire brick tile on impact. A shell must touch surviving
+masonry; shots through cleared gaps pass through normally. None pierce into
+a second tile. Steel is intact, dented, critical, then destroyed after three
+Titan hits; it remains fully solid until the last hit.
+Missing chunks reveal the ordinary ground. A tank's collision box checks
+all surviving quadrants; one half-tile gap alone is too narrow for a tank,
+but shells can pass through it. HQ repair restores all four quadrants.
+
+Opening stages introduce brick (1), steel (2), forest (3), water (4), ice
+(5), bridge (7) and mud (8). From Stage 11, the seeded generator chooses
+urban, forest, river, frozen, fortress or open terrain motifs. River maps
+have two actual bridge crossings; all spawn points and base approaches
+remain connected without destroying steel. The existing enemy scaling is
+unchanged. Forest and ice retain their prior gameplay behavior.
+
+The shared world stores only damaged brick masks in `brickMasks`, keyed by
+tile index (TL=1, TR=2, BL=4, BR=8; absent means intact), and remaining HP
+for damaged steel in `steelDamage` (absent means three HP). Older checkpoints
+without these fields remain readable. Completely destroyed tiles are empty,
+and repair and stage changes clear stale masks/HP. The WebSocket message
+protocol is unchanged, but deploy both the frontend and TANK Worker together
+so that clients recognize the new tiles and damage state. Existing active
+matches retain their map until the next stage; old high scores may not be
+comparable because cover and maps have changed.
+
+## Tank upgrades
+
+| Rank | Tank | Weapon | Active shells | Brick impact | Steel |
+| --- | --- | --- | ---: | --- | --- |
+| 0 | Light | Short single cannon | 1 | 1–2 quadrants | No damage |
+| 1 | Striker | Long single cannon with muzzle brake | 1 | Up to 2 adjacent quadrants | No damage |
+| 2 | Twin | Alternating dual barrels | 2 | Up to 2 adjacent quadrants | No damage |
+| 3 | Titan | Large single cannon, armoured casemate | 2 | Entire tile | Three hits per tile |
+
+Each rank has its own transparent 32px sprite silhouette and the same
+physical collision footprint. The Twin alternates actual muzzle positions
+without changing the firing cooldown or projectile cap. Cannon rank is
+captured when the projectile is fired, not at impact. Tank and HQ hit
+points per projectile are unchanged. Recoil, projectile appearance, muzzle
+flash, impact debris and synthesized weapon sounds provide upgrade feedback.
+Enemy classes also have distinct silhouettes. Snapshot interpolation avoids
+crossing solid terrain. No opaque tank background rectangle is drawn.
 
 ## Difficulty progression
 
@@ -150,7 +209,8 @@ cd multiplayer && npm run check:tank
 ```
 
 The game tests cover deterministic layout generation, stage transitions, continuous
-spawning, collision, projectiles, scoring, lives and room admission/input rules.
+spawning, quadrant collision and projectile damage, bridge connectivity, mud,
+scoring, lives and room admission/input rules.
 Manual smoke test: solo with 0–3 bots, touch and gamepad; then an
 online 2–4 player match, host-only start, rejoin, host migration, stale inputs,
 base destruction and game-over replay.
