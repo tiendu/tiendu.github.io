@@ -12,6 +12,7 @@ import './tank.css';
   <div class="tank-preferences" data-preferences>
     <button type="button" data-haptics aria-pressed="false">HAPTICS OFF</button>
     <button type="button" data-handed aria-pressed="false">LEFT-HANDED OFF</button>
+    <button type="button" data-net-debug hidden aria-pressed="false">NETWORK DEBUG</button>
   </div>
   <section data-menu class="tank-menu">
     <p>Protect your headquarters. Clear the first five stages, then destroy enemy headquarters to stop their reinforcements.</p>
@@ -40,6 +41,7 @@ import './tank.css';
       <div class="tank-stats" data-stats></div>
     </div>
     <div class="tank-arena">
+      <pre data-net-stats class="tank-net-stats" hidden></pre>
       <canvas data-canvas width="480" height="480" tabindex="0" aria-label="Tank battlefield. Use WASD or arrows and Space to control your tank."></canvas>
       <div class="tank-announcement" data-announcement hidden><strong data-announcement-title></strong><span data-announcement-text></span><div class="tank-stage-results" data-stage-results hidden></div></div>
       <div class="tank-pause-panel" data-pause-panel hidden><strong data-pause-title></strong><p data-pause-text></p><button type="button" data-resume>RESUME</button></div>

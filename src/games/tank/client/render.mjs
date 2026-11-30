@@ -57,20 +57,36 @@ function tile(c,t,x,y,tick,mask=15,hp=3){
  else if(t===TILE.bridge){rect('#173e59',0,0,SIZE,SIZE);rect('#4f3828',2,0,28,32);for(let y=0;y<32;y+=8){rect('#a78255',3,y+1,26,6);rect('#c5a477',4,y+1,24,1);}rect('#60472f',2,0,3,32);rect('#60472f',27,0,3,32);rect('#d0ae79',3,0,1,32);rect('#d0ae79',28,0,1,32);for(const y of [3,27]){rect('#3c3028',3,y,4,3);rect('#3c3028',25,y,4,3);rect('#d0ae79',4,y,2,1);rect('#d0ae79',26,y,2,1);}}
  else if(t===TILE.forest){for(let i=0;i<26;i++){const a=(i*13+3)%27,b=(i*7+5)%27;rect(i%2?'#3d643a':'#28492c',a,b,6,5);rect('#537748',a,b,4,1);}}
 }
-export function draw(canvas,g,me,previous=null,alpha=1,reduced=false){
+// Static ground, masonry and foliage are rebuilt only when terrain changes.
+// Water remains animated on the visible canvas.
+const terrainCache=new WeakMap();
+function layers(canvas,g){
+ const key=g.stage+':'+g.tiles.join('')+':'+JSON.stringify(g.brickMasks??{})+':'+JSON.stringify(g.steelDamage??{});
+ let layer=terrainCache.get(canvas);if(layer?.key===key)return layer;
+ const make=()=>{const el=document.createElement('canvas');el.width=WIDTH*SIZE;el.height=HEIGHT*SIZE;return el;};
+ const ground=make(),forest=make(),c=ground.getContext('2d'),f=forest.getContext('2d'),water=[];
+ for(let y=0;y<HEIGHT;y++)for(let x=0;x<WIDTH;x++){
+  c.fillStyle=(x+y)%2?'#19211e':'#1b2420';c.fillRect(x*SIZE,y*SIZE,SIZE,SIZE);const n=y*WIDTH+x,t=g.tiles[n];
+  if(t===TILE.forest)tile(f,t,x*SIZE,y*SIZE,0);else if(t===TILE.water)water.push([x,y]);else tile(c,t,x*SIZE,y*SIZE,0,brickMask(g,n),steelHP(g,n));
+ }
+ layer={key,ground,forest,water};terrainCache.set(canvas,layer);return layer;
+}
+export function draw(canvas,g,me,previous=null,alpha=1,reduced=false,local=null){
  const c=canvas.getContext('2d');if(!c)return;c.imageSmoothingEnabled=false;c.fillStyle='#131a18';c.fillRect(0,0,canvas.width,canvas.height);if(!g)return;
  c.save();const shock=!reduced&&g.effects.find(e=>e.type==='hq-blast'||e.type==='hq-hit'||(e.level===3&&['brick','metal'].includes(e.type)));if(shock){const strength=shock.type==='hq-blast'?3:1.5;const fade=Math.min(1,shock.ttl/(shock.duration??.35));c.translate(Math.round(Math.sin(g.tick*2.7)*strength*fade),Math.round(Math.cos(g.tick*3.4)*strength*fade));}
- for(let y=0;y<HEIGHT;y++)for(let x=0;x<WIDTH;x++){c.fillStyle=(x+y)%2?'#19211e':'#1b2420';c.fillRect(x*SIZE,y*SIZE,SIZE,SIZE);const t=g.tiles[y*WIDTH+x];if(t!==TILE.forest)tile(c,t,x*SIZE,y*SIZE,g.tick,brickMask(g,y*WIDTH+x),steelHP(g,y*WIDTH+x));}
- for(let y=0;y<HEIGHT;y++)for(let x=0;x<WIDTH;x++)if(g.tiles[y*WIDTH+x]===TILE.water)shoreline(c,g.tiles,x,y);
+ const layer=layers(canvas,g);c.drawImage(layer.ground,0,0);
+ for(const [x,y] of layer.water){tile(c,TILE.water,x*SIZE,y*SIZE,g.tick);shoreline(c,g.tiles,x,y);}
  for(const b of g.bases)drawHQ(c,b,g.tick);
  for(const w of g.wrecks??[])drawWreck(c,w);
  let own=null;
  const prior=previous?.stage===g.stage?previous:null;
  const old=new Map([...(prior?.players??[]),...(prior?.enemies??[])].map(t=>[t.id,t]));
- for(const t of [...g.players,...g.enemies]){
+ const tanks=[...g.players,...g.enemies].map(t=>local?.id===t.id&&!t.dead?{...t,...local}:t);
+ const position=t=>local?.id===t.id?t:tankPosition(g,t,old.get(t.id),alpha);
+ for(const t of tanks){
   if(t.dead)continue;
-  const pos=tankPosition(g,t,old.get(t.id),alpha),x=Math.round(pos.x*SIZE),y=Math.round(pos.y*SIZE);
-  const recoil=g.tick-(t.shotTick??-100)<4?1+(t.shotBarrel??0):0;
+  const pos=position(t),x=Math.round(pos.x*SIZE),y=Math.round(pos.y*SIZE);
+  const recoil=t.localRecoil??(g.tick-(t.shotTick??-100)<4?1+(t.shotBarrel??0):0);
   c.save();c.translate(x,y);c.rotate(t.dir*Math.PI/2);
   // No opaque shadow rectangle; the transparent sprite itself fits the hull.
   if((t.spawnUntil??0)>g.tick)c.globalAlpha=reduced?.7:(g.tick%4<2?.35:.85);
@@ -82,10 +98,10 @@ export function draw(canvas,g,me,previous=null,alpha=1,reduced=false){
   if(t.team==='ally'&&t.id!==me&&!concealed(g,t)){c.fillStyle=COLORS[t.seat];c.font='bold 9px monospace';c.textAlign='center';c.fillText(t.bot?'BOT':'P'+(t.seat+1),x,y-13);}
   else if(t.team==='enemy'&&t.kind===3&&!concealed(g,t)){c.fillStyle='#dc9870';c.fillRect(x-9,y-13,18*t.hp/4,2);}
  }
- for(let y=0;y<HEIGHT;y++)for(let x=0;x<WIDTH;x++)if(g.tiles[y*WIDTH+x]===TILE.forest)tile(c,TILE.forest,x*SIZE,y*SIZE,g.tick);
+ c.drawImage(layer.forest,0,0);
  // A firing tank briefly emerges from camouflage; your own tank is always readable.
- for(const t of [...g.players,...g.enemies])if(!t.dead&&g.tiles[Math.floor(t.y)*WIDTH+Math.floor(t.x)]===TILE.forest&&(t.id===me||!concealed(g,t))){
-  const pos=tankPosition(g,t,old.get(t.id),alpha);c.save();c.translate(Math.round(pos.x*SIZE),Math.round(pos.y*SIZE));c.rotate(t.dir*Math.PI/2);c.globalAlpha=t.id===me?.85:1;c.drawImage(sprite(t,Math.floor(t.track??0)%3,0),-13,-13,26,26);c.restore();
+ for(const t of tanks)if(!t.dead&&g.tiles[Math.floor(t.y)*WIDTH+Math.floor(t.x)]===TILE.forest&&(t.id===me||!concealed(g,t))){
+  const pos=position(t);c.save();c.translate(Math.round(pos.x*SIZE),Math.round(pos.y*SIZE));c.rotate(t.dir*Math.PI/2);c.globalAlpha=t.id===me?.85:1;c.drawImage(sprite(t,Math.floor(t.track??0)%3,0),-13,-13,26,26);c.restore();
  }
  for(const p of g.pickups)drawPickup(c,p,g.tick,reduced);
  const oldBullets=new Map((prior?.bullets??[]).map(b=>[b.id,b]));

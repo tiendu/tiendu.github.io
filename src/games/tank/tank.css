@@ -164,3 +164,5 @@
   .tank[data-playing] .tank-joystick { width: min(100%,7.5rem); }
   .tank[data-playing] .tank-fire-well { width: min(100%,6rem); }
 }
+
+.tank-net-stats { position: absolute; z-index: 2; top: 0; left: 0; margin: 0; padding: .25rem; background: #111b16db; color: #bde3bd; font: .65rem/1.3 monospace; pointer-events: none; white-space: pre-wrap; max-width: 100%; }

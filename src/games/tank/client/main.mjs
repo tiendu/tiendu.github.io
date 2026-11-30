@@ -1,29 +1,41 @@
 import { WIDTH, HEIGHT, WORLD_VERSION, compatibleWorld } from '../core/maps.mjs';
-import { createWorld, step, DT } from '../core/world.mjs';
+import { createWorld, step, DT, DIRS, NEUTRAL } from '../core/world.mjs';
 import { draw, COLORS } from './render.mjs';
 import { createControls, shouldSendInput } from './input.mjs';
 import { connectionStatus, stageAnnouncement, readPreferences, stageResultRows } from './presentation.mjs';
+import { NET_VERSION, decodeState } from '../core/network.mjs';
+import { LocalPrediction, NetStats } from './netplay.mjs';
 export function mountTank(){
  const root=document.querySelector('[data-tank]');if(!root)return;const $=s=>root.querySelector('[data-'+s+']');
  const canvas=$('canvas'),backend=(root.dataset.backend??'').replace(/\/$/,'');
  let mode='menu',world=null,previous=null,socket=null,me=null,room='',token='',key='',round=0,host=null,players=[],retry=null,attempt=0,epoch=0,joined=false,connected=false,creating=false;
  canvas.width=WIDTH*32;canvas.height=HEIGHT*32;
  let soloPrevious=null,lastInput=null;
+ const prediction=new LocalPrediction(),net=new NetStats();
+ let decoded=null,networkReady=false,inputSeq=0,resyncAt=-Infinity,pingAt=-Infinity,pingSeq=0,pendingPing=null,debug=false;
+ let localShot=null,fireHeld=false,confirmedShot=-Infinity;
+ const suppressed=new Set(),encoder=new TextEncoder();
  let last=performance.now(),acc=0,sendAt=-Infinity,lastStateAt=0,hudAt=0,seenEffect=0,high=0,bestStage=0,audio=null;
  let paused=false,menuOpen=false,announcementUntil=0,connectionError=false,stale=false,overAt=null;
  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
  const preferences=readPreferences(()=>localStorage.getItem('tank-preferences'));
  try{high=Number(localStorage.getItem('tank-high-v'+WORLD_VERSION)??0)||0;bestStage=Number(localStorage.getItem('tank-stage-v'+WORLD_VERSION)??0)||0;}catch{}
- const controls=createControls(root,()=>!menuOpen&&!paused&&world?.status==='playing'&&(mode==='solo'||(mode==='online'&&connected&&performance.now()-lastStateAt<1500)),{haptics:()=>preferences.haptics,onReset:()=>{soloPrevious=null;lastInput=null;if(mode==='online'&&connected){send({type:'input',round,dir:-1,fire:false});sendAt=performance.now();}}});
+ const controls=createControls(root,()=>!menuOpen&&!paused&&world?.status==='playing'&&(mode==='solo'||(mode==='online'&&connected&&performance.now()-lastStateAt<1500)),{haptics:()=>preferences.haptics,onReset:()=>{soloPrevious=null;lastInput=null;prediction.reset();localShot=null;fireHeld=false;if(mode==='online'&&connected)sendControl(NEUTRAL,performance.now());}});
  const status=s=>$('status').textContent=s;
- const send=msg=>{if(socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192)socket.send(JSON.stringify(msg));};
+ const send=msg=>{if(socket?.readyState!==WebSocket.OPEN||socket.bufferedAmount>=8192)return false;socket.send(JSON.stringify(msg));return true;};
+ function sendControl(input,now){
+  const changed=!lastInput||input.dir!==lastInput.dir||input.fire!==lastInput.fire,seq=changed?inputSeq+1:inputSeq;
+  if(send({type:'input',round,...input,...(networkReady?{seq}:{})})){inputSeq=seq;lastInput={...input};sendAt=now;if(networkReady)prediction.sentInput(seq,now);return true;}return false;
+ }
+ function resetNetwork(){decoded=null;networkReady=false;inputSeq=0;resyncAt=pingAt=-Infinity;pendingPing=null;sendAt=-Infinity;lastInput=null;prediction.reset();prediction.corrections=0;net.reset();localShot=null;fireHeld=false;confirmedShot=-Infinity;suppressed.clear();}
+ $('net-debug').onclick=()=>{debug=!debug;$('net-debug').setAttribute('aria-pressed',String(debug));$('net-stats').hidden=!debug||mode!=='online';if(!menuOpen&&world)canvas.focus({preventScroll:true});};
  function savePreferences(){try{localStorage.setItem('tank-preferences',JSON.stringify(preferences));}catch{}}
  function syncPreferences(){for(const [id,value] of [['sound',preferences.sound],['haptics',preferences.haptics],['handed',preferences.leftHanded]]){const b=$(id);b.setAttribute('aria-pressed',String(value));b.textContent=(id==='handed'?'LEFT-HANDED':id.toUpperCase())+(value?' ON':' OFF');}root.toggleAttribute('data-left-handed',preferences.leftHanded);}
  const storeKey=()=>`tank-room-${room}`;
  function readKey(){try{return sessionStorage.getItem(storeKey())??'';}catch{return '';}}
  function saveKey(){try{sessionStorage.setItem(storeKey(),key);}catch{}}
  function renderUI(){
-  const playing=!!world&&world.status!=='over';root.toggleAttribute('data-playing',playing);root.toggleAttribute('data-menu-open',menuOpen);
+  const playing=!!world&&world.status!=='over';$('net-debug').hidden=mode!=='online';$('net-stats').hidden=!debug||mode!=='online';root.toggleAttribute('data-playing',playing);root.toggleAttribute('data-menu-open',menuOpen);
   $('best').textContent=`SOLO BEST ${high} · STAGE ${bestStage}`;$('menu').hidden=mode!=='menu';$('room-panel').hidden=mode!=='online'||playing;$('game').hidden=!world;$('leave').hidden=mode==='menu';$('replay').hidden=mode!=='solo'||world?.status!=='over';
   $('start').hidden=mode!=='online'||!connected||host!==me||!!world&&world.status!=='over';$('start').disabled=players.filter(p=>p.online).length<2;$('room-bots').max=String(Math.max(0,4-players.filter(p=>p.online).length));if(Number($('room-bots').value)>Number($('room-bots').max))$('room-bots').value=$('room-bots').max;
   $('room-code').textContent=room?'ROOM '+room:'';const crewKey=JSON.stringify([players,me,host]);if($('crew').dataset.key!==crewKey){$('crew').dataset.key=crewKey;$('crew').replaceChildren(...players.map(p=>{const li=document.createElement('li');li.textContent=p.name+(p.id===me?' (you)':'')+(p.id===host?' · host':'')+(p.online?'':' · offline');return li;}));}
@@ -34,7 +46,7 @@ export function mountTank(){
  }
  function hud(){if(!world)return;const g=world;$('stage').textContent=`STAGE ${g.stage}`;$('objective').textContent=g.rules.objective==='elimination'?`ENEMIES ${Math.max(0,g.rules.total-g.killed)}`:`ENEMY HQ ${g.bases.filter(b=>b.team==='enemy'&&b.hp>0).length}`;if(mode==='solo'&&g.stage>bestStage){bestStage=g.stage;try{localStorage.setItem('tank-stage-v'+WORLD_VERSION,String(bestStage));}catch{}}$('hq').textContent=`HQ ${g.bases[0].hp}/${g.bases[0].maxHP??g.bases[0].hp}`;$('score').textContent=`SCORE ${g.score}`;$('score').title=`Solo best ${high} · Stage ${bestStage}`;
   const own=g.players.find(p=>p.id===me),buffs=[own?.shield>0&&!own.dead?`SHIELD ${Math.ceil(own.shield)}s`:'',g.freeze>0?`FREEZE ${Math.ceil(g.freeze)}s`:''].filter(Boolean);$('buffs').hidden=!buffs.length;$('buffs').textContent=buffs.join(' · ');$('pressure').hidden=g.rules.objective!=='siege'||!(g.pressure>0||own?.camp?.active);$('pressure').textContent=`PRESSURE ${g.pressure??0}/4${own?.camp?.active?' · REPOSITION':''}`;
-  $('stats').replaceChildren(...g.players.map(p=>{const n=document.createElement('span');n.style.color=COLORS[p.seat];n.textContent=`P${p.seat+1}${p.id===me?' YOU':p.bot?' BOT':''} · ×${p.lives} · ${p.level+1}★`;return n;}));
+  const statsKey=JSON.stringify(g.players.map(p=>[p.id,p.seat,p.bot,p.lives,p.level,me]));if($('stats').dataset.key!==statsKey){$('stats').dataset.key=statsKey;$('stats').replaceChildren(...g.players.map(p=>{const n=document.createElement('span');n.style.color=COLORS[p.seat];n.textContent=`P${p.seat+1}${p.id===me?' YOU':p.bot?' BOT':''} · ×${p.lives} · ${p.level+1}★`;return n;}));}
   if(g.status==='over'&&mode==='solo'&&g.score>high){high=g.score;try{localStorage.setItem('tank-high-v'+WORLD_VERSION,String(high));}catch{}}
   $('replay').hidden=mode!=='solo'||g.status!=='over';
   if(g.status==='over')$('score').textContent+=` · BEST ${high}`;
@@ -67,21 +79,59 @@ export function mountTank(){
  $('fullscreen').onclick=async()=>{controls.reset();try{if(document.fullscreenElement===root)await document.exitFullscreen();else await root.requestFullscreen();}catch{status('Fullscreen unavailable on this device.');}renderUI();if(!menuOpen)canvas.focus({preventScroll:true});};
  document.addEventListener('fullscreenchange',()=>{controls.reset();renderUI();});
  function announce(now){const a=stageAnnouncement(world,now<announcementUntil);const el=$('announcement');el.hidden=!a||menuOpen;if(a){$('announcement-title').textContent=a.title;$('announcement-text').textContent=a.text;}const results=$('stage-results'),summary=world?.status==='clear'?world.summary:null;results.hidden=!summary;if(summary){const key=JSON.stringify(summary);if(results.dataset.key!==key){results.dataset.key=key;results.replaceChildren(...stageResultRows(summary).map(([label,value])=>{const row=document.createElement('div'),name=document.createElement('span'),num=document.createElement('b');name.textContent=label;num.textContent=String(value);row.append(name,num);return row;}));}}}
- function updateConnection(now){const el=$('connection');el.hidden=mode!=='online';const result=connectionStatus({connected,joined,error:connectionError,hasWorld:!!world&&world.status!=='over',age:now-lastStateAt});if(result==='SYNC DELAY'&&!stale){stale=true;controls.reset();}else if(result!=='SYNC DELAY')stale=false;if(el.textContent!==result)el.textContent=result;el.toggleAttribute('data-live',result==='LIVE');}
- function effects(){for(const e of world?.effects??[])if(e.id>seenEffect){seenEffect=e.id;sound(e);}}
- function setWorld(g,r){const fresh=r!==round||!world||g?.tick<world.tick;const newStage=!!g&&(fresh||world?.stage!==g.stage);if(fresh||newStage){previous=null;if(fresh)seenEffect=0;}else previous=world;round=r;world=g;lastStateAt=performance.now();if(newStage){announcementUntil=lastStateAt+1800;controls.reset();}else if(stale){controls.reset();}if(!previous&&g)seenEffect=Math.max(0,...g.effects.map(e=>e.id));effects();hud();renderUI();updateConnection(lastStateAt);}
+ function updateConnection(now){const el=$('connection');el.hidden=mode!=='online';const result=connectionStatus({connected,joined,error:connectionError,hasWorld:!!world&&world.status!=='over',age:now-lastStateAt});if(result==='SYNC DELAY'&&!stale){stale=true;controls.reset();}else if(result!=='SYNC DELAY')stale=false;const label=result==='LIVE'&&net.rtt!==null?`LIVE ${Math.round(net.rtt)}ms`:result;if(el.textContent!==label)el.textContent=label;el.toggleAttribute('data-live',result==='LIVE');}
+ function effects(){
+  for(const e of world?.effects??[])if(e.id>seenEffect){seenEffect=e.id;
+   if(mode==='online'&&e.type==='flash'&&e.owner===me&&localShot&&!localShot.confirmed&&performance.now()-localShot.at<600){suppressed.add(e.id);confirmedShot=world.players.find(p=>p.id===me)?.shotTick??-Infinity;localShot.confirmed=true;}else sound(e);
+  }
+  for(const id of suppressed)if(!world?.effects.some(e=>e.id===id))suppressed.delete(id);
+ }
+ function localFire(input,now){
+  const t=world?.players.find(p=>p.id===me);
+  if(input.fire&&!fireHeld&&t&&!t.dead&&world.status==='playing'&&(t.cool??0)<=0&&world.bullets.filter(b=>b.owner===me).length<(t.level>=2?2:1)&&(!localShot||now-localShot.at>600||localShot.confirmed)){
+   localShot={at:now,level:t.level??0,barrel:t.nextBarrel??0,confirmed:false};sound({type:'flash',level:localShot.level});
+  }
+  fireHeld=input.fire;
+ }
+ function predictedView(g,local,now){
+  const shot=localShot,active=shot&&now-shot.at<100;
+  if(local){if(active){local.localRecoil=1+shot.barrel;}else if(local.shotTick===confirmedShot)local.localRecoil=0;}
+  let effects=g.effects.filter(e=>!suppressed.has(e.id));
+  if(active&&local){const [dx,dy]=DIRS[local.dir],offset=shot.level===2?(shot.barrel===0?-.12:.12):0;effects=[...effects,{id:-1,type:'flash',team:'ally',level:shot.level,dir:local.dir,x:local.x+dx*.39-dy*offset,y:local.y+dy*.39+dx*offset,duration:.35,ttl:.35-(now-shot.at)/1000}];}
+  return {...g,effects};
+ }
+ function setWorld(g,r,acks){
+  const old=world,oldRound=round,fresh=r!==round||!world||g?.tick<world.tick,newStage=!!g&&(fresh||world?.stage!==g.stage),changed=fresh||newStage||old?.status!==g?.status;
+  if(fresh||newStage){previous=null;if(fresh)seenEffect=0;}else if(g?.tick!==world?.tick)previous=world;
+  round=r;world=g;lastStateAt=performance.now();
+  if(newStage){announcementUntil=lastStateAt+1800;controls.reset();}else if(stale){controls.reset();}
+  if(networkReady&&g){net.state(lastStateAt,g.tick);prediction.receive(g,me,acks?.[me],lastStateAt,net.rtt);}else prediction.reset();
+  if(!previous&&g)seenEffect=Math.max(0,...g.effects.map(e=>e.id));effects();
+  if(changed||lastStateAt-hudAt>=150){hud();hudAt=lastStateAt;}
+  if(changed||oldRound!==round)renderUI();updateConnection(lastStateAt);
+ }
  function startSolo(){const bots=Number($('bots').value);mode='solo';paused=menuOpen=false;announcementUntil=performance.now()+1800;unlockAudio();me='local:0';world=createWorld([me],bots,crypto.getRandomValues(new Uint32Array(1))[0]);previous=soloPrevious=null;seenEffect=0;acc=0;controls.reset();status('');renderUI();hud();canvas.focus({preventScroll:true});}
  $('solo').onclick=startSolo;$('replay').onclick=startSolo;
- function reset(){epoch++;paused=menuOpen=false;connectionError=false;announcementUntil=0;if(document.fullscreenElement===root)document.exitFullscreen().catch(()=>{});clearTimeout(retry);if(socket){send({type:'leave'});socket.close();socket=null;}controls.reset();mode='menu';world=previous=soloPrevious=null;lastInput=null;me=host=null;room=token=key='';players=[];joined=connected=false;attempt=0;round=0;creating=false;history.replaceState(null,'',location.pathname);renderUI();status('');}
+ function reset(){epoch++;paused=menuOpen=false;connectionError=false;announcementUntil=0;if(document.fullscreenElement===root)document.exitFullscreen().catch(()=>{});clearTimeout(retry);if(socket){send({type:'leave'});socket.close();socket=null;}controls.reset();resetNetwork();mode='menu';world=previous=soloPrevious=null;lastInput=null;me=host=null;room=token=key='';players=[];joined=connected=false;attempt=0;round=0;creating=false;history.replaceState(null,'',location.pathname);renderUI();status('');}
  $('leave').onclick=reset;
  function connect(){
   if(!backend)return status('Online backend not configured.');const generation=epoch;const url=new URL(backend);url.protocol=url.protocol==='https:'?'wss:':'ws:';url.pathname=url.pathname.replace(/\/$/,'')+'/tank/rooms/'+room;
-  const ws=new WebSocket(url);socket=ws;connected=false;connectionError=false;controls.reset();renderUI();status('Connecting…');
-  ws.onopen=()=>{if(ws!==socket)return;send({type:'join',geometry:WORLD_VERSION,name:$('name').value.trim()||'Player',key,token});};
-  ws.onmessage=e=>{if(ws!==socket||generation!==epoch)return;let msg;try{msg=JSON.parse(e.data);}catch{return;}
+  const ws=new WebSocket(url);socket=ws;connected=false;connectionError=false;resetNetwork();controls.reset();renderUI();status('Connecting…');
+  ws.onopen=()=>{if(ws!==socket)return;send({type:'join',geometry:WORLD_VERSION,network:NET_VERSION,name:$('name').value.trim()||'Player',key,token});};
+  ws.onmessage=e=>{if(ws!==socket||generation!==epoch)return;let msg;try{msg=JSON.parse(e.data);net.bytes+=encoder.encode(e.data).length;}catch{return;}
    if(msg.type==='error'){status(msg.error);if(!connected){ws.close(1000,'Join failed');}return;}
    if(msg.type==='identity'){me=msg.you;key=msg.key;saveKey();token='';joined=connected=true;connectionError=false;attempt=0;status('');renderUI();}
-   if(msg.type==='state'){if(msg.geometry!==WORLD_VERSION||(msg.world&&!compatibleWorld(msg.world))){status('Game version mismatch. Reload after the Worker and site are updated.');joined=false;ws.close(1008,'Game version mismatch. Reload.');return;}const starting=!!msg.world&&(!world||round!==msg.round);host=msg.host;players=msg.players;setWorld(msg.world,msg.round);if(starting){paused=menuOpen=false;renderUI();canvas.focus({preventScroll:true});}}
+   if(msg.type==='pong'){if(pendingPing?.n===msg.n){net.pong(performance.now()-pendingPing.at);pendingPing=null;}return;}
+   if(msg.type==='state'||msg.type==='delta'){
+    const now=performance.now(),state=decodeState(msg,decoded);
+    if(!state){if(now-resyncAt>500){resyncAt=now;send({type:'resync'});}return;}
+    if(state.geometry!==WORLD_VERSION||(state.world&&!compatibleWorld(state.world))){status('Game version mismatch. Reload after the Worker and site are updated.');joined=false;ws.close(1008,'Game version mismatch. Reload.');return;}
+    // A restarted Durable Object may begin a new full-frame sequence.
+    if(state.network===NET_VERSION&&decoded?.seq>state.seq){prediction.reset();net.reset();localShot=null;suppressed.clear();confirmedShot=-Infinity;lastInput=null;}
+    const starting=!!state.world&&(!world||round!==state.round),crewChanged=host!==state.host||JSON.stringify(players)!==JSON.stringify(state.players);
+    networkReady=state.network===NET_VERSION;decoded=state;host=state.host;players=state.players;setWorld(state.world,state.round,state.acks);
+    if(starting){paused=menuOpen=false;renderUI();canvas.focus({preventScroll:true});}else if(crewChanged)renderUI();
+   }
   };
   ws.onclose=e=>{if(ws!==socket||generation!==epoch)return;connected=false;controls.reset();renderUI();if(joined&&![1000,1001,1008].includes(e.code)&&attempt<8){status('Connection lost · reconnecting…');retry=setTimeout(connect,Math.min(8000,750*2**attempt++));}else {connectionError=true;status(e.reason||'Disconnected. Leave and rejoin with the room code.');}};
   ws.onerror=()=>{if(ws===socket)status('Room connection failed.');};
@@ -99,15 +149,20 @@ export function mountTank(){
    const input=controls.read();
    // Send changed controls at the first available frame, with a bounded rate
    // (under the Worker's 40 messages/s ceiling); heartbeat refreshes the TTL.
-   if(shouldSendInput(input,lastInput,now-sendAt)){sendAt=now;lastInput=input;send({type:'input',round,...input});}
+   if(networkReady){prediction.record(input,now);if(world.status==='playing'&&!menuOpen&&!document.hidden&&now-lastStateAt<500)localFire(input,now);}
+   if(shouldSendInput(input,lastInput,now-sendAt))sendControl(input,now);
   }
+  if(mode==='online'&&connected&&networkReady&&now-pingAt>=1000){const n=++pingSeq;if(send({type:'ping',n})){pendingPing={n,at:now};pingAt=now;}}
+  if(mode==='online'&&net.frame(now,prediction.corrections)&&debug)$('net-stats').textContent=net.text();
   if(world){
    // Game-over stops the authoritative simulation. Finish only the cosmetic
    // explosion locally, without changing the checkpoint or advancing gameplay.
    if(world.status==='over')overAt??=now;else overAt=null;
    const age=overAt===null?0:Math.max(0,(now-overAt)/1000);
-   const view=age>0?{...world,tick:world.tick+Math.floor(age/DT),effects:world.effects.map(e=>({...e,ttl:e.ttl-age})).filter(e=>e.ttl>0),wrecks:(world.wrecks??[]).map(w=>({...w,ttl:w.ttl-age})).filter(w=>w.ttl>0)}:world;
-   draw(canvas,view,me,mode==='online'?previous:(!paused&&world.status==='playing'?soloPrevious:null),mode==='online'?Math.min(1,(now-lastStateAt)/100):Math.min(1,acc/DT),reducedMotion.matches);announce(now);updateConnection(now);
+   let view=age>0?{...world,tick:world.tick+Math.floor(age/DT),effects:world.effects.map(e=>({...e,ttl:e.ttl-age})).filter(e=>e.ttl>0),wrecks:(world.wrecks??[]).map(w=>({...w,ttl:w.ttl-age})).filter(w=>w.ttl>0)}:world;
+   const local=mode==='online'&&networkReady?prediction.view(now,connected&&!menuOpen&&!document.hidden):null;
+   if(mode==='online'&&networkReady)view=predictedView(view,local,now);
+   draw(canvas,view,me,mode==='online'?previous:(!paused&&world.status==='playing'?soloPrevious:null),mode==='online'?Math.min(1,(now-lastStateAt)/net.interpolation()):Math.min(1,acc/DT),reducedMotion.matches,local);announce(now);updateConnection(now);
   }else overAt=null;requestAnimationFrame(frame);
  }
  syncPreferences();renderUI();requestAnimationFrame(frame);

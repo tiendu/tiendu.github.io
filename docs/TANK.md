@@ -310,3 +310,34 @@ expanding room capacity; the local simulation tests do not establish Cloudflare 
 
 Run root checks/build and the multiplayer Worker checks before deployment.
 Keep the five-room cap while testing real devices and observing Cloudflare usage.
+
+## Real-time networking (v0.9.2)
+
+- Network version 1 is negotiated separately from arena geometry. Older clients
+  receive full snapshots; new clients can still play against the old Worker
+  without prediction or network diagnostics. Deploy the Worker and site together
+  for the new features. No room storage migration is required.
+- The server still owns every hit, projectile, pickup, score and collision.
+  The local client predicts only its own tank movement, using shared collision
+  logic and at most 400ms of timestamped input history. Changed commands carry a
+  sequence; the server acknowledges the first simulation tick that uses it.
+  Small position errors blend over 90ms if the correction path is clear;
+  larger errors, respawns and stage changes snap to authoritative state.
+  Prediction stops after 500ms without a snapshot. A ready cannon gives local
+  audiovisual feedback on the initial fire press; actual shells and damage
+  always come from the server. Remote tanks remain interpolated.
+- The Worker retains 30Hz simulation and targets 15Hz snapshots, with a four-tick
+  bounded catch-up loop. JSON deltas omit unchanged room metadata, tiles and
+  entity fields; periodic full snapshots (2s), stage changes and explicit
+  resync recover the baseline. WebSocket remains reliable and ordered.
+- Online HUD displays smoothed, measured application RTT. Enable NETWORK DEBUG
+  in the local menu for jitter, FPS, observed server ticks and snapshots/sec,
+  inbound JSON payload KB/s and prediction correction count. These exclude
+  transport overhead and are not Cloudflare billing measurements.
+- HUD roster DOM updates only when its displayed values change; static Canvas
+  terrain/foliage is cached while water remains animated.
+- Run `npm run test:tank`, `npm run check`, `npm run build`, then the Worker
+  checks and `npm run smoke:tank` from `multiplayer/` with a local Worker.
+  Keep the five-room cap until actual latency, usage and multi-device play
+  have been measured. This release does not introduce binary transport or
+  rollback combat; high latency can still delay damage and other players.

@@ -61,7 +61,7 @@ function humanMove(g,t,dir,budget,assist){
  t.turn=null;
  return {x:x+dx*distance,y:y+dy*distance,stopped:distance<budget-1e-8};
 }
-function move(g,t,dir,speed){
+function move(g,t,dir,speed,dt=DT){
  const ice=tileAt(g,t.x,t.y)===TILE.ice,held=dir>=0;
  if(!held){t.turn=null;t.requestDir=-1;}
  if(held){
@@ -71,25 +71,35 @@ function move(g,t,dir,speed){
    t.requestDir=dir;
   }
   t.dir=dir;t.slide=dir;t.iceSpeed=ice?speed:0;}
- else if(ice&&t.slide>=0&&(t.iceSpeed??0)>0){t.iceSpeed=Math.max(0,t.iceSpeed-speed*DT/0.32);speed=t.iceSpeed;dir=t.slide;if(speed<=0){t.slide=-1;return;}}
+ else if(ice&&t.slide>=0&&(t.iceSpeed??0)>0){t.iceSpeed=Math.max(0,t.iceSpeed-speed*dt/0.32);speed=t.iceSpeed;dir=t.slide;if(speed<=0){t.slide=-1;return;}}
  else{t.slide=-1;t.iceSpeed=0;t.turn=null;t.requestDir=-1;t.moving=false;return;}
  if(tileAt(g,t.x,t.y)===TILE.mud)speed*=.65;
  const [dx,dy]=DIRS[dir];let x=t.x,y=t.y,stopped=false;
  if(t.team==='ally'&&!t.bot){
-  const result=humanMove(g,t,dir,speed*DT,held&&!ice);
+  const result=humanMove(g,t,dir,speed*dt,held&&!ice);
   ({x,y,stopped}=result);
   t.dir=result.heading??dir;
  }else{
   // AI still follows centered tile lanes for its grid-based navigation.
-  const axis=dx?'y':'x', target=Math.floor(t[axis])+.5, correction=clamp(target-t[axis],-speed*DT,speed*DT);
+  const axis=dx?'y':'x', target=Math.floor(t[axis])+.5, correction=clamp(target-t[axis],-speed*dt,speed*dt);
   if(Math.abs(correction)>.001){const xx=x+(axis==='x'?correction:0),yy=y+(axis==='y'?correction:0);if(!blocked(g,t,xx,yy)){x=xx;y=yy;}}
-  const xx=x+dx*speed*DT,yy=y+dy*speed*DT;
+  const xx=x+dx*speed*dt,yy=y+dy*speed*dt;
   if(!blocked(g,t,xx,yy)){x=xx;y=yy;}else stopped=true;
  }
  if(stopped){t.slide=-1;t.iceSpeed=0;}
  const distance=Math.hypot(x-t.x,y-t.y);t.moving=distance>1e-6;t.track=((t.track??0)+distance*12)%3;
  if(distance>.015&&tileAt(g,x,y)===TILE.mud&&g.tick%6===0)effect(g,x,y,'mud',{dir,ttl:.45,duration:.45});
  t.x=x;t.y=y;
+}
+// Predict movement only. No combat, pickups, RNG, or authoritative mutations.
+export function predictMovement(g,t,input,dt=DT,tick=g.tick+1){
+ const next={...t};if(t.dead||g.status!=='playing')return next;
+ const view={...g,tick,players:g.players.map(p=>p.id===t.id?next:p),effects:[]};
+ move(view,next,input.dir,PLAYER_SPEED,Math.max(0,Math.min(DT,dt)));
+ return next;
+}
+export function movementPositionClear(g,t,x,y){
+ return !blocked(g,g.players.find(p=>p.id===t.id)??t,x,y);
 }
 function effect(g,x,y,type,detail={}){g.effects.push({id:g.nextId++,x,y,type,ttl:.35,...detail});}
 function fire(g,t){
@@ -105,7 +115,7 @@ function fire(g,t){
  const x=t.x-dy*offset,y=t.y+dx*offset;
  g.bullets.push({id:g.nextId++,owner:t.id,team:t.team,x:x+dx*.32,y:y+dy*.32,dir:t.dir,speed:t.team==='ally'?(level>=1?11:9):kinds[t.kind].shot,level,steel:level===3});
  t.cool=t.team==='ally'?(level>=1?.22:.32):(.7+rand(g)*.8)*(g.rules.enemyFire??1)*siegePressure(g).fire;
- effect(g,x+dx*.39,y+dy*.39,'flash',{level,dir:t.dir,team:t.team});
+ effect(g,x+dx*.39,y+dy*.39,'flash',{level,dir:t.dir,team:t.team,owner:t.id});
 }
 function kill(g,t,owner){
  effect(g,t.x,t.y,'blast',{ttl:.8,duration:.8,team:t.team,level:t.level??0});t.dead=true;

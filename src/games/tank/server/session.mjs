@@ -31,11 +31,15 @@ export function startRoom(room,id,online,bots,seed){
 export function acceptInput(room,id,msg,now,inputs){
  if(msg.round!==room.round||!room.world||room.world.status==='over'||!room.world.players.some(p=>p.id===id))return false;
  if(!validInput(msg))throw Error('Invalid controls.');
- inputs.set(id,{dir:msg.dir,fire:msg.fire,at:now});return true;
+ const old=inputs.get(id),seq=msg.seq;
+ if(seq!==undefined&&(!Number.isSafeInteger(seq)||seq<1))throw Error('Invalid input sequence.');
+ if(seq!==undefined&&old?.seq!==undefined&&(seq<old.seq||(seq===old.seq&&(msg.dir!==old.dir||msg.fire!==old.fire))))return false;
+ inputs.set(id,{dir:msg.dir,fire:msg.fire,at:now,seq});return true;
 }
-export function advanceRoom(room,online,inputs,now){
+export function advanceRoom(room,online,inputs,now,acks){
  if(!room.world||room.world.status==='over'||!room.world.players.some(p=>online.has(p.id)))return false;
  const commands=Object.fromEntries(room.players.map(p=>{const m=inputs.get(p.id);return [p.id,online.has(p.id)&&m&&now-m.at<INPUT_TTL?m:NEUTRAL];}));
+ if(acks&&room.world.status==='playing')for(const [id,m] of Object.entries(commands))if(Number.isSafeInteger(m.seq)&&acks[id]?.seq!==m.seq)acks[id]={seq:m.seq,tick:room.world.tick+1};
  step(room.world,commands);return true;
 }
 export function snapshot(room,online){return {type:'state',geometry:WORLD_VERSION,round:room.round,host:room.host,players:room.players.map(({id,name})=>({id,name,online:online.has(id)})),world:room.world};}
