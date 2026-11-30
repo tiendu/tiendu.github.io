@@ -3,9 +3,10 @@ import { channelFlashMix, meridionalStripeAt, swimChannelLightField } from "./ch
 import { drawGlyph } from "./glyph-atlas.mjs";
 import { bellCenterShift, bellGridScaleFor, bellPoreThresholdAt, bellProfileAt,
   internalRootOpacityAt, skirtRimAt } from "./geometry.mjs";
-import { directionGlyph, fiberGlyphAt, glyphSeedAt, materialGlyphAt, MATERIAL_GLYPHS,
+import { directionGlyph, materialGlyphAt, MATERIAL_GLYPHS,
   mixColor, mixMembraneColor, rgba, setFont } from "./glyphs.mjs";
 import { clamp, invLerp, lerp, rotate, smoothstep } from "./math.mjs";
+import { drawRadialInterior, drawRadialMargin, drawManubrium } from "./radial-bell.mjs";
 
 // Pigment belongs to the membrane, not to separate outlined organs or blobs.
 // The lower margin has an irregular, vertically varying wash of coral tissue.
@@ -204,6 +205,7 @@ export function drawBell(frame, jelly, time) {
   const swimLightAt = swimChannelLightField(jelly.phase);
 
   setFont(ctx, bellFont);
+  drawRadialInterior(frame, jelly, time);
   ctx.shadowColor = rgba(jelly.palette.rim, 0.18);
   ctx.shadowBlur = 0.65 * frame.shadowScale;
 
@@ -302,93 +304,8 @@ export function drawBell(frame, jelly, time) {
   }
 
   ctx.globalAlpha = 1;
-  setFont(ctx, cellH * 0.96);
-  // Irregular internal canals. Each one has its own start/end, wander and
-  // occasional fork so the anatomy cannot be read as evenly spaced spokes.
-  ctx.shadowColor = rgba(jelly.palette.bellHot, 0.36);
-  ctx.shadowBlur = 0.7 * frame.shadowScale;
-  const rays = [
-    { x: -0.82, start: -0.88, end: -0.23, bend: 0.020 },
-    { x: -0.62, start: -0.91, end: -0.38, bend: -0.015, fork: -0.49 },
-    { x: -0.44, start: -0.84, end: -0.18, bend: 0.026 },
-    { x: -0.23, start: -0.94, end: -0.31, bend: -0.020 },
-    { x: -0.07, start: -0.90, end: -0.13, bend: 0.012, fork: -0.43 },
-    { x: 0.16, start: -0.86, end: -0.26, bend: -0.018 },
-    { x: 0.36, start: -0.93, end: -0.35, bend: 0.024 },
-    { x: 0.57, start: -0.85, end: -0.17, bend: -0.014, fork: -0.45 },
-    { x: 0.79, start: -0.90, end: -0.30, bend: 0.018 },
-  ];
-  const drawCanal = (ray, rayIndex, branchOffset = 0, branchStart = null) => {
-    const steps = 17;
-    let previous = null;
-    for (let step = 0; step <= steps; step += 1) {
-      const q = step / steps;
-      const v = lerp(branchStart ?? ray.start, ray.end, q);
-      if ((step + rayIndex * 3 + (branchOffset ? 2 : 0)) % 8 === 0 && step > 2) {
-        previous = null;
-        continue;
-      }
-      const profile = bellProfileAt(v, jelly.pulse, jelly.anatomyPhase);
-      const progress = invLerp(ray.start, ray.end, v);
-      const spread = lerp(0.24, 0.94, clamp(progress, 0, 1));
-      const wander = Math.sin(q * (5.4 + rayIndex * 0.17) + rayIndex * 1.33 + jelly.anatomyPhase)
-        * (0.012 + Math.abs(ray.bend) * 0.36);
-      const u = clamp(
-        (ray.x + ray.bend * q * q + wander + branchOffset * smoothstep(q)) * profile * spread,
-        -profile * 0.96, profile * 0.96,
-      );
-      const shift = bellCenterShift(v, jelly.anatomyPhase, halfW);
-      const local = rotate(u * halfW + shift, v * height, jelly.tilt);
-      const point = { x: jelly.x + local.x, y: jelly.y + local.y };
-      if (previous) {
-        const dx = point.x - previous.x;
-        const dy = point.y - previous.y;
-        const fade = 1 - smoothstep(invLerp(0.62, 1, q));
-        ctx.fillStyle = mixColor(
-          jelly.palette.bellCoral,
-          jelly.palette.bellHot,
-          0.30 + (1 - q) * 0.58,
-          (branchOffset ? 0.15 : 0.23) * (0.62 + fade * 0.38),
-        );
-        drawGlyph(frame, fiberGlyphAt(dx, dy, MATERIAL_GLYPHS.canal,
-          glyphSeedAt(rayIndex, step + (branchOffset ? 32 : 0), jelly.anatomyPhase)), point.x, point.y);
-      }
-      previous = point;
-    }
-  };
-  for (let rayIndex = 0; rayIndex < rays.length; rayIndex += 1) {
-    const ray = rays[rayIndex];
-    drawCanal(ray, rayIndex);
-    if (ray.fork != null) {
-      const side = rayIndex % 2 === 0 ? 1 : -1;
-      drawCanal(ray, rayIndex, side * 0.075, ray.fork);
-    }
-  }
-
-  // A small asymmetric mass of tissue obscures the individual root origins.
-  // It dissolves into the existing oral arms rather than ending in a line.
-  ctx.shadowColor = rgba(jelly.palette.armHot, 0.14);
-  ctx.shadowBlur = 0.9 * frame.shadowScale;
   setFont(ctx, bellFont);
-  const rows = Math.max(5, Math.ceil(height * 0.23 / cellH));
-  for (let row = 0; row < rows; row += 1) {
-    const t = row / rows;
-    const half = halfW * lerp(0.31, 0.14, smoothstep(t));
-    const drift = halfW * Math.sin(t * 3.5 + jelly.anatomyPhase) * 0.065 * t;
-    for (let x = -half; x <= half; x += cellW * 1.2) {
-      const center = 1 - Math.abs(x) / Math.max(1, half);
-      const grain = Math.sin(x * 0.32 + row * 2.1 + jelly.anatomyPhase)
-        + Math.cos(x * 0.19 - row * 1.8);
-      if (grain > 0.36 + center * 0.65 - t * 0.6) continue;
-      const local = rotate(x + drift, height * (0.025 + t * 0.23), jelly.tilt);
-      const alpha = (0.14 + center * 0.29) * (1 - smoothstep(t));
-      ctx.fillStyle = mixColor(jelly.palette.arm, jelly.palette.bellGlass, center * 0.45, alpha);
-      drawGlyph(frame, membraneGlyphAt(0.16 + center * 0.30,
-        grainSeed(Math.round(x / cellW), row, 0x50a8f)), jelly.x + local.x, jelly.y + local.y);
-    }
-  }
-
-  // Pulse is communicated by geometry, fluorescence and motion. A full
-  // horizontal contraction ring would make the bell too architectural.
+  drawRadialMargin(frame, jelly, time);
+  drawManubrium(frame, jelly, time);
   setFont(ctx, frame.fontSize);
 }

@@ -1,6 +1,6 @@
 import { JELLY_PALETTE, SIMULATION } from "./config.mjs";
 import { appendageShapeForce, fluidSensitivityFor, proceduralMotionWeight } from "./fluid.mjs";
-import { clamp, invLerp, lerp, mulberry32, range, rotate, smoothstep, TAU } from "./math.mjs";
+import { clamp, invLerp, lerp, mulberry32, range, smoothstep, TAU } from "./math.mjs";
 import { pulseEnvelope, pulseVelocity } from "./pulse.mjs";
 import { VerletChain } from "./physics.mjs";
 import { addContactForce } from "./interaction.mjs";
@@ -8,8 +8,10 @@ import { appendageFlow, PropulsionWake } from "./propulsion.mjs";
 import { depthAcceleration, rootDepth } from "./depth.mjs";
 import { initRibbon, ribbonDragScale, stepRibbon } from "./ribbon-surface.mjs";
 import { SimulationWorkspace } from "./simulation-workspace.mjs";
-import { EXTRA_TENTACLE_OFFSETS, TENTACLE_COUNT, tentacleLengthFor, tentaclePlanAt } from "./tentacles.mjs";
+import { TENTACLE_COUNT, tentacleLengthFor, tentaclePlanAt } from "./tentacles.mjs";
 import { oralArmPlanAt, oralArmSizeLimit } from "./oral-arms.mjs";
+import { radialPhaseFor, tentacleAngle, oralArmAngle } from "./radial-anatomy.mjs";
+import { anatomicalAnchorFor } from "./geometry.mjs";
 
 export function heroSizeFor(width, height) {
   const widthFactor = height < 420
@@ -28,18 +30,6 @@ function homeYFor(width, height) {
   return height * (width < 620 ? 0.28 : 0.30);
 }
 
-function bellAnchor(jelly, offset, yOffset = 0) {
-  const width = jelly.bellWidth();
-  const local = rotate(offset * width * 0.43, jelly.bellHeight() * (0.02 + yOffset), jelly.tilt);
-  return { x: jelly.x + local.x, y: jelly.y + local.y };
-}
-
-const TENTACLE_PATTERN = Object.freeze([
-  -0.95, -0.84, -0.79, -0.63, -0.51, -0.44, -0.22, -0.10,
-   0.04,  0.24,  0.31,  0.47,  0.61,  0.70,  0.86,  0.94,
-]);
-
-const DEPTH_PATTERN = Object.freeze([-1.15, -0.65, 0.18, 0.92, -0.28, 0.54]);
 
 export class Jellyfish {
   constructor({ width, height, seed = 1, random = mulberry32(seed) }) {
@@ -63,6 +53,7 @@ export class Jellyfish {
     this.settle = range(random, 1.08, 1.38);
     this.twist = range(random, 0, TAU);
     this.anatomyPhase = range(random, 0, TAU);
+    this.radialPhase = radialPhaseFor(this.anatomyPhase);
     this.palette = JELLY_PALETTE;
     this.chains = [];
     this.propulsion = new PropulsionWake();
@@ -77,8 +68,12 @@ export class Jellyfish {
     return this.baseSize * (0.50 + 0.095 * this.pulse);
   }
 
-  #addChain({ arm, offset, index, layer, armIndex = 0, tentacleIndex = 0, height }) {
+  #addChain({ arm, index, armIndex = 0, tentacleIndex = 0, height }) {
     const random = this.random;
+    const azimuth = arm ? oralArmAngle(this.radialPhase, armIndex)
+      : tentacleAngle(this.radialPhase, tentacleIndex);
+    const offset = Math.cos(azimuth) * (arm ? 0.45 : 1);
+    const layer = Math.sin(azimuth) * (arm ? 0.88 : 1);
     const variation = random();
     const resolution = random();
     const plan = arm ? oralArmPlanAt(armIndex, variation, resolution)
@@ -88,7 +83,7 @@ export class Jellyfish {
       : tentacleLengthFor(this.baseSize, this.aspect, height, this.homeY, plan.ratio);
     const segmentLength = length / segments;
     const armLengthBias = arm ? smoothstep(invLerp(1.20, 1.92, plan.ratio)) : 0;
-    const anchor = bellAnchor(this, offset, arm ? 0.052 : 0.014);
+    const anchor = anatomicalAnchorFor(this, { arm, azimuth });
     const expressiveTentacle = !arm && (index === 3 || index === 11);
     const hookSign = random() < 0.5 ? -1 : 1;
     const chain = new VerletChain({
@@ -131,6 +126,7 @@ export class Jellyfish {
     const item = {
       chain,
       arm,
+      azimuth,
       offset,
       layer,
       phase: range(random, 0, TAU),
@@ -179,34 +175,23 @@ export class Jellyfish {
 
   #buildChains(height) {
     const random = this.random;
+    // Preserve the seeded morphology stream and build order from version 4.
+    // The old offset/layer draws are consumed but no longer drive anatomy.
     const tentacleCount = 15 + Math.floor(random() * 2);
     let index = 0;
-
-    // Uneven roots create clusters and gaps like the reference. Even spacing is
-    // one of the quickest ways for generated tentacles to reveal themselves.
-    const start = tentacleCount === 15 ? 1 : 0;
-    for (let i = 0; i < tentacleCount; i += 1) {
-      const patternIndex = Math.min(TENTACLE_PATTERN.length - 1, i + start);
-      const offset = TENTACLE_PATTERN[patternIndex] + range(random, -0.018, 0.018);
-      const layer = DEPTH_PATTERN[i % DEPTH_PATTERN.length] + range(random, -0.10, 0.10);
-      this.#addChain({ arm: false, offset, index: index++, layer, tentacleIndex: i, height });
+    const addTentacle = i => {
+      random(); random();
+      this.#addChain({ arm: false, index: index++, tentacleIndex: i, height });
+    };
+    for (let i = 0; i < tentacleCount; i++) addTentacle(i);
+    random(); // previous independent oral-arm azimuth
+    for (let i = 0; i < 4; i++) {
+      this.#addChain({ arm: true, index: index++, armIndex: i, height });
     }
-
-    // Four primary arms occupy a ring around the mouth, not seven
-    // independent straps or separate branch chains. Rotate the ring by seed.
-    const azimuth = range(random, 0.45, 0.68);
-    for (let i = 0; i < 4; i += 1) {
-      const angle = azimuth + i * Math.PI / 2;
-      const offset = Math.cos(angle) * 0.45;
-      const layer = Math.sin(angle) * 0.88;
-      this.#addChain({ arm: true, offset, index: index++, layer, armIndex: i, height });
-    }
-
-    for (let i = tentacleCount; i < TENTACLE_COUNT; i += 1) {
-      const extra = i - tentacleCount;
-      const offset = EXTRA_TENTACLE_OFFSETS[extra] + range(random, -0.012, 0.012);
-      const layer = [-0.64, 0.12, -0.34, 0.52, -0.82, 0.30, -0.15, 0.68, -0.48][extra];
-      this.#addChain({ arm: false, offset, index: index++, layer, tentacleIndex: i, height });
+    // The original extra-tentacle path consumed only one offset draw.
+    for (let i = tentacleCount; i < TENTACLE_COUNT; i++) {
+      random();
+      this.#addChain({ arm: false, index: index++, tentacleIndex: i, height });
     }
   }
 
@@ -375,7 +360,7 @@ export class Jellyfish {
     const { contacts, water } = workspace.prepare(this.chains, dt, this.anatomyScale,
       ocean, this.propulsion, time, pulseDelta, flow, profile);
     for (const item of this.chains) {
-      const anchor = bellAnchor(this, item.offset, item.arm ? 0.052 : 0.014);
+      const anchor = anatomicalAnchorFor(this, item);
       const chainLength = (item.chain.count - 1) * item.chain.segmentLength;
       const envelope = {
         maxRise: this.baseSize * (item.arm ? 0.15 : 0.11),

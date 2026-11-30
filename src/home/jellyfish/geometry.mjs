@@ -1,5 +1,6 @@
 import { skirtLobeAt } from "./material.mjs";
 import { clamp, invLerp, lerp, rotate, smoothstep } from "./math.mjs";
+import { MARGIN_RADIUS, frontRimAt, rootCoordinates } from "./radial-anatomy.mjs";
 
 // Keep the bell rounded and organic all the way into the skirt. The visual
 // membrane is slightly narrower/taller than its attachment envelope so roots
@@ -92,11 +93,16 @@ export function skirtMembraneAt(u, pulse = 0, phase = 0, time = 0, tilt = 0) {
 // The skirt, visible anchors and occlusion contour use the same membrane.
 export function skirtRimAt(jelly, u, time) {
   const membrane = skirtMembraneAt(u, jelly.pulse, jelly.anatomyPhase, time, jelly.tilt);
-  return bellRimAt(u, jelly.pulse, jelly.twist)
+  const legacy = bellRimAt(u, jelly.pulse, jelly.twist)
     + skirtLobeAt(u, jelly.anatomyPhase).drop + membrane.offset;
+  if (!Number.isFinite(jelly.radialPhase)) return legacy;
+  // The visible front edge shares its scallops with the true radial margin.
+  // Blend at the lateral shoulder where the projected dome is wider.
+  const blend = smoothstep(invLerp(MARGIN_RADIUS, 0.86, Math.abs(u)));
+  return lerp(frontRimAt(u, jelly.radialPhase, jelly.pulse), legacy, blend);
 }
 
-function bellPoint(jelly, u, v) {
+export function bellPoint(jelly, u, v) {
   const halfW = jelly.bellWidth() * 0.5;
   const local = rotate(u * halfW + bellCenterShift(v, jelly.anatomyPhase, halfW),
     v * jelly.bellHeight(), jelly.tilt);
@@ -105,8 +111,18 @@ function bellPoint(jelly, u, v) {
 
 // Only the drawn origin moves. The same translation is applied to the whole
 // trail (including branches and masks), so no chain is stretched or bent.
+export function anatomicalAnchorFor(jelly, item) {
+  const p = rootCoordinates(item.arm, item.azimuth, jelly.radialPhase, jelly.pulse);
+  return { ...bellPoint(jelly, p.u, p.v), u: p.u, v: p.v, z: p.z * jelly.bellWidth() * 0.5 };
+}
+
 export function visibleAttachmentFor(jelly, item, time) {
   const root = { x: item.chain.x[0], y: item.chain.y[0] };
+  if (Number.isFinite(item.azimuth) && Number.isFinite(jelly.radialPhase)) {
+    const p = anatomicalAnchorFor(jelly, item);
+    return { x: p.x - root.x, y: p.y - root.y,
+      rootX: p.x, rootY: p.y, u: p.u, v: p.v };
+  }
   const local = rotate(root.x - jelly.x,
     root.y - jelly.y, -jelly.tilt);
   const halfW = jelly.bellWidth() * 0.5;

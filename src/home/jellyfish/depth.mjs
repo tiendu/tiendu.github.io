@@ -1,9 +1,13 @@
 import { clamp } from "./math.mjs";
+import { rootCoordinates } from "./radial-anatomy.mjs";
 
 // Depth uses world-space units, not the old dimensionless layer label.
 // Keep the projected attachment layout and place roots on an elliptical
 // cross-section of the subumbrella/marginal attachment band.
 export function rootDepth(jelly, item) {
+  if (Number.isFinite(item.azimuth) && Number.isFinite(jelly.radialPhase)) {
+    return rootCoordinates(item.arm, item.azimuth, jelly.radialPhase, jelly.pulse).z * jelly.bellWidth() * 0.5;
+  }
   const radius = jelly.bellWidth() * (item.arm ? 0.18 : 0.43);
   const layer = clamp(item.layer, -1, 1);
   if (item.arm) return radius * layer;

@@ -46,7 +46,7 @@ test("oral-arm proportions and material state survive viewport rotation", () => 
   const store = storage();
   assert.ok(saveWorld(world, store));
   const snapshot = snapshotWorld(world);
-  assert.equal(snapshot.version, 4);
+  assert.equal(snapshot.version, 5);
   assert.deepEqual(snapshotWorld(restoreWorld(1200, 760, store)), snapshot);
   // Old topology is deliberately incompatible, not silently reassigned.
   store.setItem(STORAGE_KEY, JSON.stringify({ ...snapshot, version: 3,

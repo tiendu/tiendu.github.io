@@ -76,12 +76,9 @@ test("world retains spatial appendages across touch, resize and persistence", ()
   assert.ok(saveWorld(world, storage));
   const snapshot = snapshotWorld(world);
   assert.deepEqual(snapshotWorld(restoreWorld(world.width, world.height, storage)), snapshot);
-  const legacy = { ...snapshot, version: 1,
-    trails: snapshot.trails.map(t => ({ ...t, points: t.points.slice(0, 4) })) };
+  const legacy = { ...snapshot, version: 4 };
   storage.setItem(STORAGE_KEY, JSON.stringify(legacy));
-  const migrated = restoreWorld(world.width, world.height, storage);
-  assert.ok(migrated);
-  assert.ok(migrated.jelly.chains.every(item => item.chain.z.every(Number.isFinite)));
+  assert.equal(restoreWorld(world.width, world.height, storage), null);
 });
 
 test("depth shading stays bounded and follows local displacement", () => {

@@ -1,8 +1,9 @@
 import { JellyWorld } from "./world.mjs";
 
 export const STORAGE_KEY = "tiendu:jellyfish-state";
-// Version 4 changes the anatomy and stores normalized shell positions.
-const VERSION = 4;
+// Version 5 uses new anatomical attachment coordinates. Older poses are
+// not replayed against different roots; the existing fresh-world fallback applies.
+const VERSION = 5;
 const MAX_BYTES = 1024 * 1024;
 const BODY = ["x", "y", "vx", "vy", "phase", "pulse", "previousPulse", "tilt", "baseSize", "anatomyScale"];
 const TRAIL = ["x", "y", "px", "py", "z", "pz"];
@@ -62,7 +63,7 @@ function validMember(saved, item, limit, version) {
 }
 
 function hydrate(saved, width, height) {
-  if (!saved || ![1, 2, 3, VERSION].includes(saved.version) || !Number.isInteger(saved.seed)
+  if (!saved || saved.version !== VERSION || !Number.isInteger(saved.seed)
     || saved.seed < 0 || saved.seed > 0xffffffff
     || !dimensions(saved.origin) || !dimensions(saved.viewport)
     || !finite(saved.time, 1e9) || saved.time < 0 || !finite(saved.oceanTime, 1e9)
