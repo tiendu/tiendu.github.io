@@ -38,7 +38,7 @@ help:
 		'hot       Same as dev' \
 		'host      Share dev server on your LAN (port 4321)' \
 		'room-server Start authoritative online room server (port 8787)' \
-		'check     Run current game, Wisp, styles, and Astro checks' \
+		'check     Run current game, styles, and Astro checks' \
 		'build     Production build' \
 		'verify    Check and build' \
 		'preview   Preview production build' \
