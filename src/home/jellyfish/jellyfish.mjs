@@ -5,6 +5,7 @@ import { pulseEnvelope, pulseVelocity } from "./pulse.mjs";
 import { VerletChain } from "./physics.mjs";
 import { addContactForce } from "./interaction.mjs";
 import { PropulsionWake } from "./propulsion.mjs";
+import { depthAcceleration, rootDepth } from "./depth.mjs";
 import { SimulationWorkspace } from "./simulation-workspace.mjs";
 import { EXTRA_TENTACLE_OFFSETS, TENTACLE_COUNT, tentacleLengthFor, tentaclePlanAt } from "./tentacles.mjs";
 
@@ -99,6 +100,7 @@ export class Jellyfish {
       maxTotalTurn: 3.4,
       totalTurnStiffness: 0.55,
     });
+    chain.enableDepth(parent.chain.z[anchorIndex]);
     return {
       chain,
       anchorIndex,
@@ -221,6 +223,7 @@ export class Jellyfish {
       // Extra-long filaments are delicate, but still follow current changes.
       item.forceScale *= plan.response;
     }
+    chain.enableDepth(rootDepth(this, item));
     this.chains.push(item);
     if (arm && branch) item.branches.push(this.#makeBranch(item, index));
     return item;
@@ -314,11 +317,11 @@ export class Jellyfish {
       const desired = tentacleLengthFor(this.baseSize, this.aspect, height,
         this.homeY, item.tentacleRatio);
       const scale = desired / length;
-      if (Math.abs(scale - 1) > 0.005) chain.scaleAround(chain.x[0], chain.y[0], scale);
+      if (Math.abs(scale - 1) > 0.005) chain.scaleAround(chain.x[0], chain.y[0], scale, chain.z[0]);
     }
   }
 
-  #chainForce(item, anchor, envelope, water, time, x, y, along) {
+  #chainForce(item, anchor, envelope, water, time, x, y, along, dt) {
     const sensitivity = fluidSensitivityFor(item, along);
     const localFlow = water.sample(item.chain, along, x, y, sensitivity);
     const motion = proceduralMotionWeight(localFlow);
@@ -327,7 +330,8 @@ export class Jellyfish {
     const guard = this.#trailGuard(item, anchor, envelope, x, y, along);
 
     return {
-      x: localFlow.x + shape + guard.x,
+      x: localFlow.x + shape * 0.75 + guard.x,
+      z: depthAcceleration(item.chain, along, x, y, localFlow, time, dt, this.anatomyScale),
       y: localFlow.y + Math.max(0, -this.vy) * 0.56 * along
         * motion + trailingBias + guard.y,
     };
@@ -437,10 +441,11 @@ export class Jellyfish {
         anchor.x,
         anchor.y,
         (x, y, along) => addContactForce(
-          this.#chainForce(item, anchor, envelope, water, time, x, y, along),
+          this.#chainForce(item, anchor, envelope, water, time, x, y, along, dt),
           contacts, item.chain, along,
         ),
         SIMULATION.constraintIterations,
+        rootDepth(this, item),
       );
       item.chain.clipTrailEnvelope(anchor.x, anchor.y, envelope);
       if (profile) workspace.record(item.chain, profile);
@@ -472,13 +477,15 @@ export class Jellyfish {
             const sideExcess = Math.max(0, Math.abs(sideDelta) - sideAllowance);
             const shapeWeight = 1 - 0.78 * smoothstep(Math.abs(flow.x) / 4.5);
             return addContactForce({
-              x: flow.x + (sideWave + branch.side * 5.5 * smoothstep(along) * this.anatomyScale) * shapeWeight
+              z: depthAcceleration(branch.chain, along, x, y, flow, time, dt, this.anatomyScale),
+              x: flow.x + (sideWave + branch.side * 5.5 * smoothstep(along) * this.anatomyScale) * shapeWeight * 0.75
                 - Math.sign(sideDelta) * Math.min(28, sideExcess * 2.4),
               y: flow.y + Math.max(0, -this.vy) * 0.44 * along * motion
                 + Math.min(28, riseExcess * 2.6),
             }, contacts, branch.chain, along);
           },
           Math.max(4, SIMULATION.constraintIterations - 1),
+          item.chain.z[i],
         );
         branch.chain.clipTrailEnvelope(bx, by, {
           maxRise: this.baseSize * 0.13,

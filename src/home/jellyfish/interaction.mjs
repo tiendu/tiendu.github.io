@@ -18,7 +18,7 @@ function addBody(bodies, item, family, arm, scale) {
   bodies.push({ chain, family, arm, layer: item.layer ?? family.layer ?? 0,
     radius: arm ? clamp(width * 1.25, 1.5 * scale, 5.8 * scale) : 0.75 * scale,
     inverseMass: arm ? 0.24 : 1,
-    x: new Float64Array(chain.count), y: new Float64Array(chain.count) });
+    x: new Float64Array(chain.count), y: new Float64Array(chain.count), z: new Float64Array(chain.count) });
 }
 
 function contactStrength(a, b) {
@@ -46,7 +46,9 @@ export function buildContactForces(items, anatomyScale = 1, workspace = {}) {
       const { chain } = body;
       body.radii = Float64Array.from({ length: chain.count }, (_, i) => radiusAt(body, i / (chain.count - 1)));
       body.freedom = Float64Array.from({ length: chain.count }, (_, i) => rootFreedom(i / (chain.count - 1)));
-      body.weights = bodies.map(b => body.family === b.family || (body.arm && !b.arm) ? 0 : depthWeight(body, b));
+      body.weights = bodies.map(b => body === b ? (body.chain.z ? 1 : 0)
+        : body.family === b.family || (body.arm && !b.arm) ? 0
+          : body.chain.z && b.chain.z ? 1 : depthWeight(body, b));
     }
     Object.assign(workspace, { items, scale, bodies,
       forces: new Map(bodies.map(body => [body.chain, body])),
@@ -69,11 +71,14 @@ export function buildContactForces(items, anatomyScale = 1, workspace = {}) {
     const { chain } = body;
     body.x.fill(0);
     body.y.fill(0);
+    body.z.fill(0);
     for (let j = 1; j < chain.count - 1; j += 1) {
       if (body.freedom[j + 1] === 0) continue;
       const ax = chain.x[j], ay = chain.y[j];
       const dx = chain.x[j + 1] - ax, dy = chain.y[j + 1] - ay;
-      const length2 = dx * dx + dy * dy;
+      const az = chain.z?.[j] ?? 0;
+      const dz = chain.z ? chain.z[j + 1] - az : 0;
+      const length2 = dx * dx + dy * dy + dz * dz;
       // A damaged chain must not turn one segment into an enormous grid scan.
       const segmentLimit = Math.max(12 * scale, (chain.segmentLength ?? 0) * 4);
       if (!Number.isFinite(length2) || length2 < 1e-8 || length2 > segmentLimit ** 2) continue;
@@ -86,7 +91,8 @@ export function buildContactForces(items, anatomyScale = 1, workspace = {}) {
       const segment = segments[segmentCount] ?? (segments[segmentCount] = {});
       segmentCount++;
       segment.id = id; segment.j = j; segment.ax = ax; segment.ay = ay;
-      segment.dx = dx; segment.dy = dy; segment.length2 = length2; segment.pad2 = pad * pad;
+      segment.dx = dx; segment.dy = dy; segment.az = az; segment.dz = dz;
+      segment.length2 = length2; segment.pad2 = pad * pad;
       for (let gx = x0; gx <= x1; gx += 1) {
         for (let gy = y0; gy <= y1; gy += 1) {
           const k = key(gx, gy);
@@ -111,7 +117,7 @@ export function buildContactForces(items, anatomyScale = 1, workspace = {}) {
     for (let i = 1; i < chain.count; i += 1) {
       const freedom = a.freedom[i];
       if (freedom === 0) continue;
-      const x = chain.x[i], y = chain.y[i];
+      const x = chain.x[i], y = chain.y[i], z = chain.z?.[i] ?? 0;
       const bucket = grid.get(key(Math.floor(x / cell), Math.floor(y / cell)));
       if (!bucket) continue;
       // Only reset entries touched by the preceding point.
@@ -120,9 +126,16 @@ export function buildContactForces(items, anatomyScale = 1, workspace = {}) {
       const r = a.radii[i];
       for (const seg of bucket) {
         if (!weights[seg.id]) continue;
-        const t = clamp(((x - seg.ax) * seg.dx + (y - seg.ay) * seg.dy) / seg.length2, 0, 1);
+        // Neighbors belong to the same local filament, not a collision pair.
+        if (seg.id === id && Math.abs(i - seg.j) <= 3) continue;
+        const spatial = !!(chain.z && bodies[seg.id].chain.z);
+        const length2 = spatial ? seg.length2 : seg.dx * seg.dx + seg.dy * seg.dy;
+        if (length2 < 1e-8) continue;
+        const t = clamp(((x - seg.ax) * seg.dx + (y - seg.ay) * seg.dy
+          + (spatial ? (z - seg.az) * seg.dz : 0)) / length2, 0, 1);
         const dx = x - seg.ax - seg.dx * t, dy = y - seg.ay - seg.dy * t;
-        const d2 = dx * dx + dy * dy;
+        const dz = spatial ? z - seg.az - seg.dz * t : 0;
+        const d2 = dx * dx + dy * dy + dz * dz;
         if (d2 >= seg.pad2 || (nearest[seg.id] && d2 >= distances[seg.id])) continue;
         const b = bodies[seg.id];
         const reach = r + b.radii[seg.j] * (1 - t) + b.radii[seg.j + 1] * t;
@@ -140,6 +153,7 @@ export function buildContactForces(items, anatomyScale = 1, workspace = {}) {
         const b = bodies[other];
         const t = fractions[other];
         const dx = x - seg.ax - seg.dx * t, dy = y - seg.ay - seg.dy * t;
+        const dz = chain.z && b.chain.z ? z - seg.az - seg.dz * t : 0;
         const reach = r + b.radii[seg.j] * (1 - t) + b.radii[seg.j + 1] * t;
         const distance = Math.sqrt(distances[other]);
         // Smoothly regularize near zero separation rather than choosing a
@@ -151,6 +165,10 @@ export function buildContactForces(items, anatomyScale = 1, workspace = {}) {
         const force = contactStrength(a, b) * scale * weight
           * smoothstep(1 - distance / reach) * (a.arm === b.arm ? 0.5 : 1);
         const fx = dx / denominator * force, fy = dy / denominator * force;
+        const fz = dz / denominator * force;
+        a.z[i] += fz * a.inverseMass;
+        b.z[seg.j] -= fz * (1 - t) * b.inverseMass;
+        b.z[seg.j + 1] -= fz * t * b.inverseMass;
         a.x[i] += fx * a.inverseMass;
         a.y[i] += fy * a.inverseMass;
         b.x[seg.j] -= fx * (1 - t) * b.inverseMass;
@@ -165,10 +183,11 @@ export function buildContactForces(items, anatomyScale = 1, workspace = {}) {
     const limit = (body.arm ? 4.5 : 14) * scale;
     for (let i = 0; i < body.chain.count; i += 1) {
       const freedom = body.freedom[i];
-      const length = Math.hypot(body.x[i], body.y[i]);
+      const length = Math.hypot(body.x[i], body.y[i], body.z[i]);
       const factor = length > limit ? limit / length : 1;
       body.x[i] *= factor * freedom;
       body.y[i] *= factor * freedom;
+      body.z[i] *= factor * freedom;
     }
   }
   return forces;
@@ -180,5 +199,7 @@ export function addContactForce(force, forces, chain, along) {
   const body = forces.get(chain);
   if (!body) return force;
   const i = Math.round(clamp(along, 0, 1) * (chain.count - 1));
-  return { x: force.x + body.x[i], y: force.y + body.y[i] };
+  const result = { x: force.x + body.x[i], y: force.y + body.y[i] };
+  if (chain.z) result.z = (force.z ?? 0) + body.z[i];
+  return result;
 }

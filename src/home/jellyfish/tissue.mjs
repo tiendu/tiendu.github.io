@@ -1,4 +1,5 @@
 import { ribbonSurfaceBreathAt } from "./fluid.mjs";
+import { depthShade } from "./depth.mjs";
 import { rootEmergenceScale, tentacleAccentStrength, tentaclePresenceScale } from "./geometry.mjs";
 import { fiberGlyphAt, glyphSeedAt, materialGlyphAt, MATERIAL_GLYPHS, mixColor, rgba } from "./glyphs.mjs";
 import { drawGlyph } from "./glyph-atlas.mjs";
@@ -65,7 +66,8 @@ export function drawTentacle(frame, occlusion, jelly, item, opacity = 1) {
     const fadeStart = item.tentacleTier === "extra" ? 0.70 : item.tentacleTier === "long" ? 0.79 : 0.84;
     const tipFade = 1 - smoothstep(invLerp(fadeStart, 1, along));
     const rootFade = rootEmergenceScale(item, along);
-    const alpha = baseAlpha * lerp(1, 0.34, along) * tipFade * rootFade * tissuePresence(item, along);
+    const alpha = baseAlpha * lerp(1, 0.34, along) * tipFade * rootFade * tissuePresence(item, along)
+      * depthShade(jelly, item, along);
     if (alpha < 0.010) continue;
     const nx = -dy / distance;
     const ny = dx / distance;
@@ -202,7 +204,8 @@ function ribbonAlphaAt(frame, jelly, item, opacity, along, branch) {
   const pulseLift = branch ? 1 : 1 + jelly.pulse * (1 - along) * 0.055;
   const emission = branch ? 0 : (jelly.light?.rootAt(item, along) ?? 0);
   return base * lerp(1, branch ? 0.32 : 0.45, along) * tipFade
-    * rootFade * pulseLift * tissuePresence(item, along) * (1 + emission * 0.24);
+    * rootFade * pulseLift * tissuePresence(item, along) * (1 + emission * 0.24)
+    * depthShade(jelly, item, along);
 }
 
 function maskRibbon(frame, occlusion, jelly, item, opacity, time, widthScale, branch) {

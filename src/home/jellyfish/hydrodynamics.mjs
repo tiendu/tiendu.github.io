@@ -52,7 +52,8 @@ export class TissueFlow {
       outer: for (const { chain } of this.bodies.values()) {
         for (let i = 1; i < chain.count; i++) {
           const dx = chain.x[i] - chain.px[i], dy = chain.y[i] - chain.py[i];
-          if (!(dx * dx + dy * dy <= limit2)) { reuse = false; break outer; }
+          const dz = chain.z ? chain.z[i] - chain.pz[i] : 0;
+          if (!(dx * dx + dy * dy + dz * dz <= limit2)) { reuse = false; break outer; }
         }
       }
     }
@@ -73,7 +74,8 @@ export class TissueFlow {
     if (changed) {
       for (const body of this.bodies.values()) {
         body.depth = Array.from(this.bodies.values(), other => other.family === body.family ? 0
-          : 1 - smoothstep((Math.abs(other.layer - body.layer) - 0.10) / 0.55));
+          : body.chain.z && other.chain.z ? 1
+            : 1 - smoothstep((Math.abs(other.layer - body.layer) - 0.10) / 0.55));
       }
     }
     return this;
@@ -111,7 +113,7 @@ export class TissueFlow {
       const coverage = clamp(Math.max(spacing, chain.segmentLength) / radius, 0.35, 1);
       const source = this.sources[this.sourceCount] ?? (this.sources[this.sourceCount] = {});
       this.sourceCount++;
-      source.body = body; source.x = x; source.y = y; source.radius = radius;
+      source.body = body; source.x = x; source.y = y; source.z = chain.z?.[i] ?? 0; source.radius = radius;
       source.slipX = slip.x; source.slipY = slip.y; source.weight = freedom * area * coverage;
       const key = `${gx},${gy}`;
       let bucket = this.grid.get(key);
@@ -146,7 +148,7 @@ export class TissueFlow {
 
   // Compact support, approximate depth separation and weighted averaging
   // prevent a dense cluster from multiplying the available fluid energy.
-  disturbance(chain, x, y, base) {
+  disturbance(chain, x, y, base, z = 0) {
     const body = this.bodies.get(chain);
     if (!body || !Number.isFinite(x + y)) return { x: 0, y: 0, shelter: 0 };
     const gx = Math.floor(x / this.cell), gy = Math.floor(y / this.cell);
@@ -157,7 +159,8 @@ export class TissueFlow {
       const depth = body.depth[s.body.id];
       if (!depth) continue;
       const dx = x - s.x, dy = y - s.y;
-      const r2 = (dx * dx + dy * dy) / (s.radius * s.radius);
+      const dz = chain.z && s.body.chain.z ? z - s.z : 0;
+      const r2 = (dx * dx + dy * dy + dz * dz) / (s.radius * s.radius);
       if (r2 >= 1) continue;
       const weight = (1 - r2) ** 2 * depth * s.weight;
       vx += s.slipX * weight;
@@ -180,7 +183,7 @@ export class TissueFlow {
     const i = Math.round(t * (chain.count - 1));
     const freedom = smoothstep((t - 0.08) / 0.22);
     if (!freedom) return base;
-    const local = this.disturbance(chain, x, y, base);
+    const local = this.disturbance(chain, x, y, base, chain.z?.[i] ?? 0);
     // Replace a small part of the old acceleration with relative drag rather
     // than adding a second full-strength ambient force. The existing Verlet
     // damping, bell wake, and direct contact remain independent.

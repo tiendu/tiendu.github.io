@@ -1,10 +1,10 @@
 import { JellyWorld } from "./world.mjs";
 
 export const STORAGE_KEY = "tiendu:jellyfish-state";
-const VERSION = 1;
+const VERSION = 2;
 const MAX_BYTES = 1024 * 1024;
 const BODY = ["x", "y", "vx", "vy", "phase", "pulse", "previousPulse", "tilt", "baseSize", "anatomyScale"];
-const TRAIL = ["x", "y", "px", "py"];
+const TRAIL = ["x", "y", "px", "py", "z", "pz"];
 const ITEMS = ["width", "memoryStrength", "tipHook"];
 const finite = (value, limit = 1e6) => Number.isFinite(value) && Math.abs(value) <= limit;
 const dimensions = value => Array.isArray(value) && value.length === 2
@@ -37,18 +37,18 @@ export function snapshotWorld(world) {
   };
 }
 
-function validMember(saved, item, limit) {
+function validMember(saved, item, limit, version) {
   return saved && Array.isArray(saved.scale) && saved.scale.length === ITEMS.length
     && saved.scale.every((n, i) => item[ITEMS[i]] === undefined ? n === null : finite(n, 1e4))
     && saved.scale[0] > 0 && finite(saved.length, 1e4) && saved.length > 0
     && finite(saved.bend, 1e4)
-    && Array.isArray(saved.points) && saved.points.length === TRAIL.length
+    && Array.isArray(saved.points) && saved.points.length === (version === 1 ? 4 : TRAIL.length)
     && saved.points.every(row => Array.isArray(row) && row.length === item.chain.count
       && row.every(n => finite(n, limit)));
 }
 
 function hydrate(saved, width, height) {
-  if (!saved || saved.version !== VERSION || !Number.isInteger(saved.seed)
+  if (!saved || (saved.version !== 1 && saved.version !== VERSION) || !Number.isInteger(saved.seed)
     || saved.seed < 0 || saved.seed > 0xffffffff
     || !dimensions(saved.origin) || !dimensions(saved.viewport)
     || !finite(saved.time, 1e9) || saved.time < 0 || !finite(saved.oceanTime, 1e9)
@@ -69,7 +69,7 @@ function hydrate(saved, width, height) {
   if (world.width !== saved.viewport[0] || world.height !== saved.viewport[1]) world.resize(...saved.viewport);
   const items = members(world.jelly);
   if (!Array.isArray(saved.trails) || saved.trails.length !== items.length
-    || !saved.trails.every((trail, i) => validMember(trail, items[i], limit))) return null;
+    || !saved.trails.every((trail, i) => validMember(trail, items[i], limit, saved.version))) return null;
 
   BODY.forEach((key, i) => { world.jelly[key] = saved.body[i]; });
   world.time = saved.time;
@@ -80,7 +80,8 @@ function hydrate(saved, width, height) {
     ITEMS.forEach((key, j) => { if (trail.scale[j] !== null) item[key] = trail.scale[j]; });
     item.chain.segmentLength = trail.length;
     item.chain.bend = trail.bend;
-    TRAIL.forEach((key, j) => item.chain[key].set(trail.points[j]));
+    TRAIL.slice(0, trail.points.length).forEach((key, j) => item.chain[key].set(trail.points[j]));
+    item.chain.anchorZ = item.chain.z[0];
     item.chain.hasBefore = false;
   });
   // Viewport-relative body position and isotropic chain scaling use the same

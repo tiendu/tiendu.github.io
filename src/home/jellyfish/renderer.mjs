@@ -5,6 +5,7 @@ import { GlyphAtlas, drawGlyph, glyphModeFor } from "./glyph-atlas.mjs";
 import { buildOcclusionSpans, projectedBellPoint, trailOcclusionFor } from "./occlusion.mjs";
 import { keepTrailDirection, MAX_VISUAL_TILT } from "./orientation.mjs";
 import { clamp } from "./math.mjs";
+import { meanDepth } from "./depth.mjs";
 import { canvasPixelRatio } from "./render-quality.mjs";
 import { drawRibbon, drawTentacle } from "./tissue.mjs";
 
@@ -128,16 +129,14 @@ export class AsciiRenderer {
       [item, visibleAttachmentFor(jelly, item, time)]));
     this.bellOcclusion = buildOcclusionSpans(bellOcclusionContour(jelly, time).map(point =>
       projectedBellPoint(jelly, point, visualTilt)));
-    // Layers are assigned once when a specimen is built.
-    if (this.depthChains !== jelly.chains) {
-      this.depthChains = jelly.chains;
-      const sorted = [...jelly.chains].sort((a, b) => a.layer - b.layer);
-      this.back = sorted.filter(item => item.layer < -0.25);
-      this.middle = sorted.filter(item => item.layer >= -0.25 && item.layer < 0.45);
-      this.front = sorted.filter(item => item.layer >= 0.45);
-      this.embedded = [...this.back, ...this.middle];
-    }
-    const { back, middle, front } = this;
+    // Preserve the anatomical root passes; use moving physical depth to
+    // order appendages within them, avoiding expensive per-glyph sorting.
+    const sorted = jelly.chains.map(item => ({ item, depth: meanDepth(item) }))
+      .sort((a, b) => a.depth - b.depth).map(entry => entry.item);
+    const back = sorted.filter(item => item.layer < -0.25);
+    const middle = sorted.filter(item => item.layer >= -0.25 && item.layer < 0.45);
+    const front = sorted.filter(item => item.layer >= 0.45);
+    this.embedded = [...back, ...middle];
 
     // External tissue is culled against one shared projected contour.
     for (const item of back) {

@@ -56,9 +56,21 @@ export class VerletChain {
     }
   }
 
-  setAnchor(x, y) {
+  // Opt-in depth: standalone planar chains retain their original API.
+  enableDepth(z = 0) {
+    this.anchorZ = z;
+    for (const key of ["z", "pz", "beforeZ", "repairZ"]) {
+      this[key] = new Float32Array(this.count).fill(z);
+    }
+  }
+
+  setAnchor(x, y, z = this.anchorZ ?? 0) {
     this.x[0] = this.px[0] = x;
     this.y[0] = this.py[0] = y;
+    if (this.z) {
+      this.anchorZ = z;
+      this.z[0] = this.pz[0] = z;
+    }
   }
 
   translate(dx, dy) {
@@ -70,33 +82,41 @@ export class VerletChain {
     }
   }
 
-  scaleAround(cx, cy, factor) {
+  scaleAround(cx, cy, factor, cz = 0) {
     if (!Number.isFinite(factor) || factor <= 0 || factor === 1) return;
     this.hasBefore = false;
     this.segmentLength *= factor;
     this.bend *= factor;
+    if (this.z) this.anchorZ = cz + (this.anchorZ - cz) * factor;
     for (let i = 0; i < this.count; i += 1) {
       this.x[i] = cx + (this.x[i] - cx) * factor;
       this.y[i] = cy + (this.y[i] - cy) * factor;
       this.px[i] = cx + (this.px[i] - cx) * factor;
       this.py[i] = cy + (this.py[i] - cy) * factor;
+      if (this.z) {
+        this.z[i] = cz + (this.z[i] - cz) * factor;
+        this.pz[i] = cz + (this.pz[i] - cz) * factor;
+      }
     }
   }
 
   #applyDistanceConstraints(anchorX, anchorY) {
     this.x[0] = anchorX;
     this.y[0] = anchorY;
+    if (this.z) this.z[0] = this.anchorZ;
 
     for (let i = 0; i < this.count - 1; i += 1) {
       const j = i + 1;
       const dx = this.x[j] - this.x[i];
       const dy = this.y[j] - this.y[i];
-      const distance = hypot2(dx, dy) || 0.0001;
+      const dz = this.z ? this.z[j] - this.z[i] : 0;
+      const distance = (this.z ? Math.hypot(dx, dy, dz) : hypot2(dx, dy)) || 0.0001;
       const error = (distance - this.segmentLength) / distance;
 
       if (i === 0) {
         this.x[j] -= dx * error;
         this.y[j] -= dy * error;
+        if (this.z) this.z[j] -= dz * error;
       } else {
         const correctionX = dx * error * 0.5;
         const correctionY = dy * error * 0.5;
@@ -104,6 +124,10 @@ export class VerletChain {
         this.y[i] += correctionY;
         this.x[j] -= correctionX;
         this.y[j] -= correctionY;
+        if (this.z) {
+          this.z[i] += dz * error * 0.5;
+          this.z[j] -= dz * error * 0.5;
+        }
       }
     }
   }
@@ -174,11 +198,13 @@ export class VerletChain {
     for (let i = 1; i < this.count; i += 1) {
       const dx = this.x[i] - this.px[i];
       const dy = this.y[i] - this.py[i];
-      const distance = hypot2(dx, dy);
+      const dz = this.z ? this.z[i] - this.pz[i] : 0;
+      const distance = this.z ? Math.hypot(dx, dy, dz) : hypot2(dx, dy);
       if (!(distance > maxDisplacement)) continue;
       const scale = maxDisplacement / distance;
       this.px[i] = this.x[i] - dx * scale;
       this.py[i] = this.y[i] - dy * scale;
+      if (this.z) this.pz[i] = this.z[i] - dz * scale;
     }
   }
 
@@ -219,11 +245,12 @@ export class VerletChain {
     }
   }
 
-  step(dt, anchorX, anchorY, forceAt, iterations = 4) {
+  step(dt, anchorX, anchorY, forceAt, iterations = 4, anchorZ = this.anchorZ ?? 0) {
     this.beforeX.set(this.x);
     this.beforeY.set(this.y);
+    if (this.z) this.beforeZ.set(this.z);
     this.hasBefore = true;
-    this.setAnchor(anchorX, anchorY);
+    this.setAnchor(anchorX, anchorY, anchorZ);
     const dt2 = dt * dt;
     this.lastSkipped = 0; this.lastRepair = false;
 
@@ -234,18 +261,24 @@ export class VerletChain {
       const retention = Math.max(0.90, this.damping - this.tipDrag * along * along);
       let vx = (x - this.px[i]) * retention;
       let vy = (y - this.py[i]) * retention;
-      const displacement = hypot2(vx, vy);
+      let vz = this.z ? (this.z[i] - this.pz[i]) * retention : 0;
+      const displacement = this.z ? Math.hypot(vx, vy, vz) : hypot2(vx, vy);
       const maxDisplacement = this.segmentLength * 1.4;
       if (displacement > maxDisplacement) {
         const scale = maxDisplacement / displacement;
         vx *= scale;
         vy *= scale;
+        vz *= scale;
       }
       const force = forceAt(x, y, along);
       this.px[i] = x;
       this.py[i] = y;
       this.x[i] = x + vx + force.x * dt2;
       this.y[i] = y + vy + (force.y + this.gravity) * dt2;
+      if (this.z) {
+        this.pz[i] = this.z[i];
+        this.z[i] += vz + (force.z ?? 0) * dt2;
+      }
     }
 
     for (let n = 0; n < iterations; n += 1) {
@@ -323,6 +356,7 @@ export class VerletChain {
       const vy = this.y[i] - this.beforeY[i];
       this.px[i] = this.x[i] - vx * 0.55;
       this.py[i] = this.y[i] - vy * 0.55;
+      if (this.z) this.pz[i] = this.z[i] - (this.z[i] - this.beforeZ[i]) * 0.55;
     }
     this.#limitVelocityHistory();
   }
@@ -348,6 +382,8 @@ export class VerletChain {
     const proposedX = this.repairX, proposedY = this.repairY;
     proposedX.set(this.x);
     proposedY.set(this.y);
+    if (this.z) this.repairZ.set(this.z);
+    const dz = this.z ? this.anchorZ - this.beforeZ[0] : 0;
     const limit = this.segmentLength * 0.65;
     const errorLimit = Math.min(0.75, this.segmentLength * 0.22);
     // Search from the previous pose toward the candidate, without turning
@@ -356,10 +392,13 @@ export class VerletChain {
       for (let i = 0; i < this.count; i += 1) {
         const x = this.beforeX[i] + dx, y = this.beforeY[i] + dy;
         const sx = proposedX[i] - x, sy = proposedY[i] - y;
-        const distance = hypot2(sx, sy);
+        const z = this.z ? this.beforeZ[i] + dz : 0;
+        const sz = this.z ? this.repairZ[i] - z : 0;
+        const distance = this.z ? Math.hypot(sx, sy, sz) : hypot2(sx, sy);
         const scale = Number.isFinite(distance) ? Math.min(fraction, limit / (distance || 1)) : 0;
         this.x[i] = scale ? x + sx * scale : x;
         this.y[i] = scale ? y + sy * scale : y;
+        if (this.z) this.z[i] = scale ? z + sz * scale : z;
       }
       if (fraction > 0) {
         for (let n = 0; n < 4; n += 1) {
@@ -373,7 +412,8 @@ export class VerletChain {
       if (!this.#validTrail(anchorX, anchorY, rise, side, drop, errorLimit)) continue;
       let largest = 0;
       for (let i = 1; i < this.count; i += 1) {
-        largest = Math.max(largest, hypot2(this.x[i] - this.beforeX[i] - dx, this.y[i] - this.beforeY[i] - dy));
+        largest = Math.max(largest, Math.hypot(this.x[i] - this.beforeX[i] - dx,
+          this.y[i] - this.beforeY[i] - dy, this.z ? this.z[i] - this.beforeZ[i] - dz : 0));
       }
       if (largest > limit * 1.2) continue;
       this.#retainRepairMotion();
@@ -391,6 +431,7 @@ export class VerletChain {
     // lengths and discard the unstable Verlet history.
     this.x[0] = anchorX;
     this.y[0] = anchorY;
+    if (this.z) this.z.fill(this.anchorZ);
     const amplitude = Math.min(side * 0.15, this.segmentLength * 2.5,
       this.segmentLength * (this.count - 1) * 0.06);
     const phase = (this.seed * 1.73) % TAU;
@@ -412,6 +453,7 @@ export class VerletChain {
     for (let i = 0; i < this.count; i += 1) {
       this.px[i] = this.x[i];
       this.py[i] = this.y[i];
+      if (this.z) this.pz[i] = this.z[i];
     }
   }
 
@@ -454,11 +496,13 @@ export class VerletChain {
         // A caller without a previous step cannot supply reliable momentum.
         this.px.set(this.x);
         this.py.set(this.y);
+        if (this.z) this.pz.set(this.z);
       }
     }
 
     this.x[0] = this.px[0] = anchorX;
     this.y[0] = this.py[0] = anchorY;
+    if (this.z) this.z[0] = this.pz[0] = this.anchorZ;
     this.hasBefore = false;
     return clipped;
   }
@@ -466,7 +510,8 @@ export class VerletChain {
   maxConstraintError() {
     let max = 0;
     for (let i = 0; i < this.count - 1; i += 1) {
-      const distance = hypot2(this.x[i + 1] - this.x[i], this.y[i + 1] - this.y[i]);
+      const dx = this.x[i + 1] - this.x[i], dy = this.y[i + 1] - this.y[i];
+      const distance = this.z ? Math.hypot(dx, dy, this.z[i + 1] - this.z[i]) : hypot2(dx, dy);
       max = Math.max(max, Math.abs(distance - this.segmentLength));
     }
     return max;
