@@ -12,9 +12,12 @@ ROM assets, game engine, or additional npm dependencies. The game is listed as
 - Stage 11 onward: seeded procedural maps; stage 21 adds a second enemy HQ,
   stage 41 adds a third. Enemy HQs continuously spawn enemies up to the global
   active cap. Destroying a HQ stops its own spawns; destroying all clears the stage.
-- Protect the allied HQ and at least one tank with lives remaining. Friendly shots
-  pass through teammates but can destroy the allied HQ. Lives and upgrades carry
-  across stages; dying resets the cannon upgrade.
+- Protect the allied HQ and at least one human tank with lives remaining.
+  Friendly shots pass through teammates; human shots can damage the allied HQ,
+  but allied bots cannot damage it. Lives and upgrades carry across stages;
+  dying loses one upgrade rank, rather than resetting the cannon. Clearing a
+  stage restores one life per seat up to its starting allowance (and can revive
+  an eliminated teammate).
 - Siege kills earn points and drop power-ups only up to the stage's initial
   elimination quota; each destroyed enemy HQ earns 1,000 points. Reinforcements
   continue afterward, so camping cannot generate unlimited score or lives.
@@ -33,6 +36,38 @@ ROM assets, game engine, or additional npm dependencies. The game is listed as
   ring and YOU identify your tank. The next objective appears during the
   three-second stage transition. The connection indicator reports snapshot
   freshness (LIVE / SYNC DELAY / RECONNECTING / OFFLINE), not measured RTT.
+
+## Difficulty progression
+
+Solo starts with five lives, online humans with four, and bots with three.
+Every stage resets the allied HQ to its stage-specific health: solo has three
+HP through Stage 3 and two thereafter; co-op has two through Stage 5 and one
+thereafter. Spawn protection is longer in the opening stages. The first enemy
+appears after three seconds in Stages 1–5.
+
+| Stage | Solo quota | Active enemies | Spawn interval | Basic / Scout / Gunner / Heavy |
+| --- | ---: | ---: | ---: | --- |
+| 1 | 12 | 2 | 4.5s | 100 / 0 / 0 / 0 |
+| 2 | 14 | 2 | 4.2s | 85 / 15 / 0 / 0 |
+| 3 | 16 | 3 | 4.0s | 70 / 20 / 10 / 0 |
+| 4 | 18 | 3 | 3.8s | 60 / 20 / 15 / 5 |
+| 5 | 20 | 3 | 3.6s | 50 / 20 / 20 / 10 |
+| 6+ | Siege (quota is a reward limit) | Grows to 7 | Falls to 1.65s | Gradual composition changes |
+
+The roster stays fixed throughout a run. Each extra human adds six enemies to
+the quota and one to the concurrent cap; each bot adds two to the quota and
+every two bots add one concurrent enemy. Spawn intervals shorten modestly with
+larger teams. Enemy movement and firing become faster as stages increase, but
+are bounded; siege pressure can shorten the interval by at most another 20%.
+No time-based reinforcement acceleration occurs during elimination stages.
+
+Early solo stages drop a power-up every three kills, and the first drop is a
+guaranteed upgrade if a human is below maximum upgrade. Opening drops prefer
+a reachable tile near a living human and stay available for 25 seconds. The
+shared engine applies the same rules locally and on the Worker. Existing
+checkpoints retain their serialized quota and cap until the next stage.
+The new rules change scoring opportunities and survival, so high scores from
+earlier builds are not directly comparable.
 
 ## Local development
 
