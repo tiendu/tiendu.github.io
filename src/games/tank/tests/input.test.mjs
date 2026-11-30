@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { joystickDirection } from '../client/input.mjs';
+import { stageAnnouncement, connectionStatus, readPreferences } from '../client/presentation.mjs';
+const rect = { left: 20, top: 40, width: 100, height: 100 };
+test('joystick snaps in four directions; center has radial dead zone', () => {
+  for (const [x,y,dir] of [[70,50,0],[110,90,1],[70,130,2],[30,90,3],[70,90,-1],[75,95,-1],[78,90,1]]) assert.equal(joystickDirection(rect,x,y),dir);
+});
+test('joystick keeps tracking outside captured socket and handles empty geometry',()=>{
+  assert.equal(joystickDirection(rect,300,90),1);
+  assert.equal(joystickDirection({...rect,width:0},70,90),-1);
+});
+test('corner hysteresis holds previous valid direction only',()=>{
+  assert.equal(joystickDirection(rect,110,48,1),1);
+  assert.equal(joystickDirection(rect,110,48,3),0);
+  assert.equal(joystickDirection(rect,78,50,1),0);
+});
+test('transition announcement is derived from authoritative stage and remaining time',()=>{
+  assert.deepEqual(stageAnnouncement({stage:5,status:'clear',nextIn:2.9},false),{title:'NEXT STAGE 6 · 3',text:'DESTROY ENEMY HQ'});
+  assert.equal(stageAnnouncement({stage:6,status:'playing'},true).text,'DESTROY ENEMY HQ');
+  assert.equal(stageAnnouncement({stage:6,status:'playing'},false),null);
+  assert.equal(stageAnnouncement({stage:6,status:'over'},true),null);
+});
+test('connection indicator reports freshness without pretending to measure latency',()=>{
+  assert.equal(connectionStatus({connected:true,hasWorld:true,age:100}),'LIVE');
+  assert.equal(connectionStatus({connected:true,hasWorld:true,age:1500}),'SYNC DELAY');
+  assert.equal(connectionStatus({connected:false,joined:true}),'RECONNECTING');
+  assert.equal(connectionStatus({error:true}),'OFFLINE');
+});
+test('preferences are strict booleans and tolerate unavailable storage',()=>{
+  assert.deepEqual(readPreferences(()=>'{"sound":true,"haptics":true,"leftHanded":true}'),{sound:true,haptics:true,leftHanded:true});
+  for(const read of [()=>{throw Error('blocked');},()=>'{',()=>null,()=>'{"sound":"false"}']) assert.deepEqual(readPreferences(read),{sound:false,haptics:false,leftHanded:false});
+});

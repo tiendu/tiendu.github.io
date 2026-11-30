@@ -1,17 +1,150 @@
-const bindings=[{dirs:['KeyW','KeyD','KeyS','KeyA'],fire:'Space'},{dirs:['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'],fire:'Enter'},{dirs:['KeyI','KeyL','KeyK','KeyJ'],fire:'KeyU'},{dirs:['Numpad8','Numpad6','Numpad5','Numpad4'],fire:'Numpad0'}];
-export function createControls(root,active){
- const keys=new Map(),touch=new Map();let order=0;
- const reset=()=>{keys.clear();touch.clear();};
- const capture=event=>active()&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement?.tagName)&&bindings.some(b=>b.dirs.includes(event.code)||b.fire===event.code);
- window.addEventListener('keydown',event=>{if(!capture(event))return;event.preventDefault();if(!keys.has(event.code))keys.set(event.code,++order);});
- window.addEventListener('keyup',event=>{if(keys.has(event.code))event.preventDefault();keys.delete(event.code);});window.addEventListener('blur',reset);document.addEventListener('visibilitychange',reset);
- for(const button of root.querySelectorAll('[data-control]')){
-  const release=e=>touch.delete(e.pointerId);button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture(e.pointerId);touch.set(e.pointerId,{action:button.dataset.control,order:++order});});for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,release);
- }
- function read(seat){const b=bindings[seat];let dir=-1,last=0,fire=keys.has(b.fire);b.dirs.forEach((key,i)=>{const n=keys.get(key)??0;if(n>last){last=n;dir=i;}});
-  if(seat===0)for(const t of touch.values()){if(t.action==='fire')fire=true;else if(t.order>last){dir=Number(t.action);last=t.order;}}
-  let pad;try{pad=Array.from(navigator.getGamepads?.()??[]).filter(Boolean)[seat];}catch{/* Gamepad access is optional. */}if(pad){let x=pad.axes[0]??0,y=pad.axes[1]??0;if(pad.buttons[12]?.pressed)y=-1;if(pad.buttons[13]?.pressed)y=1;if(pad.buttons[14]?.pressed)x=-1;if(pad.buttons[15]?.pressed)x=1;if(Math.max(Math.abs(x),Math.abs(y))>.35)dir=Math.abs(x)>Math.abs(y)?x>0?1:3:y>0?2:0;fire||=!!(pad.buttons[0]?.pressed||pad.buttons[7]?.pressed);}
-  return {dir,fire};
- }
- return {read,reset};
+const directions = [
+  ['KeyW', 'ArrowUp'], ['KeyD', 'ArrowRight'],
+  ['KeyS', 'ArrowDown'], ['KeyA', 'ArrowLeft'],
+];
+const moveKeys = directions.flat();
+const neutral = () => ({ dir: -1, fire: false });
+
+// Radial dead zone and cardinal snapping. Pointer capture keeps tracking outside
+// the socket; displacement is clamped visually, not treated as release.
+export function joystickDirection(rect, x, y, previous = -1) {
+  if (!rect.width || !rect.height) return -1;
+  const dx = (x - rect.left) / rect.width * 2 - 1;
+  const dy = (y - rect.top) / rect.height * 2 - 1;
+  if (Math.hypot(dx, dy) < .15) return -1;
+  const ax = Math.abs(dx), ay = Math.abs(dy);
+  const horizontal = dx > 0 ? 1 : 3, vertical = dy > 0 ? 2 : 0;
+  if (Math.abs(ax - ay) < Math.hypot(dx, dy) * .16 && (previous === horizontal || previous === vertical)) return previous;
+  return ax > ay ? horizontal : vertical;
+}
+
+export function createControls(root, active, { haptics = () => false, onReset = () => {} } = {}) {
+  const keys = new Map(), presses = new Map();
+  const pad = root.querySelector('[data-joystick]');
+  const fireButton = root.querySelector('[data-control="fire"]');
+  const buttons = [...root.querySelectorAll('[data-control]')];
+  let order = 0, padPointer = null, firePointer = null, gamepadNeedsNeutral = false;
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  function feedback() {
+    const held = new Set([...presses.values()].map(p => p.action));
+    for (const b of buttons) b.toggleAttribute('data-pressed', held.has(b.dataset.control));
+    pad.dataset.direction = presses.get('pad')?.action ?? '-1';
+  }
+  function pulse(event) {
+    if (event.pointerType !== 'touch' || motion.matches || !haptics()) return;
+    try { navigator.vibrate?.(8); } catch { /* Optional hardware feedback. */ }
+  }
+  function setPress(id, action, event) {
+    const old = presses.get(id);
+    if (old?.action === action) return;
+    if (action === null) presses.delete(id);
+    else { presses.set(id, { action, order: ++order }); if (event) pulse(event); }
+    feedback();
+  }
+  function releaseCapture(element, pointer) {
+    if (pointer !== null && element.hasPointerCapture(pointer)) element.releasePointerCapture(pointer);
+  }
+  function reset() {
+    const p = padPointer, f = firePointer;
+    padPointer = firePointer = null;
+    keys.clear(); presses.clear(); gamepadNeedsNeutral = true; feedback();
+    onReset();
+    releaseCapture(pad, p); releaseCapture(fireButton, f);
+  }
+  const editing = () => document.activeElement?.matches('input,select,textarea,button,[contenteditable]:not([contenteditable="false"])');
+  window.addEventListener('keydown', event => {
+    if (!active() || editing() || event.ctrlKey || event.metaKey || event.altKey || !(moveKeys.includes(event.code) || event.code === 'Space')) return;
+    event.preventDefault();
+    if (!event.repeat && !keys.has(event.code)) keys.set(event.code, ++order);
+  });
+  window.addEventListener('keyup', event => {
+    if (keys.delete(event.code)) event.preventDefault();
+  });
+  window.addEventListener('blur', reset);
+  window.addEventListener('pagehide', reset);
+  window.addEventListener('orientationchange', reset);
+  window.screen.orientation?.addEventListener('change', reset);
+  document.addEventListener('visibilitychange', reset);
+  document.addEventListener('focusin', () => { if (editing()) keys.clear(); });
+  window.addEventListener('gamepaddisconnected', reset);
+
+  function updatePad(event) {
+    const previous = Number(presses.get('pad')?.action ?? -1);
+    const dir = joystickDirection(pad.getBoundingClientRect(), event.clientX, event.clientY, previous);
+    setPress('pad', dir < 0 ? null : String(dir), event);
+  }
+  pad.addEventListener('pointerdown', event => {
+    if (!active() || padPointer !== null || event.button !== 0) return;
+    event.preventDefault();
+    pad.setPointerCapture(event.pointerId);
+    padPointer = event.pointerId;
+    updatePad(event);
+  });
+  pad.addEventListener('pointermove', event => {
+    if (event.pointerId === padPointer) updatePad(event);
+  });
+  function endPad(event) {
+    if (event.pointerId !== padPointer) return;
+    padPointer = null; setPress('pad', null);
+  }
+  fireButton.addEventListener('pointerdown', event => {
+    if (!active() || firePointer !== null || event.button !== 0) return;
+    event.preventDefault();
+    fireButton.setPointerCapture(event.pointerId);
+    firePointer = event.pointerId;
+    setPress('fire', 'fire', event);
+  });
+  function endFire(event) {
+    if (event.pointerId !== firePointer) return;
+    firePointer = null; setPress('fire', null);
+  }
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    pad.addEventListener(name, endPad);
+    fireButton.addEventListener(name, endFire);
+  }
+  // Focusable controls also work with Space/Enter without starting mouse capture.
+  for (const button of buttons) {
+    const id = 'key:' + button.dataset.control;
+    button.addEventListener('keydown', event => {
+      if (!active() || !['Space', 'Enter'].includes(event.code)) return;
+      event.preventDefault(); if (!event.repeat) setPress(id, button.dataset.control);
+    });
+    button.addEventListener('keyup', event => {
+      if (!['Space', 'Enter'].includes(event.code)) return;
+      event.preventDefault(); setPress(id, null);
+    });
+    button.addEventListener('blur', () => setPress(id, null));
+  }
+
+  function read() {
+    if (!active() || document.hidden || !document.hasFocus()) return neutral();
+    let dir = -1, last = 0, fire = keys.has('Space');
+    directions.forEach((aliases, i) => {
+      const n = Math.max(...aliases.map(key => keys.get(key) ?? 0));
+      if (n > last) { last = n; dir = i; }
+    });
+    for (const p of presses.values()) {
+      if (p.action === 'fire') fire = true;
+      else if (p.order > last) { last = p.order; dir = Number(p.action); }
+    }
+    let gamepad;
+    try { gamepad = Array.from(navigator.getGamepads?.() ?? []).find(Boolean); } catch { /* Optional. */ }
+    if (gamepad) {
+      let x = gamepad.axes[0] ?? 0, y = gamepad.axes[1] ?? 0;
+      if (gamepad.buttons[12]?.pressed) y = -1;
+      if (gamepad.buttons[13]?.pressed) y = 1;
+      if (gamepad.buttons[14]?.pressed) x = -1;
+      if (gamepad.buttons[15]?.pressed) x = 1;
+      const moving = Math.max(Math.abs(x), Math.abs(y)) > .35;
+      const shooting = !!(gamepad.buttons[0]?.pressed || gamepad.buttons[7]?.pressed);
+      if (!moving && !shooting) gamepadNeedsNeutral = false;
+      if (!gamepadNeedsNeutral) {
+        if (moving) dir = Math.abs(x) > Math.abs(y) ? x > 0 ? 1 : 3 : y > 0 ? 2 : 0;
+        fire ||= shooting;
+      }
+    }
+    return { dir, fire };
+  }
+  return { read, reset };
 }

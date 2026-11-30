@@ -6,7 +6,7 @@ ROM assets, game engine, or additional npm dependencies. The game is listed as
 
 ## Rules
 
-- One to four allied tanks; local humans and optional AI fill at most four seats.
+- Solo: one human and 0–3 optional AI teammates; no shared-device multiplayer.
   Online rooms require 2–4 humans, with optional bots in remaining seats.
 - Stage 1–5: clear the finite enemy quota. Stage 6–10: destroy the enemy HQ.
 - Stage 11 onward: seeded procedural maps; stage 21 adds a second enemy HQ,
@@ -20,9 +20,19 @@ ROM assets, game engine, or additional npm dependencies. The game is listed as
   continue afterward, so camping cannot generate unlimited score or lives.
 - Maps are checked for connectivity; brick fortifications can be destroyed by
   any cannon. Steel requires the highest cannon upgrade.
-- P1/online: WASD + Space. P2: arrows + Enter. P3: IJKL + U.
-  P4: numpad 8456 + 0. Gamepads: D-pad or left stick + A / right trigger.
-  On touch screens, the on-screen pad controls the first local tank or your online tank.
+- WASD or arrows + Space. One gamepad per device: D-pad or left stick +
+  A / right trigger. Touch: drag the compact fixed joystick in four directions and hold FIRE independently.
+  The joystick uses a radial 15% dead zone, direction hysteresis, and pointer
+  capture. Release or return to center to stop. Optional touch vibration is
+  best-effort; reduced-motion preference disables vibration and transitions.
+- Portrait uses controls below the arena; landscape places them beside it.
+  Fullscreen is optional where supported. Sound, vibration and left-handed mode
+  are remembered locally; open PAUSE (solo) or MENU (online) to change them.
+  Solo pauses on focus loss; online menus never pause the server. Inputs reset
+  on blur, backgrounding, rotation, disconnect or opening the menu. A colored
+  ring and YOU identify your tank. The next objective appears during the
+  three-second stage transition. The connection indicator reports snapshot
+  freshness (LIVE / SYNC DELAY / RECONNECTING / OFFLINE), not measured RTT.
 
 ## Local development
 
@@ -70,7 +80,7 @@ by default; the shared admission module controls room lifetime.
 4. Set `PUBLIC_TANK_BACKEND_URL` to the resulting HTTPS Worker origin.
 5. Rebuild GitHub Pages. Remove `draft: true` from TANK only when ready to list it.
 
-Without the public backend URL, local mode remains functional and online controls
+Without the public backend URL, solo mode remains functional and online controls
 are disabled. Draft hides the index link, not the direct route.
 
 ## Real-time networking
@@ -106,6 +116,6 @@ cd multiplayer && npm run check:tank
 
 The game tests cover deterministic layout generation, stage transitions, continuous
 spawning, collision, projectiles, scoring, lives and room admission/input rules.
-Manual smoke test: local 1/2/4 players, optional bots, touch and gamepad; then an
+Manual smoke test: solo with 0–3 bots, touch and gamepad; then an
 online 2–4 player match, host-only start, rejoin, host migration, stale inputs,
 base destruction and game-over replay.

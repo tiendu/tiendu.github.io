@@ -112,7 +112,7 @@ function applyPickup(g,p,kind){
 export function step(g,inputs={}){
  g.tick++;g.effects=g.effects.filter(e=>(e.ttl-=DT)>0);
  if(g.status==='over')return g;
- if(g.status==='clear'){g.nextIn-=DT;if(g.nextIn<=0){g.stage++;loadStage(g);}return g;}
+ if(g.status==='clear'){g.nextIn-=DT;if(g.nextIn<=1e-9){g.stage++;loadStage(g);}return g;}
  g.elapsed+=DT;g.freeze=Math.max(0,g.freeze-DT);g.spawnIn-=DT;
  for(const t of [...g.players,...g.enemies]){
   t.cool=Math.max(0,t.cool-DT);t.shield=Math.max(0,t.shield-DT);
@@ -127,6 +127,6 @@ export function step(g,inputs={}){
  for(const pickup of g.pickups){pickup.ttl-=DT;const p=g.players.find(p=>!p.dead&&overlaps(p,pickup,.65));if(p){pickup.ttl=0;applyPickup(g,p,pickup.kind);}}
  g.pickups=g.pickups.filter(p=>p.ttl>0);g.enemies=g.enemies.filter(e=>!e.dead);
  if(g.bases[0].hp<=0||g.players.every(p=>p.lives<=0)){g.status='over';return g;}
- if(g.rules.objective==='elimination'?g.killed>=g.rules.total:!g.bases.some(b=>b.team==='enemy'&&b.hp>0)){g.status='clear';g.nextIn=2.5;g.bullets=[];g.enemies=[];return g;}
+ if(g.rules.objective==='elimination'?g.killed>=g.rules.total:!g.bases.some(b=>b.team==='enemy'&&b.hp>0)){g.status='clear';g.nextIn=3;g.bullets=[];g.enemies=[];return g;}
  spawn(g);return g;
 }
