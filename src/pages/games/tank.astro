@@ -1,0 +1,11 @@
+---
+import GameLayout from '../../layouts/GameLayout.astro';
+import TankGame from '../../games/tank/Game.astro';
+---
+<GameLayout title="Tank" description="Defend your headquarters or destroy enemy bases in a retro cooperative tank arcade game.">
+  <TankGame />
+</GameLayout>
+<script>
+  import { mountTank } from '../../games/tank/client/main.mjs';
+  mountTank();
+</script>

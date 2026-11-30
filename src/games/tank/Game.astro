@@ -1,0 +1,44 @@
+---
+import './tank.css';
+---
+<main class="tank" data-tank data-backend={import.meta.env.PUBLIC_TANK_BACKEND_URL || ''}>
+  <header class="tank-header"><a href="/games/">← GAMES</a><span>1–4 TANKS · CO-OP</span></header>
+  <h1>TANK<span>.</span></h1>
+  <div class="tank-actions"><button type="button" data-sound aria-pressed="false">SOUND OFF</button><button type="button" data-leave hidden>LEAVE</button></div>
+  <section data-menu class="tank-menu">
+    <p>Protect your headquarters. Clear the first five stages, then destroy enemy headquarters to stop their reinforcements.</p>
+    <div class="tank-panel">
+      <h2>LOCAL</h2>
+      <label>Human players <select data-humans><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+      <label>AI teammates <select data-bots><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+      <button type="button" data-solo>START GAME</button>
+    </div>
+    <div class="tank-panel">
+      <h2>ONLINE</h2>
+      <label>Name <input data-name maxlength="16" placeholder="Player" autocomplete="nickname" /></label>
+      <button type="button" data-create>CREATE ROOM</button>
+      <label>Room code <input data-code maxlength="6" inputmode="numeric" placeholder="000000" autocomplete="off" /></label>
+      <button type="button" data-join>JOIN ROOM</button>
+    </div>
+  </section>
+  <section data-room-panel hidden class="tank-panel">
+    <h2 data-room-code>ROOM</h2><ul data-crew></ul>
+    <div class="tank-actions"><button type="button" data-invite>COPY INVITE</button><label>AI teammates <input type="number" data-room-bots min="0" max="2" value="0" /></label><button type="button" data-start hidden>START GAME</button></div>
+  </section>
+  <p data-status class="tank-status" role="status"></p>
+  <section data-game hidden>
+    <div class="tank-hud"><strong data-stage></strong><strong data-objective></strong><span data-score></span></div>
+    <canvas data-canvas width="672" height="608" tabindex="0" aria-label="Tank battlefield. Use WASD and Space to control your tank."></canvas>
+    <div class="tank-stats" data-stats></div>
+    <div class="tank-touch" aria-label="Touch controls">
+      <div class="tank-dpad"><button type="button" data-control="0" aria-label="Up">↑</button><button type="button" data-control="3" aria-label="Left">←</button><button type="button" data-control="2" aria-label="Down">↓</button><button type="button" data-control="1" aria-label="Right">→</button></div>
+      <button type="button" data-control="fire" class="tank-fire">FIRE</button>
+    </div>
+    <button type="button" data-replay hidden>PLAY AGAIN</button>
+  </section>
+  <details class="tank-help"><summary>Controls &amp; power-ups</summary>
+    <p>P1: WASD + Space. P2: arrows + Enter. P3: IJKL + U. P4: numpad 8456 + 0. Online: P1 controls. Gamepads: D-pad or left stick + A / right trigger. Touch: one human per device.</p>
+    <p>★ upgrade · + extra life · S shield · F freeze · ! clear enemy tanks · H rebuild HQ walls. Avoid shooting your own HQ. Steel requires a fully upgraded cannon.</p>
+    <p>Stages 1–5: clear enemies. Stages 6+: destroy enemy HQ. Stages 11+: generated maps. Stages 21+: multiple enemy HQs.</p>
+  </details>
+</main>

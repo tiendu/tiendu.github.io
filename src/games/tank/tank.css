@@ -1,0 +1,33 @@
+.tank { max-width: 760px; margin: auto; padding: .75rem; font-family: 'Source Code Pro Variable', monospace; }
+.tank [hidden] { display: none !important; }
+.tank-header,.tank-actions,.tank-hud,.tank-stats { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.tank-header { font-size: .8rem; }
+.tank h1 { font-size: clamp(2.5rem, 8vw, 4rem); margin: .4rem 0; line-height: 1; }
+.tank h1 span { color: #c4a45c; }
+.tank h2 { font-size: 1rem; margin: 0 0 .5rem; }
+.tank-menu { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
+.tank-menu > p { grid-column: 1/-1; }
+.tank-panel { border: 1px solid #7777; padding: .75rem; margin: .6rem 0; display: grid; gap: .5rem; align-content: start; }
+.tank-panel label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; font-size: .85rem; }
+.tank button,.tank select,.tank input { font: inherit; color: inherit; background: transparent; border: 1px solid #8889; border-radius: 3px; padding: .45rem .6rem; }
+.tank select,.tank input { max-width: 100%; min-width: 0; }
+.tank input[data-name],.tank input[data-code] { width: 9rem; }
+.tank input[data-room-bots] { width: 4rem; }
+.tank button { cursor: pointer; }
+.tank button:disabled { opacity: .45; cursor: not-allowed; }
+.tank button:hover:not(:disabled),.tank button:focus-visible { border-color: #bd9e5b; }
+.tank-status { min-height: 1.3em; font-size: .85rem; margin: .4rem 0; }
+.tank-hud,.tank-stats { color: #e7e2ca; background: #222b27; padding: .55rem; font-size: clamp(.65rem,2.4vw,.9rem); }
+.tank canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; background: #151c19; outline-offset: 2px; touch-action: none; }
+.tank-help { font-size: .8rem; margin-top: 1rem; }
+.tank-touch { display: none; touch-action: none; user-select: none; }
+.tank-dpad { display: grid; grid-template: repeat(2,3rem)/repeat(3,3rem); gap: .2rem; }
+.tank-dpad button { grid-row: 2; }
+.tank-dpad button:first-child { grid-row: 1; grid-column: 2; }
+.tank-dpad button:nth-child(2) { grid-column: 1; }
+.tank-dpad button:nth-child(3) { grid-column: 2; }
+.tank-dpad button:nth-child(4) { grid-column: 3; }
+.tank-fire { width: 5rem; height: 5rem; border-radius: 50% !important; }
+.tank-touch button { touch-action: none; }
+@media (pointer: coarse), (max-width: 650px) { .tank-touch { display: flex; justify-content: space-between; align-items: center; padding: .75rem 0; } }
+@media (max-width: 520px) { .tank-menu { grid-template-columns: 1fr; } }
