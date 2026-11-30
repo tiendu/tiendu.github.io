@@ -4,8 +4,9 @@ import { clamp, invLerp, lerp, mulberry32, range, rotate, smoothstep, TAU } from
 import { pulseEnvelope, pulseVelocity } from "./pulse.mjs";
 import { VerletChain } from "./physics.mjs";
 import { addContactForce } from "./interaction.mjs";
-import { PropulsionWake } from "./propulsion.mjs";
+import { appendageFlow, PropulsionWake } from "./propulsion.mjs";
 import { depthAcceleration, rootDepth } from "./depth.mjs";
+import { initRibbon, ribbonDragScale, stepRibbon } from "./ribbon-surface.mjs";
 import { SimulationWorkspace } from "./simulation-workspace.mjs";
 import { EXTRA_TENTACLE_OFFSETS, TENTACLE_COUNT, tentacleLengthFor, tentaclePlanAt } from "./tentacles.mjs";
 
@@ -226,6 +227,10 @@ export class Jellyfish {
     chain.enableDepth(rootDepth(this, item));
     this.chains.push(item);
     if (arm && branch) item.branches.push(this.#makeBranch(item, index));
+    if (arm) {
+      initRibbon(item);
+      for (const child of item.branches) initRibbon(child, item.surface.roll[child.anchorIndex] + child.side * 0.32);
+    }
     return item;
   }
 
@@ -329,10 +334,12 @@ export class Jellyfish {
     const trailingBias = item.arm ? 0 : 3.8 * along * along * this.anatomyScale;
     const guard = this.#trailGuard(item, anchor, envelope, x, y, along);
 
+    const drag = ribbonDragScale(item, along, localFlow, dt);
     return {
-      x: localFlow.x + shape * 0.75 + guard.x,
+      x: localFlow.x * drag
+        + shape * (item.arm ? 0.48 : 0.75) + guard.x,
       z: depthAcceleration(item.chain, along, x, y, localFlow, time, dt, this.anatomyScale),
-      y: localFlow.y + Math.max(0, -this.vy) * 0.56 * along
+      y: localFlow.y * drag + Math.max(0, -this.vy) * 0.56 * along
         * motion + trailingBias + guard.y,
     };
   }
@@ -448,6 +455,8 @@ export class Jellyfish {
         rootDepth(this, item),
       );
       item.chain.clipTrailEnvelope(anchor.x, anchor.y, envelope);
+      if (item.arm) stepRibbon(item, dt, (x, y, along) =>
+        appendageFlow(ocean, this.propulsion, x, y, time, fluidSensitivityFor(item, along)));
       if (profile) workspace.record(item.chain, profile);
 
       for (const branch of item.branches) {
@@ -476,11 +485,12 @@ export class Jellyfish {
             const sideDelta = x - bx;
             const sideExcess = Math.max(0, Math.abs(sideDelta) - sideAllowance);
             const shapeWeight = 1 - 0.78 * smoothstep(Math.abs(flow.x) / 4.5);
+            const drag = ribbonDragScale(branch, along, flow, dt);
             return addContactForce({
               z: depthAcceleration(branch.chain, along, x, y, flow, time, dt, this.anatomyScale),
-              x: flow.x + (sideWave + branch.side * 5.5 * smoothstep(along) * this.anatomyScale) * shapeWeight * 0.75
+              x: flow.x * drag + (sideWave + branch.side * 5.5 * smoothstep(along) * this.anatomyScale) * shapeWeight * 0.48
                 - Math.sign(sideDelta) * Math.min(28, sideExcess * 2.4),
-              y: flow.y + Math.max(0, -this.vy) * 0.44 * along * motion
+              y: flow.y * drag + Math.max(0, -this.vy) * 0.44 * along * motion
                 + Math.min(28, riseExcess * 2.6),
             }, contacts, branch.chain, along);
           },
@@ -492,6 +502,9 @@ export class Jellyfish {
           maxSide,
           maxDrop: branchLength * 1.05,
         });
+        stepRibbon(branch, dt, (x, y, along) =>
+          appendageFlow(ocean, this.propulsion, x, y, time, lerp(0.30, branch.forceScale, along * along)),
+          item.surface.roll[i] + branch.side * 0.32);
         if (profile) workspace.record(branch.chain, profile);
       }
     }

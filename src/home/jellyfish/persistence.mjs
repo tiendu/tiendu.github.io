@@ -1,7 +1,7 @@
 import { JellyWorld } from "./world.mjs";
 
 export const STORAGE_KEY = "tiendu:jellyfish-state";
-const VERSION = 2;
+const VERSION = 3;
 const MAX_BYTES = 1024 * 1024;
 const BODY = ["x", "y", "vx", "vy", "phase", "pulse", "previousPulse", "tilt", "baseSize", "anatomyScale"];
 const TRAIL = ["x", "y", "px", "py", "z", "pz"];
@@ -18,6 +18,7 @@ function captureMember(item) {
     length: chain.segmentLength,
     bend: chain.bend,
     points: TRAIL.map(key => Array.from(chain[key])),
+    surface: item.surface ? [Array.from(item.surface.roll), Array.from(item.surface.omega)] : null,
   };
 }
 
@@ -44,11 +45,16 @@ function validMember(saved, item, limit, version) {
     && finite(saved.bend, 1e4)
     && Array.isArray(saved.points) && saved.points.length === (version === 1 ? 4 : TRAIL.length)
     && saved.points.every(row => Array.isArray(row) && row.length === item.chain.count
-      && row.every(n => finite(n, limit)));
+      && row.every(n => finite(n, limit)))
+    && (version < 3 || (item.surface
+      ? Array.isArray(saved.surface) && saved.surface.length === 2
+        && saved.surface.every(row => Array.isArray(row) && row.length === item.chain.count
+          && row.every(n => finite(n, 32)))
+      : saved.surface === null));
 }
 
 function hydrate(saved, width, height) {
-  if (!saved || (saved.version !== 1 && saved.version !== VERSION) || !Number.isInteger(saved.seed)
+  if (!saved || ![1, 2, VERSION].includes(saved.version) || !Number.isInteger(saved.seed)
     || saved.seed < 0 || saved.seed > 0xffffffff
     || !dimensions(saved.origin) || !dimensions(saved.viewport)
     || !finite(saved.time, 1e9) || saved.time < 0 || !finite(saved.oceanTime, 1e9)
@@ -83,6 +89,10 @@ function hydrate(saved, width, height) {
     TRAIL.slice(0, trail.points.length).forEach((key, j) => item.chain[key].set(trail.points[j]));
     item.chain.anchorZ = item.chain.z[0];
     item.chain.hasBefore = false;
+    if (saved.version >= 3 && item.surface) {
+      item.surface.roll.set(trail.surface[0]);
+      item.surface.omega.set(trail.surface[1]);
+    }
   });
   // Viewport-relative body position and isotropic chain scaling use the same
   // resize path as a live rotation. The original pose is exact at equal size.

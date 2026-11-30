@@ -1,5 +1,6 @@
 import { ribbonSurfaceBreathAt } from "./fluid.mjs";
 import { depthShade } from "./depth.mjs";
+import { ribbonProjectionAt, ribbonRollAt } from "./ribbon-surface.mjs";
 import { rootEmergenceScale, tentacleAccentStrength, tentaclePresenceScale } from "./geometry.mjs";
 import { fiberGlyphAt, glyphSeedAt, materialGlyphAt, MATERIAL_GLYPHS, mixColor, rgba } from "./glyphs.mjs";
 import { drawGlyph } from "./glyph-atlas.mjs";
@@ -42,7 +43,7 @@ function tissueGlyph(frame, occlusion, glyph, x, y) {
   }
 }
 
-export function drawTentacle(frame, occlusion, jelly, item, opacity = 1) {
+export function drawTentacle(frame, occlusion, jelly, item, opacity = 1, start = 0, end = item.chain.count - 1) {
   const { chain } = item;
   const ctx = frame.ctx;
   const layerOpacity = opacityForLayer(item, opacity);
@@ -53,7 +54,7 @@ export function drawTentacle(frame, occlusion, jelly, item, opacity = 1) {
   ctx.shadowColor = rgba(jelly.palette.tentacleHot, 0.24 * layerOpacity);
   ctx.shadowBlur = (item.layer > 0.6 ? 1.5 : 0.8) * frame.shadowScale;
 
-  for (let i = 0; i < chain.count - 1; i += 1) {
+  for (let i = start; i < end; i += 1) {
     const x0 = chain.x[i];
     const y0 = chain.y[i];
     const x1 = chain.x[i + 1];
@@ -144,24 +145,35 @@ function ribbonSample(frame, item, along, time, widthScale = 1, motion = { bend:
   const twistRate = (item.twistRate ?? 3.4) * lerp(0.82, 0.70, lengthBias);
   const twistProgress =
     along - lengthBias * 0.08 * smoothstep(invLerp(0.62, 1, along));
-  const twistAngle = (item.twistPhase ?? item.phase ?? 0)
+  // Physical specimens read the material director. Legacy planar test
+  // fixtures retain their original procedural fallback.
+  const physicalRoll = ribbonRollAt(item, along);
+  const twistAngle = physicalRoll ?? ((item.twistPhase ?? item.phase ?? 0)
     + twistProgress * twistRate * TAU
     + Math.sin(time * 0.10 + (item.phase ?? 0)) * 0.24
-    + motionRoll;
+    + motionRoll);
   const face = Math.cos(twistAngle);
-  const projected = baseWidth * (0.22 + Math.abs(face) * 0.78)
-    * (1 + motion.speed * lerp(0.12, 0.09, lengthBias) * motionEnvelope);
-  const torsionOffset = Math.sin(twistAngle) * baseWidth * 0.24;
+  const physical = ribbonProjectionAt(item, along);
+  const projected = physicalRoll === null
+    ? baseWidth * (0.22 + Math.abs(face) * 0.78)
+      * (1 + motion.speed * lerp(0.12, 0.09, lengthBias) * motionEnvelope)
+    : baseWidth * 0.86 * Math.max(0.06, physical.span);
+  const torsionOffset = physicalRoll === null ? Math.sin(twistAngle) * baseWidth * 0.24 : 0;
   const ruffleEnvelope = (0.24 + smoothstep(along) * 0.76)
     * (1 + motion.speed * lerp(0.32, 0.23, lengthBias) * motionEnvelope)
     * (1 - lengthBias * terminal * 0.30) * material.fray;
-  const leftRuffle = Math.sin((item.edgePhaseLeft ?? item.phase ?? 0) + along * 29.0 + time * 0.29)
-    * frame.cellW * (item.ruffleLeft ?? 1) * ruffleEnvelope;
-  const rightRuffle = Math.sin((item.edgePhaseRight ?? (item.phase ?? 0) + 1.7) + along * 33.0 - time * 0.26)
-    * frame.cellW * (item.ruffleRight ?? 1) * ruffleEnvelope;
+  const ruffleTime = physicalRoll === null ? time : 0;
+  const ruffleScale = physicalRoll === null ? 1 : 0.62;
+  const leftRuffle = Math.sin((item.edgePhaseLeft ?? item.phase ?? 0) + along * 29.0 + ruffleTime * 0.29)
+    * frame.cellW * (item.ruffleLeft ?? 1) * ruffleEnvelope * ruffleScale;
+  const rightRuffle = Math.sin((item.edgePhaseRight ?? (item.phase ?? 0) + 1.7) + along * 33.0 - ruffleTime * 0.26)
+    * frame.cellW * (item.ruffleRight ?? 1) * ruffleEnvelope * ruffleScale;
   return {
     projected,
     torsionOffset,
+    axisX: physical?.axisX,
+    axisY: physical?.axisY,
+    edgeDepth: physical?.edgeDepth,
     leftRuffle: clamp(leftRuffle, -projected * 0.65, projected * 0.85),
     rightRuffle: clamp(rightRuffle, -projected * 0.65, projected * 0.85),
     face,
@@ -208,8 +220,10 @@ function ribbonAlphaAt(frame, jelly, item, opacity, along, branch) {
     * depthShade(jelly, item, along);
 }
 
-function maskRibbon(frame, occlusion, jelly, item, opacity, time, widthScale, branch) {
-  if ((item.layer ?? 0) < 0.25) return null;
+function maskRibbon(frame, occlusion, jelly, item, opacity, time, widthScale, branch, start, end) {
+  // Spatial runs are already depth-sorted, so even rear tissue may hide
+  // a farther surface. Preserve the old behavior for planar callers.
+  if (!item.surface && (item.layer ?? 0) < 0.25) return null;
   const { chain } = item;
   const ctx = frame.ctx;
   const rows = [];
@@ -220,7 +234,7 @@ function maskRibbon(frame, occlusion, jelly, item, opacity, time, widthScale, br
   // A single fill avoids stacking dark round-capped strokes at each joint.
   // Reuse the sampled shapes in the glyph pass, rather than recalculate them.
   ctx.beginPath();
-  for (let i = 0; i < chain.count - 1; i += 1) {
+  for (let i = start; i < end; i += 1) {
     const x0 = chain.x[i], y0 = chain.y[i];
     const x1 = chain.x[i + 1], y1 = chain.y[i + 1];
     const dx = x1 - x0, dy = y1 - y0;
@@ -239,18 +253,21 @@ function maskRibbon(frame, occlusion, jelly, item, opacity, time, widthScale, br
       const g = ribbonSample(frame, item, (i + t) / Math.max(1, chain.count - 1), time, widthScale, motion);
       if (s < samples) geometry.push(g);
       const mask = ribbonMaskAt(g, frame.cellW, coverage);
-      const x = lerp(x0, x1, t) + nx * mask.center;
-      const y = lerp(y0, y1, t) + ny * mask.center;
+      const ax = g.axisX ?? nx, ay = g.axisY ?? ny;
+      const x = lerp(x0, x1, t) + ax * mask.center;
+      const y = lerp(y0, y1, t) + ay * mask.center;
       const w = mask.halfWidth;
       if (previous && (previous.w > 0 || w > 0)
         && !occlusion.stroke(previous.x, previous.y, x, y, Math.max(previous.w, w))) {
-        ctx.moveTo(previous.x + nx * previous.w, previous.y + ny * previous.w);
-        ctx.lineTo(x + nx * w, y + ny * w);
-        ctx.lineTo(x - nx * w, y - ny * w);
-        ctx.lineTo(previous.x - nx * previous.w, previous.y - ny * previous.w);
+        // Match left/right at a projected edge-on flip to avoid a bow-tie mask.
+        const sign = ax * previous.ax + ay * previous.ay < 0 ? -1 : 1;
+        ctx.moveTo(previous.x + previous.ax * previous.w * sign, previous.y + previous.ay * previous.w * sign);
+        ctx.lineTo(x + ax * w, y + ay * w);
+        ctx.lineTo(x - ax * w, y - ay * w);
+        ctx.lineTo(previous.x - previous.ax * previous.w * sign, previous.y - previous.ay * previous.w * sign);
         ctx.closePath();
       }
-      previous = { x, y, w };
+      previous = { x, y, w, ax, ay };
     }
   }
   ctx.fill();
@@ -258,15 +275,16 @@ function maskRibbon(frame, occlusion, jelly, item, opacity, time, widthScale, br
   return rows;
 }
 
-function drawRibbonStructure(frame, occlusion, jelly, item, opacity, time, widthScale = 1, branch = false) {
-  const rows = maskRibbon(frame, occlusion, jelly, item, opacity, time, widthScale, branch);
+export function drawRibbonStructure(frame, occlusion, jelly, item, opacity, time, widthScale = 1, branch = false,
+  start = 0, end = item.chain.count - 1) {
+  const rows = maskRibbon(frame, occlusion, jelly, item, opacity, time, widthScale, branch, start, end);
   const { chain } = item;
   const ctx = frame.ctx;
   const layerOpacity = opacityForLayer(item, opacity);
   ctx.shadowColor = rgba(jelly.palette.armHot, 0.24 * layerOpacity);
   ctx.shadowBlur = ((item.layer ?? 0) > 0.5 ? 1.8 : 1.0) * frame.shadowScale;
 
-  for (let i = 0; i < chain.count - 1; i += 1) {
+  for (let i = start; i < end; i += 1) {
     const x0 = chain.x[i];
     const y0 = chain.y[i];
     const x1 = chain.x[i + 1];
@@ -290,15 +308,19 @@ function drawRibbonStructure(frame, occlusion, jelly, item, opacity, time, width
       const centerY = lerp(y0, y1, t);
       const g = row?.geometry[s] ?? ribbonSample(frame, item, along, time, widthScale, motion);
       const [leftOffset, rightOffset] = ribbonOffsets(g);
-      const leftX = centerX + nx * leftOffset;
-      const leftY = centerY + ny * leftOffset;
-      const rightX = centerX + nx * rightOffset;
-      const rightY = centerY + ny * rightOffset;
+      const ax = g.axisX ?? nx, ay = g.axisY ?? ny;
+      const leftX = centerX + ax * leftOffset;
+      const leftY = centerY + ay * leftOffset;
+      const rightX = centerX + ax * rightOffset;
+      const rightY = centerY + ay * rightOffset;
       const face = Math.abs(g.face);
 
       // Two independent edges are always rendered. One becomes brighter as
       // the ribbon twists toward us, while the opposite edge falls away.
-      const leftFront = smoothstep(invLerp(-0.24, 0.24, g.face));
+      // Left/right are ordered in screen space; their physical depth swaps
+      // when the material director turns over.
+      const facing = g.edgeDepth ?? g.face;
+      const leftFront = smoothstep(invLerp(-0.24, 0.24, facing));
       const edgeGlyph = fiberGlyphAt(dx, dy, MATERIAL_GLYPHS.edge, glyphSeedAt(i, 1, item.phase));
       ctx.fillStyle = mixColor(
         jelly.palette.arm,

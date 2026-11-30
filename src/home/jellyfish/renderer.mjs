@@ -5,9 +5,9 @@ import { GlyphAtlas, drawGlyph, glyphModeFor } from "./glyph-atlas.mjs";
 import { buildOcclusionSpans, projectedBellPoint, trailOcclusionFor } from "./occlusion.mjs";
 import { keepTrailDirection, MAX_VISUAL_TILT } from "./orientation.mjs";
 import { clamp } from "./math.mjs";
-import { meanDepth } from "./depth.mjs";
+import { trailRuns } from "./ribbon-surface.mjs";
 import { canvasPixelRatio } from "./render-quality.mjs";
-import { drawRibbon, drawTentacle } from "./tissue.mjs";
+import { drawRibbonStructure, drawTentacle } from "./tissue.mjs";
 
 export class AsciiRenderer {
   constructor(canvas) {
@@ -92,16 +92,18 @@ export class AsciiRenderer {
     ctx.restore();
   }
 
-  #drawProjectedItem(jelly, item, opacity, time) {
-    const projection = this.attachments.get(item);
+  #drawProjectedRun(jelly, run, time) {
+    const { parent, item, branch, start, end } = run;
+    const projection = this.attachments.get(parent);
     const ctx = this.ctx;
-    const occlusion = trailOcclusionFor(jelly, item, projection,
-      jelly.tilt + this.extraTilt, this.bellOcclusion);
+    const occlusion = this.trailMasks.get(parent);
+    const opacity = branch ? 0.82 : 0.95;
     ctx.save();
     ctx.translate(projection.x, projection.y);
-    keepTrailDirection(ctx, item, this.extraTilt);
-    if (item.arm) drawRibbon(this, occlusion, jelly, item, opacity, time);
-    else drawTentacle(this, occlusion, jelly, item, opacity);
+    keepTrailDirection(ctx, parent, this.extraTilt);
+    if (parent.arm) drawRibbonStructure(this, occlusion, jelly, item, opacity, time,
+      branch ? 0.8 : 1, branch, start, end);
+    else drawTentacle(this, occlusion, jelly, item, opacity, start, end);
     ctx.restore();
   }
 
@@ -129,35 +131,14 @@ export class AsciiRenderer {
       [item, visibleAttachmentFor(jelly, item, time)]));
     this.bellOcclusion = buildOcclusionSpans(bellOcclusionContour(jelly, time).map(point =>
       projectedBellPoint(jelly, point, visualTilt)));
-    // Preserve the anatomical root passes; use moving physical depth to
-    // order appendages within them, avoiding expensive per-glyph sorting.
-    const sorted = jelly.chains.map(item => ({ item, depth: meanDepth(item) }))
-      .sort((a, b) => a.depth - b.depth).map(entry => entry.item);
-    const back = sorted.filter(item => item.layer < -0.25);
-    const middle = sorted.filter(item => item.layer >= -0.25 && item.layer < 0.45);
-    const front = sorted.filter(item => item.layer >= 0.45);
-    this.embedded = [...back, ...middle];
-
-    // External tissue is culled against one shared projected contour.
-    for (const item of back) {
-      this.#drawProjectedItem(jelly, item, item.arm ? 0.76 : 0.70, time);
-    }
-
-    // A faint continuation of rear/mid anatomy is drawn before the bell so
-    // membrane glyphs naturally sit on top of it. This visually connects roots
-    // to the subumbrella without changing any physics anchors.
+    // Anatomical roots still belong inside the bell. External tissue shares
+    // a single depth ordering, independent of its original root layer.
+    this.embedded = jelly.chains.filter(item => item.layer < 0.45);
     drawEmbeddedRoots(this, jelly, this.embedded, time);
     drawBell(this, jelly, time);
-
-    // Mid and foreground layers are progressively brighter. Foreground ribbons
-    // lay a small dark mask before their ASCII, producing real occlusion of
-    // strands behind them without painting any visible non-ASCII surface.
-    for (const item of middle) {
-      this.#drawProjectedItem(jelly, item, item.arm ? 0.90 : 0.86, time);
-    }
-    for (const item of front) {
-      this.#drawProjectedItem(jelly, item, item.arm ? 1 : 0.98, time);
-    }
+    this.trailMasks = new Map(jelly.chains.map(item => [item,
+      trailOcclusionFor(jelly, item, this.attachments.get(item), visualTilt, this.bellOcclusion)]));
+    for (const run of trailRuns(jelly)) this.#drawProjectedRun(jelly, run, time);
     ctx.restore();
   }
 
