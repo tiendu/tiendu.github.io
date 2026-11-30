@@ -1,5 +1,6 @@
 import { buildContactForces } from "./interaction.mjs";
 import { TissueFlow } from "./hydrodynamics.mjs";
+import { motionRoughness } from "./tentacle-damping.mjs";
 
 // Owned by one specimen; discarded on a viewport resize.
 export class SimulationWorkspace {
@@ -28,6 +29,11 @@ export class SimulationWorkspace {
   record(chain, profile) {
     profile.repairs += Number(chain.lastRepair);
     profile.skipped += chain.lastSkipped;
+    // This method only runs with profiling enabled; no normal-frame cost.
+    if (chain.stabilizeMotion) {
+      profile.roughnessSum = (profile.roughnessSum ?? 0) + motionRoughness(chain);
+      profile.roughnessCount = (profile.roughnessCount ?? 0) + 1;
+    }
   }
 
   finish(profile) {

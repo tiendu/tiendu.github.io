@@ -65,7 +65,9 @@ export function drawTentacle(frame, occlusion, jelly, item, opacity = 1, start =
     const dy = y1 - y0;
     const distance = Math.hypot(dx, dy) || 1;
     const along = i / Math.max(1, chain.count - 2);
-    const samples = Math.max(1, Math.ceil(distance / (frame.cellH * 0.48)));
+    // Use the link's material length rather than its changing projected
+    // length. Glyph positions no longer redistribute as a strand rotates.
+    const samples = Math.max(1, Math.ceil((chain.segmentLength ?? distance) / (frame.cellH * 0.48)));
     const fadeStart = item.tentacleTier === "extra" ? 0.70 : item.tentacleTier === "long" ? 0.79 : 0.84;
     const tipFade = 1 - smoothstep(invLerp(fadeStart, 1, along));
     const rootFade = rootEmergenceScale(item, along);

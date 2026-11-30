@@ -31,11 +31,15 @@ export class PerformanceWindow {
 
 export class SimulationProfile {
   constructor() { this.reset(); }
-  reset() { this.contact = this.field = this.solver = this.steps = this.repairs = this.skipped = this.rebuilds = 0; }
+  reset() {
+    this.contact = this.field = this.solver = this.steps = this.repairs = this.skipped = this.rebuilds = 0;
+    this.roughnessSum = this.roughnessCount = 0;
+  }
   take() {
     const n = Math.max(1, this.steps);
     const result = { contact: this.contact / n, field: this.field / n, solver: this.solver / n,
       repairs: this.repairs, skipped: this.skipped, rebuilt: this.rebuilds / n };
+    if (this.roughnessCount) result.ripple = Math.sqrt(this.roughnessSum / this.roughnessCount);
     this.reset();
     return result;
   }
@@ -120,7 +124,8 @@ export function createPerformanceOverlay(root, search = globalThis.location?.sea
         + (stats.simulation ? ` CNT ${stats.simulation.contact.toFixed(1)} FIELD ${stats.simulation.field.toFixed(1)}\n`
           + ` SOL ${stats.simulation.solver.toFixed(1)} ms/step\n`
           + `FIELD ${Math.round(stats.simulation.rebuilt * 100)}%  FIX ${stats.simulation.repairs}/win\n`
-          + `SKIP ${stats.simulation.skipped}/win\n` : "")
+          + `SKIP ${stats.simulation.skipped}/win\n`
+          + (Number.isFinite(stats.simulation.ripple) ? `RIPPLE ${stats.simulation.ripple.toFixed(3)} px/step\n` : "") : "")
         + `DRAW ${stats.renderMs.toFixed(1)} ms/submit\n`
         + `DPR  ${ratio.toFixed(2)}×  ${mode.toUpperCase()}${atlas ? ` ${rate.toFixed(0)}% hit` : ""}`;
     },

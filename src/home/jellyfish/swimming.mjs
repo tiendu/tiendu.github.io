@@ -55,9 +55,9 @@ export function tentacleRestFactor(item, time) {
   return 1 - 0.032 * smoothstep((cycle - 0.58) / 0.42);
 }
 
-export function relaxTentacleLength(chain, nominal, item, time, dt) {
+export function relaxTentacleLength(chain, nominal, item, time, dt, active = true) {
   if (!(nominal > 0 && dt > 0)) return;
-  const target = nominal * tentacleRestFactor(item, time);
+  const target = nominal * (active ? tentacleRestFactor(item, time) : 1);
   chain.segmentLength += clamp(target - chain.segmentLength, -nominal * 0.035 * dt, nominal * 0.035 * dt);
 }
 

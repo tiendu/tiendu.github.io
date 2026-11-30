@@ -93,7 +93,8 @@ export class Jellyfish {
       segments,
       segmentLength,
       damping: arm ? range(random, 0.984, 0.990) : range(random, 0.9885, 0.9925),
-      gravity: arm ? range(random, 7.8, 10.6) * 1.35 : range(random, 13.5, 18.0) * 1.30,
+      stabilizeMotion: !arm,
+      gravity: arm ? range(random, 7.8, 10.6) * 1.35 : range(random, 13.5, 18.0) * 0.92,
       seed: this.seed + index * 13.17,
       bend: (arm
         ? range(random, -0.65, 0.65)
@@ -257,7 +258,7 @@ export class Jellyfish {
     const localFlow = water.sample(item.chain, along, x, y, sensitivity);
     const motion = proceduralMotionWeight(localFlow);
     const shape = appendageShapeForce(item, time, along, this.anatomyScale, localFlow, motion);
-    const trailingBias = item.arm ? 0 : 3.8 * along * along * this.anatomyScale;
+    const trailingBias = item.arm ? 0 : 1.5 * along * along * this.anatomyScale;
     const guard = this.#trailGuard(item, anchor, envelope, x, y, along);
 
     const drag = ribbonDragScale(item, along, localFlow, dt);
@@ -265,7 +266,7 @@ export class Jellyfish {
       x: localFlow.x * drag
         + shape * (item.arm ? 0.48 : 0.75) + guard.x,
       z: depthAcceleration(item.chain, along, x, y, localFlow, time, dt, this.anatomyScale),
-      y: localFlow.y * drag + Math.max(0, -this.vy) * 0.56 * along
+      y: localFlow.y * drag + Math.max(0, -this.vy) * (item.arm ? 0.56 : 0.30) * along
         * motion + trailingBias + guard.y,
     };
   }
@@ -370,7 +371,9 @@ export class Jellyfish {
       if (!item.arm) {
         const nominal = tentacleLengthFor(this.baseSize, this.aspect, height, this.homeY, item.tentacleRatio)
           / (item.chain.count - 1);
-        relaxTentacleLength(item.chain, nominal, item, time, dt);
+        // Keep active shortening disabled while verifying passive stability.
+        // A previously shortened saved strand recovers at the existing rate.
+        relaxTentacleLength(item.chain, nominal, item, time, dt, false);
       }
       const chainLength = (item.chain.count - 1) * item.chain.segmentLength;
       const envelope = {

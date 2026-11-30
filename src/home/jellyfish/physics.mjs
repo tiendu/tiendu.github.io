@@ -1,6 +1,7 @@
 import { hypot2, TAU } from "./math.mjs";
 import { exceedsRelativeMotion, relaxTrail } from "./repair.mjs";
 import { spatialBend } from "./spatial-bend.mjs";
+import { dampTentacleMotion } from "./tentacle-damping.mjs";
 
 export class VerletChain {
   constructor({
@@ -16,6 +17,7 @@ export class VerletChain {
     bendFrequency = 1,
     bendPhase = seed,
     tipDrag = 0,
+    stabilizeMotion = false,
     maxBendAngle = Math.PI,
     bendLimitStiffness = 0.72,
     maxTotalTurn = Math.PI,
@@ -30,6 +32,7 @@ export class VerletChain {
     this.bendFrequency = bendFrequency;
     this.bendPhase = bendPhase;
     this.tipDrag = Math.max(0, tipDrag);
+    this.stabilizeMotion = stabilizeMotion;
     this.maxBendAngle = maxBendAngle;
     this.bendLimitStiffness = bendLimitStiffness;
     this.maxTotalTurn = maxTotalTurn;
@@ -101,12 +104,13 @@ export class VerletChain {
     }
   }
 
-  #applyDistanceConstraints(anchorX, anchorY) {
+  #applyDistanceConstraints(anchorX, anchorY, reverse = false) {
     this.x[0] = anchorX;
     this.y[0] = anchorY;
     if (this.z) this.z[0] = this.anchorZ;
 
-    for (let i = 0; i < this.count - 1; i += 1) {
+    for (let k = 0; k < this.count - 1; k += 1) {
+      const i = reverse ? this.count - 2 - k : k;
       const j = i + 1;
       const dx = this.x[j] - this.x[i];
       const dy = this.y[j] - this.y[i];
@@ -250,6 +254,7 @@ export class VerletChain {
   }
 
   step(dt, anchorX, anchorY, forceAt, iterations = 4, anchorZ = this.anchorZ ?? 0) {
+    this.stepDt = dt;
     this.beforeX.set(this.x);
     this.beforeY.set(this.y);
     if (this.z) this.beforeZ.set(this.z);
@@ -286,7 +291,7 @@ export class VerletChain {
     }
 
     for (let n = 0; n < iterations; n += 1) {
-      this.#applyDistanceConstraints(anchorX, anchorY);
+      this.#applyDistanceConstraints(anchorX, anchorY, this.stabilizeMotion && n % 2 === 1);
       if (n < 2) this.#applyBendMemory();
       if (n < 3) this.#applyBendLimit();
       if (n < 3) this.#applyTotalTurnLimit();
@@ -304,9 +309,12 @@ export class VerletChain {
     this.#applyDistanceConstraints(anchorX, anchorY);
     this.#applyBendLimit();
     this.#applyTotalTurnLimit();
-    this.#applyDistanceConstraints(anchorX, anchorY);
+    this.#applyDistanceConstraints(anchorX, anchorY, this.stabilizeMotion);
     this.x[0] = anchorX;
     this.y[0] = anchorY;
+    // Filter the accepted displacement, including high-frequency velocity
+    // introduced by position projections. Never smooth the geometry itself.
+    if (this.stabilizeMotion) dampTentacleMotion(this, dt);
     this.#limitVelocityHistory();
   }
 
@@ -363,6 +371,7 @@ export class VerletChain {
       this.py[i] = this.y[i] - vy * 0.55;
       if (this.z) this.pz[i] = this.z[i] - (this.z[i] - this.beforeZ[i]) * 0.55;
     }
+    if (this.stabilizeMotion) dampTentacleMotion(this, this.stepDt ?? 1 / 60);
     this.#limitVelocityHistory();
   }
 
@@ -480,7 +489,7 @@ export class VerletChain {
       // total-turn corrections here: on a heavily clipped chain those angular
       // solvers can amplify the correction and create the billion-pixel blowup.
       for (let n = 0; n < 16; n += 1) {
-        this.#applyDistanceConstraints(anchorX, anchorY);
+        this.#applyDistanceConstraints(anchorX, anchorY, this.stabilizeMotion && n % 2 === 1);
         this.#projectTrailEnvelope(anchorX, anchorY, rise, side, drop);
       }
 
