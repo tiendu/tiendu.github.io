@@ -14,7 +14,7 @@ export function joystickDirection(rect, x, y, previous = -1) {
   if (Math.hypot(dx, dy) < .15) return -1;
   const ax = Math.abs(dx), ay = Math.abs(dy);
   const horizontal = dx > 0 ? 1 : 3, vertical = dy > 0 ? 2 : 0;
-  if (Math.abs(ax - ay) < Math.hypot(dx, dy) * .16 && (previous === horizontal || previous === vertical)) return previous;
+  if (Math.abs(ax - ay) < Math.hypot(dx, dy) * .23 && (previous === horizontal || previous === vertical)) return previous;
   return ax > ay ? horizontal : vertical;
 }
 

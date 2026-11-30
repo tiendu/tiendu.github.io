@@ -31,3 +31,9 @@ test('preferences are strict booleans and tolerate unavailable storage',()=>{
   assert.deepEqual(readPreferences(()=>'{"sound":true,"haptics":true,"leftHanded":true}'),{sound:true,haptics:true,leftHanded:true});
   for(const read of [()=>{throw Error('blocked');},()=>'{',()=>null,()=>'{"sound":"false"}']) assert.deepEqual(readPreferences(read),{sound:false,haptics:false,leftHanded:false});
 });
+test('wider touch hysteresis resists jitter near diagonal without delaying reversal',()=>{
+ assert.equal(joystickDirection(rect,110,39,1),1);
+ assert.equal(joystickDirection(rect,110,29,1),0);
+ assert.equal(joystickDirection(rect,30,90,1),3);
+ assert.equal(joystickDirection(rect,70,90,1),-1);
+});

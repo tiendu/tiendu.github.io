@@ -1,8 +1,9 @@
 # TANK
 
 An original top-down arcade tank game inspired by Battle City. No external art,
-ROM assets, game engine, or additional npm dependencies. The game is listed as
-`draft: true` under `/games/` until playtested. Its direct route is `/games/tank/`.
+ROM assets, game engine, or additional npm dependencies. TANK is listed publicly
+under `/games/`. Its direct route is `/games/tank/`. This is the public beta
+(v0.9.0); online availability depends on the Worker configuration.
 
 ## Rules
 
@@ -43,9 +44,9 @@ ROM assets, game engine, or additional npm dependencies. The game is listed as
 | --- | --- | --- |
 | Brick | Blocked by remaining masonry | Light removes 1–2 quadrants; Striker/Twin clear the struck face; Titan clears the tile |
 | Steel | Blocked until destroyed | Only Titan damages steel; three hits destroy one tile |
-| Forest | Normal movement; visual concealment | Pass through |
+| Forest | Normal movement; concealment from distant AI | Pass through |
 | Water | Blocked | Pass through |
-| Ice | Slides until leaving ice, turning or hitting an obstacle | Pass through |
+| Ice | Coasts briefly after release; turns respond immediately | Pass through |
 | Mud | 65% movement speed | Pass through |
 | Bridge | Normal movement across water | Pass through |
 
@@ -66,7 +67,7 @@ Opening stages introduce brick (1), steel (2), forest (3), water (4), ice
 urban, forest, river, frozen, fortress or open terrain motifs. River maps
 have two actual bridge crossings; all spawn points and base approaches
 remain connected without destroying steel. The existing enemy scaling is
-unchanged. Forest and ice retain their prior gameplay behavior.
+unchanged. Forest concealment and ice momentum are described below.
 
 The shared world stores only damaged brick masks in `brickMasks`, keyed by
 tile index (TL=1, TR=2, BL=4, BR=8; absent means intact), and remaining HP
@@ -172,10 +173,10 @@ by default; the shared admission module controls room lifetime.
 3. Run **TANK multiplayer backend** workflow, or `npm run deploy:tank` in
    `multiplayer/` with Wrangler authenticated.
 4. Set `PUBLIC_TANK_BACKEND_URL` to the resulting HTTPS Worker origin.
-5. Rebuild GitHub Pages. Remove `draft: true` from TANK only when ready to list it.
+5. Rebuild GitHub Pages. TANK is listed publicly; no draft flag is required.
 
 Without the public backend URL, solo mode remains functional and online controls
-are disabled. Draft hides the index link, not the direct route.
+are disabled. The public listing and solo gameplay do not require the Worker.
 
 ## Real-time networking
 
@@ -194,7 +195,7 @@ consume active-duration and WebSocket quotas. The five-room cap is intentional.
 Checkpoints are written about every two seconds, on room changes and at game over;
 a Worker restart may roll back to the last successful checkpoint. This is not
 an exactly-once multiplayer protocol. Measure latency, CPU, room costs and
-reconnect behavior on the real Worker before publishing. No Node server adapter
+reconnect behavior on the real Worker during the public beta. No Node server adapter
 is included for TANK; local multiplayer uses Wrangler as the existing games do.
 
 ## Checks
@@ -274,4 +275,22 @@ The new state fields are additive and serialized by the existing room snapshots;
 legacy checkpoints initialize missing progress/animation fields on their next
 simulation tick or stage. Redeploy the frontend and Worker together. Test real
 four-device gameplay, Worker CPU/duration, snapshot throughput and latency before
-publishing; the local simulation tests do not establish Cloudflare performance.
+expanding room capacity; the local simulation tests do not establish Cloudflare performance.
+
+## Public beta (v0.9.0) — movement and release
+
+- Human tanks move on the requested axis without automatic centering in open
+  terrain. Turns and reversals respond on the next simulation tick.
+- A blocked human tank can receive a small corner correction (up to 0.15 tile)
+  only when the corrected lane is clear; assistance consumes movement distance
+  and is disabled on ice or when blocked by another tank or HQ. Ordinary walls
+  remain solid, including the surviving quadrants of damaged brick.
+- AI retains its centered grid navigation; mud and ice retain their gameplay
+  effects. Online presentation uses collision-checked cardinal interpolation
+  for human tanks, falling back to the authoritative snapshot when necessary.
+- Touch direction hysteresis is slightly wider to reduce diagonal jitter.
+- The games index lists TANK in production. No new gameplay features are planned
+  before v1.0.0; focus on movement, balancing, bugs and multiplayer reliability.
+
+Run the root checks/build and the multiplayer Worker checks before deployment.
+Keep the five-room cap while testing real devices and observing Cloudflare usage.

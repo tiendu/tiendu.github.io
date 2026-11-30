@@ -5,13 +5,29 @@ import { concealed } from '../core/tactics.mjs';
 import { COLORS, sprite } from './sprites.mjs';
 export { COLORS } from './sprites.mjs';
 const SIZE=32, R=.34;
-// Interpolation is cosmetic: never draw a tank across solid terrain or
-// interpolate across stages. Sample the whole segment, not only its endpoint.
+// Interpolation is cosmetic: use cardinal legs for human tanks, not a
+// diagonal shortcut across a turn or a corner. Reject obstructed paths.
+function clearSegment(g,a,b){
+ const dx=b.x-a.x,dy=b.y-a.y,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.08));
+ for(let i=0;i<=n;i++)if(terrainBlocks(g,a.x+dx*i/n,a.y+dy*i/n,R))return false;
+ return true;
+}
 export function tankPosition(g,t,p,alpha){
  if(!p||p.dead||Math.hypot(p.x-t.x,p.y-t.y)>=1)return t;
- const dx=t.x-p.x,dy=t.y-p.y;
- for(let i=0,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.08));i<=n;i++)if(terrainBlocks(g,p.x+dx*i/n,p.y+dy*i/n,R))return t;
- const a=Math.max(0,Math.min(1,alpha));return {x:p.x+dx*a,y:p.y+dy*a};
+ const dx=t.x-p.x,dy=t.y-p.y,a=Math.max(0,Math.min(1,alpha));
+ if(t.team==='ally'&&!t.bot&&Math.abs(dx)>1e-9&&Math.abs(dy)>1e-9){
+  // Latest facing is the best available hint for the final leg. Intermediate
+  // inputs are not in snapshots, so snap to the authoritative position if unsafe.
+  const horizontal=t.dir===1||t.dir===3;
+  const corner=horizontal?{x:p.x,y:t.y}:{x:t.x,y:p.y};
+  if(!clearSegment(g,p,corner)||!clearSegment(g,corner,t))return t;
+  const first=horizontal?Math.abs(dy):Math.abs(dx),second=horizontal?Math.abs(dx):Math.abs(dy);
+  const d=a*(first+second);
+  if(d<first)return {x:p.x+(corner.x-p.x)*d/first,y:p.y+(corner.y-p.y)*d/first};
+  return {x:corner.x+(t.x-corner.x)*(d-first)/second,y:corner.y+(t.y-corner.y)*(d-first)/second};
+ }
+ if(!clearSegment(g,p,t))return t;
+ return {x:p.x+dx*a,y:p.y+dy*a};
 }
 function tile(c,t,x,y,tick,mask=15,hp=3){
  const rect=(color,a,b,w,h)=>{c.fillStyle=color;c.fillRect(x+a,y+b,w,h);};

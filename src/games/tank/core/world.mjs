@@ -22,22 +22,50 @@ function loadStage(g){
  for(const p of g.players){Object.assign(p,PLAYER_SPAWNS[p.seat],{dir:0,dead:p.lives<=0,respawn:0,hp:1,shield:g.rules.shield,cool:0,slide:-1,aiUntil:0,shotTick:-100,shotBarrel:0,nextBarrel:0,track:0,iceSpeed:0,revealUntil:0,camp:null,spawnUntil:g.tick+Math.round(HZ*.45)});}
 }
 function tileAt(g,x,y){return x<0||y<0||x>=WIDTH||y>=HEIGHT?TILE.steel:g.tiles[cell(Math.floor(x),Math.floor(y))];}
-function blocked(g,t,x,y){
- if(terrainBlocks(g,x,y,R))return true;
+function entityBlocks(g,t,x,y){
  return [...g.players,...g.enemies,...g.bases.filter(b=>b.hp>0)].some(o=>o!==t&&!o.dead&&overlaps({x,y},o));
 }
+function blocked(g,t,x,y){return terrainBlocks(g,x,y,R)||entityBlocks(g,t,x,y);}
+// Human movement is cardinal except for deliberate, bounded corner assistance.
+// Never slide along a solid wall or push around another vehicle automatically.
+function humanMove(g,t,dx,dy,budget,assist){
+ const x=t.x,y=t.y,fx=x+dx*budget,fy=y+dy*budget;
+ if(!blocked(g,t,fx,fy))return {x:fx,y:fy,stopped:false};
+ if(assist&&terrainBlocks(g,fx,fy,R)&&!entityBlocks(g,t,fx,fy)){
+  const px=Math.abs(dy),py=Math.abs(dx);
+  // Look for the smallest useful lateral correction, at most 0.15 tile.
+  // Check both legs of the path, and charge the correction against movement.
+  for(let i=1;i<=15;i++)for(const sign of [-1,1]){
+   const offset=sign*i/100,ax=x+px*offset,ay=y+py*offset;
+   if(blocked(g,t,ax,ay)||blocked(g,t,ax+dx*budget,ay+dy*budget))continue;
+   if(blocked(g,t,x+px*offset/2,y+py*offset/2))continue;
+   const lateral=Math.min(Math.abs(offset),budget),forward=budget-lateral;
+   return {x:x+px*sign*lateral+dx*forward,y:y+py*sign*lateral+dy*forward,stopped:false};
+  }
+ }
+ // Approach the obstacle to within a tiny fraction of a tile, rather than
+ // leaving a visible gap when the remaining distance is smaller than a tick.
+ let lo=0,hi=budget;
+ for(let i=0;i<12;i++){const mid=(lo+hi)/2;if(blocked(g,t,x+dx*mid,y+dy*mid))hi=mid;else lo=mid;}
+ return {x:x+dx*lo,y:y+dy*lo,stopped:true};
+}
 function move(g,t,dir,speed){
- const ice=tileAt(g,t.x,t.y)===TILE.ice;
- if(dir>=0){t.dir=dir;t.slide=dir;t.iceSpeed=ice?speed:0;}
+ const ice=tileAt(g,t.x,t.y)===TILE.ice,held=dir>=0;
+ if(held){t.dir=dir;t.slide=dir;t.iceSpeed=ice?speed:0;}
  else if(ice&&t.slide>=0&&(t.iceSpeed??0)>0){t.iceSpeed=Math.max(0,t.iceSpeed-speed*DT/0.32);speed=t.iceSpeed;dir=t.slide;if(speed<=0){t.slide=-1;return;}}
  else{t.slide=-1;t.iceSpeed=0;return;}
  if(tileAt(g,t.x,t.y)===TILE.mud)speed*=.65;
- const [dx,dy]=DIRS[dir];let x=t.x,y=t.y;
- // Align to tile lanes on turns, but never teleport through an obstacle.
- const axis=dx?'y':'x', target=Math.floor(t[axis])+.5, correction=clamp(target-t[axis],-speed*DT,speed*DT);
- if(Math.abs(correction)>.001){const xx=x+(axis==='x'?correction:0),yy=y+(axis==='y'?correction:0);if(!blocked(g,t,xx,yy)){x=xx;y=yy;}}
- const xx=x+dx*speed*DT,yy=y+dy*speed*DT;
- if(!blocked(g,t,xx,yy)){x=xx;y=yy;}else {t.slide=-1;t.iceSpeed=0;}
+ const [dx,dy]=DIRS[dir];let x=t.x,y=t.y,stopped=false;
+ if(t.team==='ally'&&!t.bot){
+  ({x,y,stopped}=humanMove(g,t,dx,dy,speed*DT,held&&!ice));
+ }else{
+  // AI still follows centered tile lanes for its grid-based navigation.
+  const axis=dx?'y':'x', target=Math.floor(t[axis])+.5, correction=clamp(target-t[axis],-speed*DT,speed*DT);
+  if(Math.abs(correction)>.001){const xx=x+(axis==='x'?correction:0),yy=y+(axis==='y'?correction:0);if(!blocked(g,t,xx,yy)){x=xx;y=yy;}}
+  const xx=x+dx*speed*DT,yy=y+dy*speed*DT;
+  if(!blocked(g,t,xx,yy)){x=xx;y=yy;}else stopped=true;
+ }
+ if(stopped){t.slide=-1;t.iceSpeed=0;}
  const distance=Math.hypot(x-t.x,y-t.y);t.track=((t.track??0)+distance*12)%3;
  if(distance>.015&&tileAt(g,x,y)===TILE.mud&&g.tick%6===0)effect(g,x,y,'mud',{dir,ttl:.45,duration:.45});
  t.x=x;t.y=y;
