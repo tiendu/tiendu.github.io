@@ -6,7 +6,7 @@ export function readPreferences(read) {
 export const objectiveText = stage => stage < 6 ? 'ELIMINATE ALL ENEMIES' : 'DESTROY ENEMY HQ';
 export function stageAnnouncement(world, opening) {
   if (!world || world.status === 'over') return null;
-  if (world.status === 'clear') return { title: `NEXT STAGE ${world.stage + 1} · ${Math.max(1, Math.ceil(world.nextIn))}`, text: objectiveText(world.stage + 1) };
+  if (world.status === 'clear') return { title: `STAGE ${world.stage} CLEAR`, text: `NEXT ${world.stage + 1} · ${objectiveText(world.stage + 1)} · ${Math.max(1, Math.ceil(world.nextIn))}s` };
   return opening ? { title: `STAGE ${world.stage}`, text: objectiveText(world.stage) } : null;
 }
 // Snapshot freshness, NOT round-trip latency. No protocol changes required.
@@ -15,4 +15,10 @@ export function connectionStatus({ connected, joined, error, hasWorld, age }) {
   if (!connected) return joined ? 'RECONNECTING' : 'CONNECTING';
   if (hasWorld && age >= 1500) return 'SYNC DELAY';
   return 'LIVE';
+}
+
+export function stageResultRows(summary){
+ if(!summary)return [];
+ const seconds=Math.max(0,Math.floor(summary.seconds??0));
+ return [['ENEMIES',summary.killed],['HQ',summary.hq],['LIVES LOST',summary.livesLost],['TIME',`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`],['BONUS',`+${summary.bonus}`],['SCORE',summary.score]];
 }

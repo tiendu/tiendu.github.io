@@ -123,3 +123,10 @@
   .tank[data-playing] canvas { height: auto; max-height: max(8rem,calc(100dvh - 15rem)); }
   .tank[data-playing] .tank-touch { align-self: end; }
 }
+
+.tank [data-buffs] { color: #a5dce1; }
+.tank [data-pressure] { color: #f2a28c; font-weight: 700; }
+.tank-stage-results { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .2rem .75rem; max-width: 24rem; margin: .5rem auto 0; font-size: clamp(.62rem,2.2vw,.83rem); }
+.tank-stage-results div { display: flex; justify-content: space-between; gap: .3rem; border-top: 1px solid #b9c8a833; padding-top: .2rem; }
+.tank-stage-results div span { font-size: inherit; margin: 0; color: #b9c8a8; }
+.tank-stage-results b { color: #f5e2a8; }

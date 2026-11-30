@@ -35,10 +35,10 @@ import './tank.css';
   </section>
   <p data-status class="tank-status" role="status"></p>
   <section data-game class="tank-game" hidden>
-    <div class="tank-hud"><strong data-stage></strong><strong data-objective></strong><span data-score></span><span data-connection hidden></span></div>
+    <div class="tank-hud"><strong data-stage></strong><strong data-objective></strong><span data-score></span><span data-buffs hidden></span><span data-pressure hidden></span><span data-connection hidden></span></div>
     <div class="tank-arena">
       <canvas data-canvas width="672" height="608" tabindex="0" aria-label="Tank battlefield. Use WASD or arrows and Space to control your tank."></canvas>
-      <div class="tank-announcement" data-announcement hidden><strong data-announcement-title></strong><span data-announcement-text></span></div>
+      <div class="tank-announcement" data-announcement hidden><strong data-announcement-title></strong><span data-announcement-text></span><div class="tank-stage-results" data-stage-results hidden></div></div>
       <div class="tank-pause-panel" data-pause-panel hidden><strong data-pause-title></strong><p data-pause-text></p><button type="button" data-resume>RESUME</button></div>
     </div>
     <div class="tank-stats" data-stats></div>
@@ -53,7 +53,7 @@ import './tank.css';
   </section>
   <details class="tank-help"><summary>Controls &amp; power-ups</summary>
     <p>WASD or arrows + Space. Gamepad: D-pad or left stick + A / right trigger. Touch: drag the joystick in four directions and hold FIRE. Solo is one human with optional AI teammates. Human co-op is online only.</p>
-    <p>★ upgrade · + extra life · S shield · F freeze · ! clear enemy tanks · H rebuild HQ walls. Avoid shooting your own HQ. Steel requires a fully upgraded cannon.</p>
-    <p>Stages 1–5: clear enemies. Stages 6+: destroy enemy HQ. Stages 11+: generated maps. Stages 21+: multiple enemy HQs.</p>
+    <p>Gold star: upgrade · Green cross: extra life · Blue shield: protection · Snowflake: freeze · Bomb: clear enemies · Brick: rebuild HQ walls. Avoid shooting your own HQ. Steel requires a fully upgraded cannon.</p>
+    <p>Stages 1–5: clear enemies. Stages 6+: destroy enemy HQ. Siege reinforcements intensify when enemy HQs take no damage; attack them to reduce pressure. Stages 11+: generated maps. Stages 21+: multiple enemy HQs.</p>
   </details>
 </main>

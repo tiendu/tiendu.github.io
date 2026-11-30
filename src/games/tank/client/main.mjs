@@ -1,13 +1,14 @@
 import { createWorld, step, DT } from '../core/world.mjs';
 import { draw, COLORS } from './render.mjs';
 import { createControls } from './input.mjs';
-import { connectionStatus, stageAnnouncement, readPreferences } from './presentation.mjs';
+import { connectionStatus, stageAnnouncement, readPreferences, stageResultRows } from './presentation.mjs';
 export function mountTank(){
  const root=document.querySelector('[data-tank]');if(!root)return;const $=s=>root.querySelector('[data-'+s+']');
  const canvas=$('canvas'),backend=(root.dataset.backend??'').replace(/\/$/,'');
  let mode='menu',world=null,previous=null,socket=null,me=null,room='',token='',key='',round=0,host=null,players=[],retry=null,attempt=0,epoch=0,joined=false,connected=false,creating=false;
  let last=performance.now(),acc=0,sendAt=0,lastStateAt=0,hudAt=0,seenEffect=0,high=0,bestStage=0,audio=null;
- let paused=false,menuOpen=false,announcementUntil=0,connectionError=false,stale=false;
+ let paused=false,menuOpen=false,announcementUntil=0,connectionError=false,stale=false,overAt=null;
+ const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
  const preferences=readPreferences(()=>localStorage.getItem('tank-preferences'));
  try{high=Number(localStorage.getItem('tank-high')??0)||0;bestStage=Number(localStorage.getItem('tank-stage')??0)||0;}catch{}
  const controls=createControls(root,()=>!menuOpen&&!paused&&world?.status==='playing'&&(mode==='solo'||(mode==='online'&&connected&&performance.now()-lastStateAt<1500)),{haptics:()=>preferences.haptics,onReset:()=>{if(mode==='online'&&connected)send({type:'input',round,dir:-1,fire:false});}});
@@ -29,6 +30,7 @@ export function mountTank(){
   $('create').disabled=creating||!backend;$('join').disabled=creating||!backend;$('solo').disabled=creating;
  }
  function hud(){if(!world)return;const g=world;$('stage').textContent=`STAGE ${g.stage}`;$('objective').textContent=g.rules.objective==='elimination'?`ENEMIES ${Math.max(0,g.rules.total-g.killed)}`:`ENEMY HQ ${g.bases.filter(b=>b.team==='enemy'&&b.hp>0).length}`;if(mode==='solo'&&g.stage>bestStage){bestStage=g.stage;try{localStorage.setItem('tank-stage',String(bestStage));}catch{}}$('score').textContent=`SCORE ${g.score}`;$('score').title=`Solo best ${high} · Stage ${bestStage}`;
+  const own=g.players.find(p=>p.id===me),buffs=[own?.shield>0&&!own.dead?`SHIELD ${Math.ceil(own.shield)}s`:'',g.freeze>0?`FREEZE ${Math.ceil(g.freeze)}s`:''].filter(Boolean);$('buffs').hidden=!buffs.length;$('buffs').textContent=buffs.join(' · ');$('pressure').hidden=g.rules.objective!=='siege'||!(g.pressure>0||own?.camp?.active);$('pressure').textContent=`PRESSURE ${g.pressure??0}/4${own?.camp?.active?' · REPOSITION':''}`;
   $('stats').replaceChildren(...g.players.map(p=>{const n=document.createElement('span');n.style.color=COLORS[p.seat];n.textContent=`P${p.seat+1}${p.id===me?' YOU':p.bot?' BOT':''} · ×${p.lives} · ${p.level+1}★`;return n;}));
   if(g.status==='over'&&mode==='solo'&&g.score>high){high=g.score;try{localStorage.setItem('tank-high',String(high));}catch{}}
   $('replay').hidden=mode!=='solo'||g.status!=='over';
@@ -36,13 +38,14 @@ export function mountTank(){
   if(g.status==='over'&&root.hasAttribute('data-playing')){paused=menuOpen=false;controls.reset();renderUI();}
  }
  function sound(e){
-  if(!preferences.sound||!audio||document.hidden)return;
+  if(!preferences.sound||!audio||document.hidden||['mud','spawn'].includes(e.type))return;
   try{
    const o=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
    const level=e.level??0,flash=e.type==='flash';
    const [start,end,duration,wave]=e.type==='upgrade'?[420,960,.20,'triangle']:
     flash?[[230,105,.075,'square'],[480,145,.085,'triangle'],[330,125,.065,'square'],[125,35,.18,'sawtooth']][level]??[220,85,.09,'square']:
-    e.type==='blast'?[95,35,.15,'sawtooth']:e.type==='metal'||e.type==='spark'?[720,220,.075,'triangle']:[360,75,.09,'square'];
+    e.type==='pickup'?[[420,960,.16,'triangle'],[350,700,.12,'sine'],[250,650,.18,'triangle'],[720,350,.18,'sine'],[160,45,.20,'sawtooth'],[330,490,.13,'square']][e.kind]??[440,660,.12,'triangle']:
+    e.type==='hq-blast'?[70,25,.34,'sawtooth']:e.type==='hq-hit'?[380,90,.12,'triangle']:e.type==='blast'?[95,35,.22,'sawtooth']:e.type==='metal'||e.type==='spark'?[720,220,.075,'triangle']:[360,75,.09,'square'];
    o.type=wave;o.frequency.setValueAtTime(start,now);o.frequency.exponentialRampToValueAtTime(end,now+duration);
    gain.gain.setValueAtTime(.025,now);gain.gain.exponentialRampToValueAtTime(.001,now+duration+.02);o.connect(gain).connect(audio.destination);o.start();o.stop(now+duration+.03);
   }catch{}
@@ -60,7 +63,7 @@ export function mountTank(){
  window.addEventListener('blur',background);document.addEventListener('visibilitychange',()=>{if(document.hidden)background();});
  $('fullscreen').onclick=async()=>{controls.reset();try{if(document.fullscreenElement===root)await document.exitFullscreen();else await root.requestFullscreen();}catch{status('Fullscreen unavailable on this device.');}renderUI();if(!menuOpen)canvas.focus({preventScroll:true});};
  document.addEventListener('fullscreenchange',()=>{controls.reset();renderUI();});
- function announce(now){const a=stageAnnouncement(world,now<announcementUntil);const el=$('announcement');el.hidden=!a||menuOpen;if(a){$('announcement-title').textContent=a.title;$('announcement-text').textContent=a.text;}}
+ function announce(now){const a=stageAnnouncement(world,now<announcementUntil);const el=$('announcement');el.hidden=!a||menuOpen;if(a){$('announcement-title').textContent=a.title;$('announcement-text').textContent=a.text;}const results=$('stage-results'),summary=world?.status==='clear'?world.summary:null;results.hidden=!summary;if(summary){const key=JSON.stringify(summary);if(results.dataset.key!==key){results.dataset.key=key;results.replaceChildren(...stageResultRows(summary).map(([label,value])=>{const row=document.createElement('div'),name=document.createElement('span'),num=document.createElement('b');name.textContent=label;num.textContent=String(value);row.append(name,num);return row;}));}}}
  function updateConnection(now){const el=$('connection');el.hidden=mode!=='online';const result=connectionStatus({connected,joined,error:connectionError,hasWorld:!!world&&world.status!=='over',age:now-lastStateAt});if(result==='SYNC DELAY'&&!stale){stale=true;controls.reset();}else if(result!=='SYNC DELAY')stale=false;if(el.textContent!==result)el.textContent=result;el.toggleAttribute('data-live',result==='LIVE');}
  function effects(){for(const e of world?.effects??[])if(e.id>seenEffect){seenEffect=e.id;sound(e);}}
  function setWorld(g,r){const fresh=r!==round||!world||g?.tick<world.tick;const newStage=!!g&&(fresh||world?.stage!==g.stage);if(fresh||newStage){previous=null;if(fresh)seenEffect=0;}else previous=world;round=r;world=g;lastStateAt=performance.now();if(newStage){announcementUntil=lastStateAt+1800;controls.reset();}else if(stale){controls.reset();}if(!previous&&g)seenEffect=Math.max(0,...g.effects.map(e=>e.id));effects();hud();renderUI();updateConnection(lastStateAt);}
@@ -90,7 +93,14 @@ export function mountTank(){
  function frame(now){const delta=Math.min(.15,(now-last)/1000);last=now;
   if(world&&mode==='solo'&&world.status!=='over'&&!paused&&!document.hidden){acc+=delta;while(acc>=DT){const stage=world.stage;step(world,{[me]:controls.read()});if(world.stage!==stage){announcementUntil=now+1800;controls.reset();}effects();acc-=DT;}if(now-hudAt>150){hud();hudAt=now;}}
   if(mode==='online'&&connected&&world&&world.status!=='over'&&now-sendAt>=65){sendAt=now;send({type:'input',round,...controls.read()});}
-  if(world){draw(canvas,world,me,mode==='online'?previous:null,Math.min(1,(now-lastStateAt)/100));announce(now);updateConnection(now);}requestAnimationFrame(frame);
+  if(world){
+   // Game-over stops the authoritative simulation. Finish only the cosmetic
+   // explosion locally, without changing the checkpoint or advancing gameplay.
+   if(world.status==='over')overAt??=now;else overAt=null;
+   const age=overAt===null?0:Math.max(0,(now-overAt)/1000);
+   const view=age>0?{...world,tick:world.tick+Math.floor(age/DT),effects:world.effects.map(e=>({...e,ttl:e.ttl-age})).filter(e=>e.ttl>0),wrecks:(world.wrecks??[]).map(w=>({...w,ttl:w.ttl-age})).filter(w=>w.ttl>0)}:world;
+   draw(canvas,view,me,mode==='online'?previous:null,Math.min(1,(now-lastStateAt)/100),reducedMotion.matches);announce(now);updateConnection(now);
+  }else overAt=null;requestAnimationFrame(frame);
  }
  syncPreferences();renderUI();requestAnimationFrame(frame);
 }

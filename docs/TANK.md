@@ -214,3 +214,64 @@ scoring, lives and room admission/input rules.
 Manual smoke test: solo with 0–3 bots, touch and gamepad; then an
 online 2–4 player match, host-only start, rejoin, host migration, stale inputs,
 base destruction and game-over replay.
+
+## Arcade polish and tactics
+
+- Every tank has movement-driven track animation, brief materialization on spawn,
+  and temporary, non-blocking wreckage on destruction. Heavy enemy damage is
+  visible on its armour. HQs have distinct ally/enemy artwork, health and damage
+  states, debris and smoke; spawn, pickup and weapon effects remain cosmetic.
+  Impact shake and decorative motion are reduced when the browser requests it.
+- Power-ups have six dedicated icons, distinct collection sounds and a remaining
+  lifetime bar. The HUD displays the local shield and shared freeze timers.
+- Forest hides tanks from AI targeting beyond 2.5 tiles until a shot reveals them
+  for two seconds. This is concealment, not invulnerability or network secrecy:
+  bullets still hit, and authoritative snapshots still include all positions.
+  Ice coasts for up to 0.32 seconds after release; turning responds immediately.
+  Mud leaves fading cosmetic tracks; water and bridges have clearer edges.
+- Grunts pressure the HQ (opening-stage role variation is retained), scouts seek
+  flank positions, gunners use clear cardinal firing lanes at range, and heavies
+  advance through brick cover. During siege, the first allied bot guards the HQ,
+  the second intercepts enemies, and the third attacks enemy HQs. These are
+  heuristic roles, not a guarantee of optimal routes or coordinated tactics.
+
+### Anti-camping and stage results
+
+Elimination (Stages 1–5) has no camping detector or reinforcement escalation.
+In siege stages, every 75 seconds without enemy HQ damage in solo, or 60 seconds
+in co-op, raises team reinforcement pressure one tier (maximum four). Every
+successful hit on an enemy HQ resets the pressure timer and tier. No direct
+health/life/score penalty, time limit, new spawn locations or unavoidable attacks.
+
+| Tier | Solo spawn interval | Co-op spawn interval | Additional active slots (solo/co-op) |
+| --- | ---: | ---: | ---: |
+| 0 | 100% | 100% | 0 / 0 |
+| 1 | 94% | 91.5% | 0 / 0 |
+| 2 | 88% | 83% | 0 / 0 |
+| 3 | 82% | 74.5% | 1 / 2 |
+| 4 | 76% | 66% | 1 / 3 |
+
+Enemy firing cooldowns also shorten gradually (at most 18% solo / 26% co-op);
+scouts and gunners replace a bounded share of basic tanks starting at Tier 2.
+The global active cap is 15. A team can lower pressure by making offensive
+progress even if another member is defending the allied HQ.
+
+A human lingering within 2.5 tiles of an anchor for 35 seconds solo or 25 seconds
+co-op becomes a preferred target for eligible nearby/visible enemies. Moving more
+than four tiles from that anchor clears the flag; short back-and-forth movement
+is not enough. Co-op humans within four tiles of the allied HQ are exempt from
+personal camping detection; team pressure still applies. The HUD shows the
+pressure tier and REPOSITION when the local player is flagged. No special enemy
+spawns are introduced, and siege reward quotas still prevent unlimited farming.
+
+A three-second stage summary reports kills, HQs destroyed, lives lost, elapsed
+simulation time, team score and a once-only completion bonus of up to 500 points.
+The bonus decreases after 75 seconds (elimination) or 60 seconds (siege), reaching
+zero at 150 or 120 seconds respectively. It never deducts points. Solo pausing
+stops the simulation clock. Existing high scores are not directly comparable.
+
+The new state fields are additive and serialized by the existing room snapshots;
+legacy checkpoints initialize missing progress/animation fields on their next
+simulation tick or stage. Redeploy the frontend and Worker together. Test real
+four-device gameplay, Worker CPU/duration, snapshot throughput and latency before
+publishing; the local simulation tests do not establish Cloudflare performance.

@@ -16,7 +16,7 @@ test('corner hysteresis holds previous valid direction only',()=>{
   assert.equal(joystickDirection(rect,78,50,1),0);
 });
 test('transition announcement is derived from authoritative stage and remaining time',()=>{
-  assert.deepEqual(stageAnnouncement({stage:5,status:'clear',nextIn:2.9},false),{title:'NEXT STAGE 6 · 3',text:'DESTROY ENEMY HQ'});
+  assert.deepEqual(stageAnnouncement({stage:5,status:'clear',nextIn:2.9},false),{title:'STAGE 5 CLEAR',text:'NEXT 6 · DESTROY ENEMY HQ · 3s'});
   assert.equal(stageAnnouncement({stage:6,status:'playing'},true).text,'DESTROY ENEMY HQ');
   assert.equal(stageAnnouncement({stage:6,status:'playing'},false),null);
   assert.equal(stageAnnouncement({stage:6,status:'over'},true),null);
