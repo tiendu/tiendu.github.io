@@ -1,6 +1,7 @@
 import { ribbonSurfaceBreathAt } from "./fluid.mjs";
 import { depthShade } from "./depth.mjs";
 import { ribbonProjectionAt, ribbonRollAt } from "./ribbon-surface.mjs";
+import { drawFrilledSurface } from "./frill-render.mjs";
 import { rootEmergenceScale, tentacleAccentStrength, tentaclePresenceScale } from "./geometry.mjs";
 import { fiberGlyphAt, glyphSeedAt, materialGlyphAt, MATERIAL_GLYPHS, mixColor, rgba } from "./glyphs.mjs";
 import { drawGlyph } from "./glyph-atlas.mjs";
@@ -277,6 +278,12 @@ function maskRibbon(frame, occlusion, jelly, item, opacity, time, widthScale, br
 
 export function drawRibbonStructure(frame, occlusion, jelly, item, opacity, time, widthScale = 1, branch = false,
   start = 0, end = item.chain.count - 1) {
+  if (item.frill) {
+    // Draw actual folded panels rather than a flat projected ribbon.
+    drawFrilledSurface(frame, occlusion, jelly, item, start, end,
+      along => ribbonAlphaAt(frame, jelly, item, opacity, along, branch));
+    return;
+  }
   const rows = maskRibbon(frame, occlusion, jelly, item, opacity, time, widthScale, branch, start, end);
   const { chain } = item;
   const ctx = frame.ctx;

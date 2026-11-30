@@ -1,4 +1,5 @@
 import { clamp, lerp, smoothstep } from "./math.mjs";
+import { initFrill, stepFrill, frillMaterialAt, frillHalfWidth } from "./frilled-surface.mjs";
 
 // Reduced elastic strip: every centerline node carries a material director
 // and angular velocity. The two edges are constrained to +/- half-width.
@@ -18,6 +19,7 @@ export function initRibbon(item, rootRoll) {
   }
   item.surface = { rest, roll: rest.slice(), omega: new Float64Array(count),
     next: new Float64Array(count) };
+  if (item.oralArmRatio !== undefined) initFrill(item);
   return item.surface;
 }
 
@@ -104,6 +106,11 @@ export function stepRibbon(item, dt, sample, rootRoll) {
   }
   for (let i = 1; i <= last; i++) omega[i] = clamp((next[i] - roll[i]) / h, -1.6, 1.6);
   roll.set(next);
+  if (item.frill) stepFrill(item, h, i => {
+    const { u, v } = crossFlow(chain, i, h, sample(chain.x[i], chain.y[i], i / last));
+    const c = Math.cos(roll[i]), s = Math.sin(roll[i]);
+    return { u: u * c + v * s, v: -u * s + v * c };
+  });
 }
 
 // Painter's algorithm on small depth bins. Coalesce neighboring links in
@@ -147,4 +154,22 @@ export function ribbonProjectionAt(item, along) {
   const planar = Math.hypot(x, y);
   return { span, axisX: planar > 1e-6 ? side * x / planar : null,
     axisY: planar > 1e-6 ? side * y / planar : null, edgeDepth: side * z / length };
+}
+
+// Project the actual curved cross-section, including depth, from the same
+// material frame used by the hydrodynamic response.
+export function frillPointAt(item, along, q) {
+  const chain = item.chain, p = clamp(along, 0, 1) * (chain.count - 1);
+  const i = Math.floor(p), j = Math.min(i + 1, chain.count - 1), t = p - i;
+  const at = k => {
+    const f = stripFrame(chain, k), a = item.surface.roll[k];
+    const d = ribbonDirector(chain, k, a, f), n = ribbonDirector(chain, k, a + Math.PI / 2, f);
+    const { u, v } = frillMaterialAt(item, k / (chain.count - 1), q);
+    const w = frillHalfWidth(item);
+    return { x: chain.x[k] + w * (d.x * u + n.x * v),
+      y: chain.y[k] + w * (d.y * u + n.y * v),
+      z: (chain.z?.[k] ?? 0) + w * (d.z * u + n.z * v) };
+  };
+  const a = at(i), b = at(j);
+  return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t) };
 }

@@ -103,23 +103,18 @@ test("world contains one detailed specimen with long tentacles and ribbon oral a
   const jelly = world.jelly;
   const tentacles = jelly.chains.filter((item) => !item.arm);
   const arms = jelly.chains.filter((item) => item.arm);
-  assert.ok(jelly.bellWidth() > 220, `bell width ${jelly.bellWidth()}`);
+  assert.ok(jelly.bellWidth() > 170, `bell width ${jelly.bellWidth()}`);
   assert.equal(tentacles.length, 24);
   for (const [tier, count] of Object.entries({ short: 6, medium: 8, long: 7, extra: 3 })) {
     assert.equal(tentacles.filter(item => item.tentacleTier === tier).length, count);
   }
-  assert.equal(arms.length, 7);
+  assert.equal(arms.length, 4);
   assert.ok(Math.max(...tentacles.map((item) => item.chain.count)) >= 50);
-  assert.ok(Math.max(...arms.map((item) => item.chain.count)) >= 30);
-  assert.ok(Math.min(...arms.map((item) => item.offset)) < -0.35);
-  assert.ok(Math.max(...arms.map((item) => item.offset)) > 0.35);
-  assert.ok(
-    Math.max(...arms.map((item) => item.offset)) - Math.min(...arms.map((item) => item.offset)) > 0.82,
-    "oral-arm roots should spread beyond the central bouquet",
-  );
-  assert.equal(arms.reduce((sum, item) => sum + item.branches.length, 0), 3);
-  assert.ok(arms.every((item) => item.twistRate > 1));
-  assert.ok(arms.every((item) => item.width >= 2.5));
+  assert.ok(arms.every(item => item.chain.count >= 60));
+  assert.ok(Math.min(...arms.map((item) => item.offset)) < -0.30);
+  assert.ok(Math.max(...arms.map((item) => item.offset)) > 0.30);
+  assert.equal(arms.reduce((sum, item) => sum + item.branches.length, 0), 0);
+  assert.ok(arms.every(item => item.surface && item.width >= 2.5));
   assert.equal(tentacles.filter((item) => item.expressiveTentacle).length, 2);
   assert.ok(tentacles.every((item) => item.chain.tipDrag >= 0.014));
   assert.ok(tentacles.every((item) => item.chain.maxBendAngle <= 0.54));
@@ -147,7 +142,7 @@ test("anatomy scales with height and survives portrait-landscape-portrait resize
   assert.ok(heroSizeFor(844, 180) < 72);
   assert.ok(heroSizeFor(844, 270) < 110);
   assert.ok(heroSizeFor(320, 420) <= 165);
-  assert.ok(heroSizeFor(1200, 760) > 250);
+  assert.ok(heroSizeFor(1200, 760) > 190);
 
   const world = new JellyWorld(390, 700, 42);
   for (let n = 0; n < 300; n += 1) world.step(1 / 60);
@@ -164,14 +159,15 @@ test("anatomy scales with height and survives portrait-landscape-portrait resize
   world.resize(390, 700);
   for (let n = 0; n < 900; n += 1) world.step(1 / 60);
   assertFiniteAnatomy(world.jelly);
-  assert.ok(world.jelly.baseSize > 180, `restored size ${world.jelly.baseSize}`);
+  assert.ok(Math.abs(world.jelly.baseSize - heroSizeFor(390, 700)) < 0.1,
+    `restored size ${world.jelly.baseSize}`);
 });
 
 test("specimen sizing keeps the crown below the stage ceiling", () => {
-  assert.ok(heroSizeFor(1200, 760) > 260 && heroSizeFor(1200, 760) < 280);
+  assert.ok(heroSizeFor(1200, 760) > 190 && heroSizeFor(1200, 760) < 215);
   assert.ok(heroSizeFor(390, 700) > 175 && heroSizeFor(390, 700) < 190);
-  // Keep the already-stable tiny landscape scale instead of shrinking it further.
-  assert.equal(heroSizeFor(844, 180), 68.4);
+  // Short landscape stages need room for the same anatomical proportions.
+  assert.ok(heroSizeFor(844, 180) > 40 && heroSizeFor(844, 180) < 55);
 
   const world = new JellyWorld(960, 620, 123456);
   let minCrown = Infinity;

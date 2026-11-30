@@ -1,10 +1,12 @@
 import { JellyWorld } from "./world.mjs";
 
 export const STORAGE_KEY = "tiendu:jellyfish-state";
-const VERSION = 3;
+// Version 4 changes the anatomy and stores normalized shell positions.
+const VERSION = 4;
 const MAX_BYTES = 1024 * 1024;
 const BODY = ["x", "y", "vx", "vy", "phase", "pulse", "previousPulse", "tilt", "baseSize", "anatomyScale"];
 const TRAIL = ["x", "y", "px", "py", "z", "pz"];
+const FRILL = ["u", "v", "pu", "pv"];
 const ITEMS = ["width", "memoryStrength", "tipHook"];
 const finite = (value, limit = 1e6) => Number.isFinite(value) && Math.abs(value) <= limit;
 const dimensions = value => Array.isArray(value) && value.length === 2
@@ -18,6 +20,7 @@ function captureMember(item) {
     length: chain.segmentLength,
     bend: chain.bend,
     points: TRAIL.map(key => Array.from(chain[key])),
+    frill: item.frill ? FRILL.map(key => Array.from(item.frill[key])) : null,
     surface: item.surface ? [Array.from(item.surface.roll), Array.from(item.surface.omega)] : null,
   };
 }
@@ -50,11 +53,16 @@ function validMember(saved, item, limit, version) {
       ? Array.isArray(saved.surface) && saved.surface.length === 2
         && saved.surface.every(row => Array.isArray(row) && row.length === item.chain.count
           && row.every(n => finite(n, 32)))
-      : saved.surface === null));
+      : saved.surface === null))
+    && (version < 4 || (item.frill
+      ? Array.isArray(saved.frill) && saved.frill.length === FRILL.length
+        && saved.frill.every(row => Array.isArray(row) && row.length === item.frill.u.length
+          && row.every(n => finite(n, 4)))
+      : saved.frill === null));
 }
 
 function hydrate(saved, width, height) {
-  if (!saved || ![1, 2, VERSION].includes(saved.version) || !Number.isInteger(saved.seed)
+  if (!saved || ![1, 2, 3, VERSION].includes(saved.version) || !Number.isInteger(saved.seed)
     || saved.seed < 0 || saved.seed > 0xffffffff
     || !dimensions(saved.origin) || !dimensions(saved.viewport)
     || !finite(saved.time, 1e9) || saved.time < 0 || !finite(saved.oceanTime, 1e9)
@@ -92,6 +100,9 @@ function hydrate(saved, width, height) {
     if (saved.version >= 3 && item.surface) {
       item.surface.roll.set(trail.surface[0]);
       item.surface.omega.set(trail.surface[1]);
+    }
+    if (saved.version >= 4 && item.frill) {
+      FRILL.forEach((key, j) => item.frill[key].set(trail.frill[j]));
     }
   });
   // Viewport-relative body position and isotropic chain scaling use the same

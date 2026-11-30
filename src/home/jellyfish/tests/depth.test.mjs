@@ -54,8 +54,8 @@ test("depth flow is coherent, bounded and damped by relative velocity", () => {
 test("world retains spatial appendages across touch, resize and persistence", () => {
   const world = new JellyWorld(390, 700, 991, 1200);
   const members = () => world.jelly.chains.flatMap(item => [item, ...item.branches]);
-  assert.equal(world.jelly.chains.length, 31);
-  assert.equal(members().length, 34);
+  assert.equal(world.jelly.chains.length, 28);
+  assert.equal(members().length, 28);
   assert.ok(new Set(world.jelly.chains.map(item => rootDepth(world.jelly, item))).size > 12);
   for (let i = 0; i < 180; i++) {
     if (i === 60) world.disturb(world.jelly.x, world.jelly.y + 20, 80, -30, 0.4);

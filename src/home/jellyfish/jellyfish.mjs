@@ -9,14 +9,14 @@ import { depthAcceleration, rootDepth } from "./depth.mjs";
 import { initRibbon, ribbonDragScale, stepRibbon } from "./ribbon-surface.mjs";
 import { SimulationWorkspace } from "./simulation-workspace.mjs";
 import { EXTRA_TENTACLE_OFFSETS, TENTACLE_COUNT, tentacleLengthFor, tentaclePlanAt } from "./tentacles.mjs";
+import { oralArmPlanAt, oralArmSizeLimit } from "./oral-arms.mjs";
 
 export function heroSizeFor(width, height) {
-  if (height < 420) {
-    const widthFactor = width < 620 ? 0.50 : 0.265;
-    return clamp(Math.min(width * widthFactor, height * 0.38), 64, 296);
-  }
-  const widthFactor = width < 620 ? 0.47 : 0.245;
-  return clamp(Math.min(width * widthFactor, height * 0.355), 64, 296);
+  const widthFactor = height < 420
+    ? (width < 620 ? 0.50 : 0.265)
+    : (width < 620 ? 0.47 : 0.245);
+  return Math.max(1, Math.min(width * widthFactor, 296,
+    oralArmSizeLimit(height, homeYFor(width, height))));
 }
 
 export function topClearanceFor(height) {
@@ -24,8 +24,8 @@ export function topClearanceFor(height) {
 }
 
 function homeYFor(width, height) {
-  if (height < 420) return height * 0.34;
-  return height * (width < 620 ? 0.31 : 0.35);
+  if (height < 420) return height * 0.29;
+  return height * (width < 620 ? 0.28 : 0.30);
 }
 
 function bellAnchor(jelly, offset, yOffset = 0) {
@@ -77,72 +77,17 @@ export class Jellyfish {
     return this.baseSize * (0.50 + 0.095 * this.pulse);
   }
 
-  #makeBranch(parent, branchIndex) {
+  #addChain({ arm, offset, index, layer, armIndex = 0, tentacleIndex = 0, height }) {
     const random = this.random;
-    const branchAt = range(random, 0.38, 0.66);
-    const anchorIndex = Math.max(2, Math.min(parent.chain.count - 3, Math.round(branchAt * (parent.chain.count - 1))));
-    const anchorX = parent.chain.x[anchorIndex];
-    const anchorY = parent.chain.y[anchorIndex];
-    const side = random() < 0.5 ? -1 : 1;
-    const chain = new VerletChain({
-      anchorX,
-      anchorY,
-      segments: Math.round(range(random, 10, 18)),
-      segmentLength: range(random, 4.4, 5.7) * this.anatomyScale,
-      damping: range(random, 0.985, 0.991),
-      gravity: range(random, 7.0, 9.5),
-      seed: this.seed + 700 + branchIndex * 23.7,
-      bend: range(random, 0.5, 1.3) * side * this.anatomyScale,
-      bendStiffness: range(random, 0.028, 0.052),
-      bendFrequency: range(random, 0.7, 1.35),
-      bendPhase: range(random, 0, TAU),
-      maxBendAngle: 1.05,
-      bendLimitStiffness: 0.55,
-      maxTotalTurn: 3.4,
-      totalTurnStiffness: 0.55,
-    });
-    chain.enableDepth(parent.chain.z[anchorIndex]);
-    return {
-      chain,
-      anchorIndex,
-      branchAt,
-      side,
-      width: parent.width * range(random, 0.36, 0.58),
-      phase: range(random, 0, TAU),
-      bright: parent.bright * range(random, 0.72, 0.95),
-      layer: parent.layer + side * 0.08,
-      forceScale: parent.forceScale * range(random, 0.94, 1.16),
-      twistRate: range(random, 1.6, 3.4),
-      twistPhase: range(random, 0, TAU),
-      ruffleLeft: range(random, 0.8, 1.45),
-      ruffleRight: range(random, 0.8, 1.45),
-    };
-  }
-
-  #addChain({ arm, offset, index, layer, branch = false, tentacleIndex = 0, height }) {
-    const random = this.random;
-    let segments = arm
-      ? Math.round(range(random, 30, 43))
-      : Math.round(range(random, 50, 76));
-    let segmentLength = (arm
-      ? range(random, 4.6, 6.1)
-      : range(random, 4.35, 5.55)) * this.anatomyScale;
-    // Reuse the existing two random draws, so the original oral-arm seeds
-    // and shape parameters stay unchanged.
-    const plan = arm ? null : tentaclePlanAt(tentacleIndex, (segments - 50) / 26,
-      (segmentLength / this.anatomyScale - 4.35) / 1.20);
-    if (plan) {
-      segments = plan.segments;
-      segmentLength = tentacleLengthFor(this.baseSize, this.aspect, height,
-        this.homeY, plan.ratio) / segments;
-    }
-    const armLengthBias = arm
-      ? smoothstep(invLerp(
-          this.baseSize * 0.58,
-          this.baseSize * 0.92,
-          segments * segmentLength,
-        ))
-      : 0;
+    const variation = random();
+    const resolution = random();
+    const plan = arm ? oralArmPlanAt(armIndex, variation, resolution)
+      : tentaclePlanAt(tentacleIndex, (Math.round(50 + 26 * variation) - 50) / 26, resolution);
+    const segments = plan.segments;
+    const length = arm ? this.baseSize * this.aspect * plan.ratio
+      : tentacleLengthFor(this.baseSize, this.aspect, height, this.homeY, plan.ratio);
+    const segmentLength = length / segments;
+    const armLengthBias = arm ? smoothstep(invLerp(1.20, 1.92, plan.ratio)) : 0;
     const anchor = bellAnchor(this, offset, arm ? 0.052 : 0.014);
     const expressiveTentacle = !arm && (index === 3 || index === 11);
     const hookSign = random() < 0.5 ? -1 : 1;
@@ -193,7 +138,8 @@ export class Jellyfish {
         ? range(random, 0.64, 0.90)
         : range(random, expressiveTentacle ? 0.72 : 0.82, expressiveTentacle ? 0.94 : 1.18),
       lengthBias: arm ? armLengthBias : 0,
-      width: (arm ? range(random, 3.0, 5.15) : range(random, 0.70, 1.04)) * this.anatomyScale,
+      width: arm ? range(random, 4.8, 6.2) * this.baseSize / 250
+        : range(random, 0.70, 1.04) * this.anatomyScale,
       curl: range(random, -1, 1),
       bright: arm ? range(random, 0.78, 1.09) : range(random, 0.56, 1.03),
       fray: range(random, 0.5, 1),
@@ -217,7 +163,8 @@ export class Jellyfish {
       edgePhaseRight: arm ? range(random, 0, TAU) : 0,
       branches: [],
     };
-    if (plan) {
+    if (arm) item.oralArmRatio = plan.ratio;
+    else {
       item.tentacleTier = plan.tier;
       item.tentacleRatio = plan.ratio;
       item.bright *= plan.brightness;
@@ -226,18 +173,13 @@ export class Jellyfish {
     }
     chain.enableDepth(rootDepth(this, item));
     this.chains.push(item);
-    if (arm && branch) item.branches.push(this.#makeBranch(item, index));
-    if (arm) {
-      initRibbon(item);
-      for (const child of item.branches) initRibbon(child, item.surface.roll[child.anchorIndex] + child.side * 0.32);
-    }
+    if (arm) initRibbon(item);
     return item;
   }
 
   #buildChains(height) {
     const random = this.random;
     const tentacleCount = 15 + Math.floor(random() * 2);
-    const armCount = 7;
     let index = 0;
 
     // Uneven roots create clusters and gaps like the reference. Even spacing is
@@ -250,18 +192,16 @@ export class Jellyfish {
       this.#addChain({ arm: false, offset, index: index++, layer, tentacleIndex: i, height });
     }
 
-    // Oral-arm roots are intentionally not a fan. The uneven placement and
-    // depth ordering make the central tissue hard to count at a glance.
-    const armOffsets = [-0.43, -0.30, -0.125, 0.015, 0.17, 0.32, 0.43];
-    const branchingArms = new Set([1, 3, 5]);
-    for (let i = 0; i < armCount; i += 1) {
-      const offset = armOffsets[i] + range(random, -0.018, 0.018);
-      const layer = [-0.42, 0.74, -0.08, 0.96, 0.18, -0.62, 0.52][i];
-      this.#addChain({ arm: true, offset, index: index++, layer, branch: branchingArms.has(i) });
+    // Four primary arms occupy a ring around the mouth, not seven
+    // independent straps or separate branch chains. Rotate the ring by seed.
+    const azimuth = range(random, 0.45, 0.68);
+    for (let i = 0; i < 4; i += 1) {
+      const angle = azimuth + i * Math.PI / 2;
+      const offset = Math.cos(angle) * 0.45;
+      const layer = Math.sin(angle) * 0.88;
+      this.#addChain({ arm: true, offset, index: index++, layer, armIndex: i, height });
     }
 
-    // Add the wisps after the original seven arms so their seeded morphology
-    // is unaffected by the additional random draws.
     for (let i = tentacleCount; i < TENTACLE_COUNT; i += 1) {
       const extra = i - tentacleCount;
       const offset = EXTRA_TENTACLE_OFFSETS[extra] + range(random, -0.012, 0.012);
@@ -298,8 +238,8 @@ export class Jellyfish {
     }
 
     const target = heroSizeFor(width, height);
-    const factor = clamp(target / this.baseSize, 0.30, 3.20);
-    if (Math.abs(factor - 1) > 0.02) {
+    const factor = target / this.baseSize;
+    if (Math.abs(factor - 1) > 0.0001) {
       for (const item of this.chains) {
         item.chain.scaleAround(this.x, this.y, factor);
         item.width *= factor;
