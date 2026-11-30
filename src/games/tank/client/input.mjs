@@ -18,6 +18,12 @@ export function joystickDirection(rect, x, y, previous = -1) {
   return ax > ay ? horizontal : vertical;
 }
 
+// Refresh held commands before the server TTL, but prioritize changes.
+// The 35ms floor keeps routine input traffic below the 40 messages/s limit.
+export function shouldSendInput(input,previous,age){
+  return age>=65 || (age>=35 && (!previous || input.dir!==previous.dir || input.fire!==previous.fire));
+}
+
 export function createControls(root, active, { haptics = () => false, onReset = () => {} } = {}) {
   const keys = new Map(), presses = new Map();
   const pad = root.querySelector('[data-joystick]');

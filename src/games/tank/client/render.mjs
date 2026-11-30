@@ -69,7 +69,7 @@ export function draw(canvas,g,me,previous=null,alpha=1,reduced=false){
  const old=new Map([...(prior?.players??[]),...(prior?.enemies??[])].map(t=>[t.id,t]));
  for(const t of [...g.players,...g.enemies]){
   if(t.dead)continue;
-  const pos=tankPosition(g,t,old.get(t.id),alpha),x=pos.x*SIZE,y=pos.y*SIZE;
+  const pos=tankPosition(g,t,old.get(t.id),alpha),x=Math.round(pos.x*SIZE),y=Math.round(pos.y*SIZE);
   const recoil=g.tick-(t.shotTick??-100)<4?1+(t.shotBarrel??0):0;
   c.save();c.translate(x,y);c.rotate(t.dir*Math.PI/2);
   // No opaque shadow rectangle; the transparent sprite itself fits the hull.
@@ -85,12 +85,15 @@ export function draw(canvas,g,me,previous=null,alpha=1,reduced=false){
  for(let y=0;y<HEIGHT;y++)for(let x=0;x<WIDTH;x++)if(g.tiles[y*WIDTH+x]===TILE.forest)tile(c,TILE.forest,x*SIZE,y*SIZE,g.tick);
  // A firing tank briefly emerges from camouflage; your own tank is always readable.
  for(const t of [...g.players,...g.enemies])if(!t.dead&&g.tiles[Math.floor(t.y)*WIDTH+Math.floor(t.x)]===TILE.forest&&(t.id===me||!concealed(g,t))){
-  const pos=tankPosition(g,t,old.get(t.id),alpha);c.save();c.translate(pos.x*SIZE,pos.y*SIZE);c.rotate(t.dir*Math.PI/2);c.globalAlpha=t.id===me?.85:1;c.drawImage(sprite(t,Math.floor(t.track??0)%3,0),-13,-13,26,26);c.restore();
+  const pos=tankPosition(g,t,old.get(t.id),alpha);c.save();c.translate(Math.round(pos.x*SIZE),Math.round(pos.y*SIZE));c.rotate(t.dir*Math.PI/2);c.globalAlpha=t.id===me?.85:1;c.drawImage(sprite(t,Math.floor(t.track??0)%3,0),-13,-13,26,26);c.restore();
  }
  for(const p of g.pickups)drawPickup(c,p,g.tick,reduced);
+ const oldBullets=new Map((prior?.bullets??[]).map(b=>[b.id,b]));
  for(const b of g.bullets){
   const level=b.team==='ally'?(b.level??(b.steel?3:0)):0;
-  c.save();c.translate(b.x*SIZE,b.y*SIZE);c.rotate(b.dir*Math.PI/2);
+  const prev=oldBullets.get(b.id),a=Math.max(0,Math.min(1,alpha));
+  const x=prev?prev.x+(b.x-prev.x)*a:b.x,y=prev?prev.y+(b.y-prev.y)*a:b.y;
+  c.save();c.translate(Math.round(x*SIZE),Math.round(y*SIZE));c.rotate(b.dir*Math.PI/2);
   if(level>=1){c.fillStyle=level===3?'#e8a75a':'#c49a50';c.globalAlpha=.55;c.fillRect(level===3?-2:-1,2,level===3?4:2,level===3?9:5);c.globalAlpha=1;}
   c.fillStyle=b.team==='ally'?'#fff0b1':'#f7a16a';const w=level===3?5:level>=1?3:2;c.fillRect(-w/2,-3,w,6);c.restore();
  }

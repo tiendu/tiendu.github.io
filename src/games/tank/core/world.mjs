@@ -4,6 +4,7 @@ import { stageRules, startingLives, enemyKind } from './difficulty.mjs';
 import { nearest, visibleTo, firingLane, flank, siegePressure, noteHQProgress, updateCamping, camperFor, pressureWeights, completionBonus } from './tactics.mjs';
 export { stageRules } from './difficulty.mjs';
 export const HZ=30, DT=1/HZ, DIRS=[[0,-1],[1,0],[0,1],[-1,0]], R=.34;
+export const PLAYER_SPEED=3;
 export const NEUTRAL=Object.freeze({dir:-1,fire:false});
 const kinds=[{speed:2.2,hp:1,shot:6},{speed:3.6,hp:1,shot:6},{speed:2.3,hp:1,shot:10},{speed:1.65,hp:4,shot:7}];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -19,45 +20,65 @@ export function createWorld(ids,botCount=0,seed=1){
 function loadStage(g){
  const map=makeMap(g.stage,(g.seed+Math.imul(g.stage,2654435761))>>>0);Object.assign(g,map);g.brickMasks={};g.steelDamage={};g.wrecks=[];g.lastHQProgress=0;g.pressure=0;g.summary=null;g.stageStartScore=g.score;g.livesLost=0;
  g.enemies=[];g.bullets=[];g.pickups=[];g.effects=[];g.rules=stageRules(g.stage,g.players.filter(p=>!p.bot).length,g.players.filter(p=>p.bot).length);g.bases[0].hp=g.rules.allyHP;for(const b of g.bases)b.maxHP=b.hp;g.spawned=0;g.killed=0;g.spawnIn=g.rules.firstSpawn;g.freeze=0;g.elapsed=0;g.nextIn=0;g.status='playing';
- for(const p of g.players){Object.assign(p,PLAYER_SPAWNS[p.seat],{dir:0,dead:p.lives<=0,respawn:0,hp:1,shield:g.rules.shield,cool:0,slide:-1,aiUntil:0,shotTick:-100,shotBarrel:0,nextBarrel:0,track:0,iceSpeed:0,revealUntil:0,camp:null,spawnUntil:g.tick+Math.round(HZ*.45)});}
+ for(const p of g.players){Object.assign(p,PLAYER_SPAWNS[p.seat],{dir:0,dead:p.lives<=0,respawn:0,hp:1,shield:g.rules.shield,cool:0,slide:-1,aiUntil:0,shotTick:-100,shotBarrel:0,nextBarrel:0,track:0,iceSpeed:0,revealUntil:0,camp:null,turn:null,requestDir:-1,moving:false,spawnUntil:g.tick+Math.round(HZ*.45)});}
 }
 function tileAt(g,x,y){return x<0||y<0||x>=WIDTH||y>=HEIGHT?TILE.steel:g.tiles[cell(Math.floor(x),Math.floor(y))];}
 function entityBlocks(g,t,x,y){
  return [...g.players,...g.enemies,...g.bases.filter(b=>b.hp>0)].some(o=>o!==t&&!o.dead&&overlaps({x,y},o));
 }
 function blocked(g,t,x,y){return terrainBlocks(g,x,y,R)||entityBlocks(g,t,x,y);}
-// Human movement is cardinal except for deliberate, bounded corner assistance.
-// Never slide along a solid wall or push around another vehicle automatically.
-function humanMove(g,t,dx,dy,budget,assist){
- const x=t.x,y=t.y,fx=x+dx*budget,fy=y+dy*budget;
- if(!blocked(g,t,fx,fy))return {x:fx,y:fy,stopped:false};
- if(assist&&terrainBlocks(g,fx,fy,R)&&!entityBlocks(g,t,fx,fy)){
-  const px=Math.abs(dy),py=Math.abs(dx);
-  // Look for the smallest useful lateral correction, at most 0.15 tile.
-  // Check both legs of the path, and charge the correction against movement.
-  for(let i=1;i<=15;i++)for(const sign of [-1,1]){
-   const offset=sign*i/100,ax=x+px*offset,ay=y+py*offset;
-   if(blocked(g,t,ax,ay)||blocked(g,t,ax+dx*budget,ay+dy*budget))continue;
-   if(blocked(g,t,x+px*offset/2,y+py*offset/2))continue;
-   const lateral=Math.min(Math.abs(offset),budget),forward=budget-lateral;
-   return {x:x+px*sign*lateral+dx*forward,y:y+py*sign*lateral+dy*forward,stopped:false};
-  }
- }
- // Approach the obstacle to within a tiny fraction of a tile, rather than
- // leaving a visible gap when the remaining distance is smaller than a tick.
+// Find the furthest collision-free position along one cardinal segment.
+function advance(g,t,x,y,dx,dy,budget){
+ if(!blocked(g,t,x+dx*budget,y+dy*budget))return budget;
  let lo=0,hi=budget;
  for(let i=0;i<12;i++){const mid=(lo+hi)/2;if(blocked(g,t,x+dx*mid,y+dy*mid))hi=mid;else lo=mid;}
- return {x:x+dx*lo,y:y+dy*lo,stopped:true};
+ return lo;
+}
+function clearPath(g,t,x,y,dx,dy,distance){
+ const n=Math.max(1,Math.ceil(distance/.04));
+ for(let i=1;i<=n;i++)if(blocked(g,t,x+dx*distance*i/n,y+dy*distance*i/n))return false;
+ return true;
+}
+// A turn can be held slightly early: continue the *previous* heading only
+// toward a verified nearby opening. No arbitrary left/right wall nudges.
+function humanMove(g,t,dir,budget,assist){
+ const [dx,dy]=DIRS[dir],x=t.x,y=t.y;
+ const distance=advance(g,t,x,y,dx,dy,budget);
+ const turn=t.turn,probe=Math.max(budget,.12);
+ if(assist&&turn?.dir===dir&&g.tick<=turn.until&&terrainBlocks(g,x+dx*probe,y+dy*probe,R)&&!entityBlocks(g,t,x+dx*probe,y+dy*probe)){
+  const [px,py]=DIRS[turn.from];
+  // Only follow the previous heading, and only toward a centerline that
+  // actually permits the requested turn. Never cross another vehicle.
+  const axis=px?'x':'y',v=t[axis],sign=px||py;
+  const center=Math.floor(v)+.5;
+  const gap=(center-v)*sign;
+  if(gap>1e-6&&gap<=.5&&clearPath(g,t,x,y,px,py,gap)&&clearPath(g,t,x+px*gap,y+py*gap,dx,dy,.45)){
+   const d=Math.min(budget,gap);
+   // One axis per tick. Complete the buffered turn on the next tick.
+   return {x:x+px*d,y:y+py*d,stopped:false,heading:turn.from};
+  }
+ }
+ t.turn=null;
+ return {x:x+dx*distance,y:y+dy*distance,stopped:distance<budget-1e-8};
 }
 function move(g,t,dir,speed){
  const ice=tileAt(g,t.x,t.y)===TILE.ice,held=dir>=0;
- if(held){t.dir=dir;t.slide=dir;t.iceSpeed=ice?speed:0;}
+ if(!held){t.turn=null;t.requestDir=-1;}
+ if(held){
+  if(t.team==='ally'&&!t.bot&&t.requestDir!==dir){
+   const from=t.requestDir;
+   t.turn=from>=0&&from%2!==dir%2&&t.moving?{dir,from,until:g.tick+Math.round(HZ*.3)}:null;
+   t.requestDir=dir;
+  }
+  t.dir=dir;t.slide=dir;t.iceSpeed=ice?speed:0;}
  else if(ice&&t.slide>=0&&(t.iceSpeed??0)>0){t.iceSpeed=Math.max(0,t.iceSpeed-speed*DT/0.32);speed=t.iceSpeed;dir=t.slide;if(speed<=0){t.slide=-1;return;}}
- else{t.slide=-1;t.iceSpeed=0;return;}
+ else{t.slide=-1;t.iceSpeed=0;t.turn=null;t.requestDir=-1;t.moving=false;return;}
  if(tileAt(g,t.x,t.y)===TILE.mud)speed*=.65;
  const [dx,dy]=DIRS[dir];let x=t.x,y=t.y,stopped=false;
  if(t.team==='ally'&&!t.bot){
-  ({x,y,stopped}=humanMove(g,t,dx,dy,speed*DT,held&&!ice));
+  const result=humanMove(g,t,dir,speed*DT,held&&!ice);
+  ({x,y,stopped}=result);
+  t.dir=result.heading??dir;
  }else{
   // AI still follows centered tile lanes for its grid-based navigation.
   const axis=dx?'y':'x', target=Math.floor(t[axis])+.5, correction=clamp(target-t[axis],-speed*DT,speed*DT);
@@ -66,7 +87,7 @@ function move(g,t,dir,speed){
   if(!blocked(g,t,xx,yy)){x=xx;y=yy;}else stopped=true;
  }
  if(stopped){t.slide=-1;t.iceSpeed=0;}
- const distance=Math.hypot(x-t.x,y-t.y);t.track=((t.track??0)+distance*12)%3;
+ const distance=Math.hypot(x-t.x,y-t.y);t.moving=distance>1e-6;t.track=((t.track??0)+distance*12)%3;
  if(distance>.015&&tileAt(g,x,y)===TILE.mud&&g.tick%6===0)effect(g,x,y,'mud',{dir,ttl:.45,duration:.45});
  t.x=x;t.y=y;
 }
@@ -97,7 +118,7 @@ function kill(g,t,owner){
 // arbitrary isolated terrain. Later stages keep the original distributed drops.
 function dropPickup(g){
  const spots=[];
- for(let y=2;y<16;y++)for(let x=1;x<WIDTH-1;x++){
+ for(let y=2;y<HEIGHT-2;y++)for(let x=1;x<WIDTH-1;x++){
   const p={x:x+.5,y:y+.5};
   if(passable(g.tiles[cell(x,y)])&&!g.bases.some(b=>overlaps(p,b))&&!g.pickups.some(b=>overlaps(p,b)))spots.push(p);
  }
@@ -159,16 +180,16 @@ function ai(g,t){
  let target,aim=-1,guard=false;
  if(t.team==='ally'){
   const role=g.players.filter(p=>p.bot).indexOf(t);
-  const threat=nearest(siege?base:t,enemies.filter(e=>e.y>10));
+  const threat=nearest(siege?base:t,enemies.filter(e=>e.y>HEIGHT*.55));
   if(!siege)target=threat||nearest(t,enemies);
-  else if(role===0){guard=!threat;target=threat||{x:10.5,y:14.5};}
+  else if(role===0){guard=!threat;target=threat||{x:base.x,y:base.y-3};}
   else if(role===1)target=nearest(t,enemies)||nearest(t,enemyBases);
   else target=nearest(t,enemyBases)||nearest(t,enemies);
   // A defender without immediate threats holds a safe position instead of firing blindly.
   if(guard&&Math.hypot(t.x-target.x,t.y-target.y)<.7)return {dir:-1,fire:false};
  }else{
   const camper=camperFor(g,t),human=nearest(t,allies);
-  if(t.kind===0)target=(!siege?(t.role===1?human:t.role===2?nearest(t,allies.filter(p=>p.y<8)):null):null)||base;
+  if(t.kind===0)target=(!siege?(t.role===1?human:t.role===2?nearest(t,allies.filter(p=>p.y<HEIGHT/2)):null):null)||base;
   else if(t.kind===1){const prey=camper||human;target=prey?(Math.hypot(t.x-prey.x,t.y-prey.y)>4?flank(g,t,prey):prey):base;}
   else if(t.kind===2){target=camper||human||base;aim=firingLane(g,t,target,9);}
   else target=camper||base;
@@ -181,7 +202,7 @@ function ai(g,t){
  return {dir:t.aiDir,fire:!danger&&!guard};
 }
 function spawn(g){
- const pressure=siegePressure(g);if(g.enemies.length>=Math.min(15,g.rules.cap+pressure.extra)||g.spawnIn>0)return;
+ const pressure=siegePressure(g);if(g.enemies.length>=Math.min(12,g.rules.cap+pressure.extra)||g.spawnIn>0)return;
  if(g.rules.objective==='elimination'&&g.spawned>=g.rules.total)return;
  const bases=g.bases.filter(b=>b.team==='enemy'&&b.hp>0);let spots=g.spawns;
  if(g.rules.objective==='siege'){
@@ -209,10 +230,10 @@ export function step(g,inputs={}){
  g.lastHQProgress??=g.elapsed;g.elapsed+=DT;g.pressure=siegePressure(g).tier;updateCamping(g);g.freeze=Math.max(0,g.freeze-DT);g.spawnIn-=DT;
  for(const t of [...g.players,...g.enemies]){
   t.cool=Math.max(0,t.cool-DT);t.shield=Math.max(0,t.shield-DT);
-  if(t.dead){if(t.team==='ally'&&t.lives>0&&(t.respawn-=DT)<=0){const p=PLAYER_SPAWNS[t.seat];if(!blocked(g,t,p.x,p.y))Object.assign(t,p,{dead:false,hp:1,shield:g.rules.shield??2,dir:0,aiUntil:0,shotTick:-100,shotBarrel:0,nextBarrel:0,track:0,iceSpeed:0,revealUntil:0,camp:null,spawnUntil:g.tick+Math.round(HZ*.45)});}continue;}
+  if(t.dead){if(t.team==='ally'&&t.lives>0&&(t.respawn-=DT)<=0){const p=PLAYER_SPAWNS[t.seat];if(!blocked(g,t,p.x,p.y))Object.assign(t,p,{dead:false,hp:1,shield:g.rules.shield??2,dir:0,aiUntil:0,shotTick:-100,shotBarrel:0,nextBarrel:0,track:0,iceSpeed:0,revealUntil:0,camp:null,turn:null,requestDir:-1,moving:false,spawnUntil:g.tick+Math.round(HZ*.45)});}continue;}
   if(t.team==='enemy'&&(g.freeze>0||(t.spawnUntil??0)>g.tick))continue;
   const input=t.team==='enemy'||t.bot?ai(g,t):validInput(inputs[t.id])?inputs[t.id]:NEUTRAL;
-  move(g,t,input.dir,t.team==='ally'?3.4:g.rules.enemySpeed!==undefined?kinds[t.kind].speed*g.rules.enemySpeed:kinds[t.kind].speed+Math.min(.8,g.stage*.02));if(input.fire)fire(g,t);
+  move(g,t,input.dir,t.team==='ally'?PLAYER_SPEED:g.rules.enemySpeed!==undefined?kinds[t.kind].speed*g.rules.enemySpeed:kinds[t.kind].speed+Math.min(.8,g.stage*.02));if(input.fire)fire(g,t);
  }
  g.bullets=g.bullets.filter(b=>bulletStep(g,b));
  for(let i=0;i<g.bullets.length;i++)for(let j=i+1;j<g.bullets.length;j++){const a=g.bullets[i],b=g.bullets[j];if(a.team!==b.team&&overlaps(a,b,.22)){a.gone=b.gone=true;}}

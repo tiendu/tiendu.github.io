@@ -18,7 +18,7 @@ export function stageRules(stage,humans,bots=0){
  const late=Math.max(0,stage-6), extra=humans-1;
  const [quota,active,interval,speed,fire]=opening[stage-1]??[
   Math.min(36,20+Math.floor(late/3)*2),
-  Math.min(7,3+Math.floor(late/8)),
+  Math.min(6,3+Math.floor(late/9)),
   Math.max(1.65,3.6-late*.055),
   Math.min(1.12,.96+late*.006),
   Math.max(1,1.45-late*.016),
@@ -28,10 +28,10 @@ export function stageRules(stage,humans,bots=0){
  return {
   objective:stage<6?'elimination':'siege',
   total:quota+extra*6+bots*2,
-  cap:Math.min(13,active+extra+Math.floor(bots/2)),
-  interval:Math.max(1.1,interval*(1-.08*extra-.025*bots)),
+  cap:Math.min(10,active+extra+Math.floor(bots/2)),
+  interval:Math.max(1.25,interval*(1-.08*extra-.025*bots)),
   enemyWeights:compositions[stage-1]??[100-heavy-scout-gunner,scout,gunner,heavy],
-  enemySpeed:speed, enemyFire:fire,
+  enemySpeed:speed*.88, enemyFire:fire*1.12,
   firstSpawn:stage<=5?3:2,
   spawnGrace:stage<=5?1.1:.65,
   shield:Math.max(2,(humans===1?4:3)-(stage-1)*.15),

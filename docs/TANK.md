@@ -3,7 +3,7 @@
 An original top-down arcade tank game inspired by Battle City. No external art,
 ROM assets, game engine, or additional npm dependencies. TANK is listed publicly
 under `/games/`. Its direct route is `/games/tank/`. This is the public beta
-(v0.9.0); online availability depends on the Worker configuration.
+(v0.9.1); online availability depends on the Worker configuration.
 
 ## Rules
 
@@ -66,8 +66,8 @@ Opening stages introduce brick (1), steel (2), forest (3), water (4), ice
 (5), bridge (7) and mud (8). From Stage 11, the seeded generator chooses
 urban, forest, river, frozen, fortress or open terrain motifs. River maps
 have two actual bridge crossings; all spawn points and base approaches
-remain connected without destroying steel. The existing enemy scaling is
-unchanged. Forest concealment and ice momentum are described below.
+remain connected without destroying steel. The 15 × 15 maps use fewer obstacle
+clusters and new spawn positions. Forest concealment and ice momentum are described below.
 
 The shared world stores only damaged brick masks in `brickMasks`, keyed by
 tile index (TL=1, TR=2, BL=4, BR=8; absent means intact), and remaining HP
@@ -112,7 +112,7 @@ appears after three seconds in Stages 1–5.
 | 3 | 16 | 3 | 4.0s | 70 / 20 / 10 / 0 |
 | 4 | 18 | 3 | 3.8s | 60 / 20 / 15 / 5 |
 | 5 | 20 | 3 | 3.6s | 50 / 20 / 20 / 10 |
-| 6+ | Siege (quota is a reward limit) | Grows to 7 | Falls to 1.65s | Gradual composition changes |
+| 6+ | Siege (quota is a reward limit) | Grows to 6 | Falls to 1.65s | Gradual composition changes |
 
 The roster stays fixed throughout a run. Each extra human adds six enemies to
 the quota and one to the concurrent cap; each bot adds two to the quota and
@@ -124,7 +124,7 @@ No time-based reinforcement acceleration occurs during elimination stages.
 Early solo stages drop a power-up every three kills, and the first drop is a
 guaranteed upgrade if a human is below maximum upgrade. Opening drops prefer
 a reachable tile near a living human and stay available for 25 seconds. The
-shared engine applies the same rules locally and on the Worker. Existing
+shared engine applies the same rules locally and on the Worker. Compatible
 checkpoints retain their serialized quota and cap until the next stage.
 The new rules change scoring opportunities and survival, so high scores from
 earlier builds are not directly comparable.
@@ -182,7 +182,8 @@ are disabled. The public listing and solo gameplay do not require the Worker.
 
 The authoritative engine is shared between local and server play. A room runs
 at 30 Hz, publishes complete snapshots at 10 Hz, and accepts direction/fire
-inputs from authenticated seats at approximately 15 Hz (40 messages/s hard cap).
+inputs from authenticated seats on direction/fire changes (35 ms minimum interval)
+and every 65 ms as a heartbeat (40 messages/s hard cap).
 No client-submitted positions, damage or scores are trusted. Inputs expire after
 350 ms, preventing stuck movement after disconnection. Online clients interpolate
 positions between snapshots but do not predict or rewind gameplay. Lobby joins
@@ -254,7 +255,7 @@ health/life/score penalty, time limit, new spawn locations or unavoidable attack
 
 Enemy firing cooldowns also shorten gradually (at most 18% solo / 26% co-op);
 scouts and gunners replace a bounded share of basic tanks starting at Tier 2.
-The global active cap is 15. A team can lower pressure by making offensive
+The global active cap is 12 (10 before siege pressure). A team can lower pressure by making offensive
 progress even if another member is defending the allied HQ.
 
 A human lingering within 2.5 tiles of an anchor for 35 seconds solo or 25 seconds
@@ -277,20 +278,35 @@ simulation tick or stage. Redeploy the frontend and Worker together. Test real
 four-device gameplay, Worker CPU/duration, snapshot throughput and latency before
 expanding room capacity; the local simulation tests do not establish Cloudflare performance.
 
-## Public beta (v0.9.0) — movement and release
+## Compact arena (v0.9.1)
 
-- Human tanks move on the requested axis without automatic centering in open
-  terrain. Turns and reversals respond on the next simulation tick.
-- A blocked human tank can receive a small corner correction (up to 0.15 tile)
-  only when the corrected lane is clear; assistance consumes movement distance
-  and is disabled on ice or when blocked by another tank or HQ. Ordinary walls
-  remain solid, including the surviving quadrants of damaged brick.
-- AI retains its centered grid navigation; mud and ice retain their gameplay
-  effects. Online presentation uses collision-checked cardinal interpolation
-  for human tanks, falling back to the authoritative snapshot when necessary.
-- Touch direction hysteresis is slightly wider to reduce diagonal jitter.
-- The games index lists TANK in production. No new gameplay features are planned
-  before v1.0.0; focus on movement, balancing, bugs and multiplayer reliability.
+- A single 15 × 15 arena (225 tiles) serves solo and all online clients.
+  The first ten maps are redesigned, later maps retain the six seeded themes,
+  and siege stages still support up to three enemy HQs. River maps retain two
+  bridge crossings. The first human spawns closer to the allied HQ.
+- Human movement is strictly cardinal. A perpendicular input while moving can
+  buffer a turn for at most 0.3 seconds. Only if a nearby wall blocks the turn
+  and a verified opening lies ahead along the old heading can the tank keep
+  moving along that heading (at most half a tile toward a lane center). The
+  requested turn then takes over. Release/reversal cancels assistance. There
+  is no sideways correction while standing still or against a continuous wall.
+  AI retains its grid-navigation centering; mud and ice are unchanged.
+- Solo and online rendering interpolate tank positions and surviving projectiles;
+  tank interpolation checks terrain and uses cardinal legs. Solo physics and
+  Worker physics stay at 30 Hz. Online sends changed controls promptly with a
+  rate limit and refreshes held commands every 65 ms. No client prediction yet.
+- Normal player speed is 3 tiles/s. Enemy speeds are 88% of the previous tuning,
+  cooldowns 112%, late solo cap six, all-roster cap ten, pressure cap twelve.
+  Opening quotas, enemy composition and life recovery are unchanged.
+- Mobile uses a compact unified HUD (including HQ health and pause), square
+  edge-to-edge arena where space permits, and larger independent touch targets.
+  Settings and leave controls are visible when the local menu is opened.
+- Geometry version 2 is required in WebSocket joins and state snapshots. The
+  Worker returns old 21 × 19 checkpoints to the lobby, preserving codes, host
+  and reconnect identities while incrementing the round. Clients with an old
+  build must reload; deploy both frontend and Worker together. No database or
+  Durable Object binding migration is required. Old high scores remain in
+  storage; the compact arena uses new versioned keys.
 
-Run the root checks/build and the multiplayer Worker checks before deployment.
+Run root checks/build and the multiplayer Worker checks before deployment.
 Keep the five-room cap while testing real devices and observing Cloudflare usage.

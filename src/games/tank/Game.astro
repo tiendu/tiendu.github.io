@@ -6,7 +6,6 @@ import './tank.css';
   <h1>TANK<span>.</span></h1>
   <div class="tank-actions tank-toolbar">
     <button type="button" data-sound aria-pressed="false">SOUND OFF</button>
-    <button type="button" data-pause hidden aria-pressed="false">PAUSE</button>
     <button type="button" data-fullscreen hidden aria-pressed="false">FULLSCREEN</button>
     <button type="button" data-leave hidden>LEAVE</button>
   </div>
@@ -35,13 +34,16 @@ import './tank.css';
   </section>
   <p data-status class="tank-status" role="status"></p>
   <section data-game class="tank-game" hidden>
-    <div class="tank-hud"><strong data-stage></strong><strong data-objective></strong><span data-score></span><span data-buffs hidden></span><span data-pressure hidden></span><span data-connection hidden></span></div>
+    <div class="tank-hud">
+      <div class="tank-hud-line"><strong data-stage></strong><strong data-objective></strong><strong data-hq></strong><button type="button" data-pause hidden aria-pressed="false">PAUSE</button></div>
+      <div class="tank-hud-line"><span data-score></span><span data-buffs hidden></span><span data-pressure hidden></span><span data-connection hidden></span></div>
+      <div class="tank-stats" data-stats></div>
+    </div>
     <div class="tank-arena">
-      <canvas data-canvas width="672" height="608" tabindex="0" aria-label="Tank battlefield. Use WASD or arrows and Space to control your tank."></canvas>
+      <canvas data-canvas width="480" height="480" tabindex="0" aria-label="Tank battlefield. Use WASD or arrows and Space to control your tank."></canvas>
       <div class="tank-announcement" data-announcement hidden><strong data-announcement-title></strong><span data-announcement-text></span><div class="tank-stage-results" data-stage-results hidden></div></div>
       <div class="tank-pause-panel" data-pause-panel hidden><strong data-pause-title></strong><p data-pause-text></p><button type="button" data-resume>RESUME</button></div>
     </div>
-    <div class="tank-stats" data-stats></div>
     <div class="tank-touch" aria-label="Touch controls">
       <div class="tank-joystick" data-joystick role="group" aria-label="Four-direction joystick. Drag from the center to move; release to stop.">
         <span class="tank-joy-arrow tank-joy-up" aria-hidden="true"></span><span class="tank-joy-arrow tank-joy-right" aria-hidden="true"></span><span class="tank-joy-arrow tank-joy-down" aria-hidden="true"></span><span class="tank-joy-arrow tank-joy-left" aria-hidden="true"></span>

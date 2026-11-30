@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { joystickDirection } from '../client/input.mjs';
+import { joystickDirection, shouldSendInput } from '../client/input.mjs';
 import { stageAnnouncement, connectionStatus, readPreferences } from '../client/presentation.mjs';
 const rect = { left: 20, top: 40, width: 100, height: 100 };
 test('joystick snaps in four directions; center has radial dead zone', () => {
@@ -36,4 +36,13 @@ test('wider touch hysteresis resists jitter near diagonal without delaying rever
  assert.equal(joystickDirection(rect,110,29,1),0);
  assert.equal(joystickDirection(rect,30,90,1),3);
  assert.equal(joystickDirection(rect,70,90,1),-1);
+});
+
+test('online control changes are sent before the heartbeat, with a rate limit',()=>{
+ const left={dir:3,fire:false},right={dir:1,fire:false};
+ assert.equal(shouldSendInput(right,left,34),false);
+ assert.equal(shouldSendInput(right,left,35),true);
+ assert.equal(shouldSendInput(right,right,64),false);
+ assert.equal(shouldSendInput(right,right,65),true);
+ assert.equal(shouldSendInput({...right,fire:true},right,35),true);
 });

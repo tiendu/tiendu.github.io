@@ -30,7 +30,7 @@ test('camping tracks an area, not movement; only escaping resets active camping'
  p.x+=2;updateCamping(g);assert.equal(p.camp.active,false);
 });
 test('co-op HQ defenders are exempt from personal camping targeting; elimination never detects',()=>{
- const g=field(['p','q']),p=g.players[0],q=g.players[1];Object.assign(p,{x:10.5,y:14.5});Object.assign(q,{x:7.5,y:7.5});updateCamping(g);g.elapsed=30;updateCamping(g);
+ const g=field(['p','q']),p=g.players[0],q=g.players[1];Object.assign(p,{x:g.bases[0].x,y:g.bases[0].y-3});Object.assign(q,{x:7.5,y:7.5});updateCamping(g);g.elapsed=30;updateCamping(g);
  assert.equal(p.camp,undefined);assert.ok(q.camp.active);assert.equal(camperFor(g,enemy()),q);
  const early=field(['p'],0,1);early.elapsed=999;updateCamping(early);assert.equal(early.players[0].camp,null);assert.equal(camperFor(early,enemy()),null);
 });

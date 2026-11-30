@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeMap, validateMap, TILE, WIDTH, cell, passable } from '../core/maps.mjs';
+import { makeMap, validateMap, TILE, WIDTH, HEIGHT, WORLD_VERSION, PLAYER_SPAWNS, cell, passable } from '../core/maps.mjs';
 import { brickMask, terrainBlocks, restoreBrick, hitBrick } from '../core/terrain.mjs';
-import { createWorld, step, R, HZ } from '../core/world.mjs';
+import { createWorld, step, R, HZ, PLAYER_SPEED } from '../core/world.mjs';
 
 function field(){const g=createWorld(['p']);g.tiles.fill(TILE.empty);g.spawnIn=999;return g;}
 function shot(g,x,y,dir,team='ally'){g.bullets=[{id:999,owner:team==='ally'?'p':'e',team,x,y,dir,speed:9,steel:false}];step(g);}
@@ -47,7 +47,7 @@ test('mud slows tanks 35%, bridge is passable, water blocks tanks; bullets pass 
  for(const terrain of [TILE.empty,TILE.mud,TILE.bridge,TILE.water]){
   const g=field(),p=g.players[0];Object.assign(p,{x:4.5,y:4.5});g.tiles[n]=terrain;g.tiles[cell(5,4)]=terrain;
   const x=p.x;step(g,{p:{dir:1,fire:false}});
-  const distance=p.x-x;assert.ok(Math.abs(distance-(terrain===TILE.water?0:3.4/HZ*(terrain===TILE.mud?.65:1)))<1e-9);
+  const distance=p.x-x;assert.ok(Math.abs(distance-(terrain===TILE.water?0:PLAYER_SPEED/HZ*(terrain===TILE.mud?.65:1)))<1e-9);
   shot(g,3.9,4.5,1);assert.equal(g.bullets.length,1);assert.equal(g.tiles[n],terrain);
  }
 });
@@ -67,7 +67,7 @@ test('themed procedural maps stay connected and river bridges are genuine crossi
   if(m.tiles.includes(TILE.bridge)){
    rivers++;const row=m.tiles.slice(7*WIDTH,8*WIDTH);
    assert.equal(row.filter(t=>t===TILE.bridge).length,2);assert.ok(row.every(t=>t===TILE.water||t===TILE.bridge));
-   for(const x of [5,15])assert.ok(passable(m.tiles[cell(x,6)])&&passable(m.tiles[cell(x,8)]));
+   for(const x of [3,11])assert.ok(passable(m.tiles[cell(x,6)])&&passable(m.tiles[cell(x,8)]));
   }
  }
  assert.ok(rivers>0&&muds>0&&variants.size>=5);
@@ -80,4 +80,13 @@ test('a tank can drive through a fully opened brick lane, but not through a half
  assert.equal(g.tiles[n],TILE.empty);
  for(let i=0;i<20;i++)step(g,{p:{dir:0,fire:false}});
  assert.ok(p.y<4);
+});
+
+test('compact geometry keeps all seats, reinforcements and HQ approaches valid',()=>{
+ assert.equal(WIDTH,15);assert.equal(HEIGHT,15);
+ for(const stage of [1,6,7,11,21,41,100])for(let seed=0;seed<100;seed++){
+  const m=makeMap(stage,seed);assert.equal(m.geometry,WORLD_VERSION);assert.equal(m.tiles.length,225);
+  for(const p of [...PLAYER_SPAWNS,...m.spawns]){assert.ok(p.x>=R&&p.x<=WIDTH-R&&p.y>=R&&p.y<=HEIGHT-R);assert.ok(!terrainBlocks(m,p.x,p.y,R));}
+  assert.equal(new Set(m.spawns.map(p=>`${p.x},${p.y}`)).size,m.spawns.length);
+ }
 });

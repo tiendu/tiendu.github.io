@@ -18,7 +18,7 @@ test('co-op and bots scale gradually; endurance remains bounded indefinitely',()
    const r=stageRules(s,h,b);
    assert.ok(r.total>=prev.total&&r.cap>=prev.cap&&r.interval<=prev.interval+1e-9);
    assert.ok(r.enemySpeed>=prev.enemySpeed&&r.enemyFire<=prev.enemyFire);
-   assert.ok(r.cap<=13&&r.interval>=1.1&&r.enemySpeed<=1.12&&r.enemyFire>=1);
+   assert.ok(r.cap<=10&&r.interval>=1.25&&r.enemySpeed<=1.12&&r.enemyFire>=1);
    assert.equal(r.enemyWeights.reduce((a,b)=>a+b,0),100);
    assert.ok(r.enemyWeights.every(x=>x>=0));prev=r;
   }

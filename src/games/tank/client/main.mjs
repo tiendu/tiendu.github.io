@@ -1,17 +1,20 @@
+import { WIDTH, HEIGHT, WORLD_VERSION, compatibleWorld } from '../core/maps.mjs';
 import { createWorld, step, DT } from '../core/world.mjs';
 import { draw, COLORS } from './render.mjs';
-import { createControls } from './input.mjs';
+import { createControls, shouldSendInput } from './input.mjs';
 import { connectionStatus, stageAnnouncement, readPreferences, stageResultRows } from './presentation.mjs';
 export function mountTank(){
  const root=document.querySelector('[data-tank]');if(!root)return;const $=s=>root.querySelector('[data-'+s+']');
  const canvas=$('canvas'),backend=(root.dataset.backend??'').replace(/\/$/,'');
  let mode='menu',world=null,previous=null,socket=null,me=null,room='',token='',key='',round=0,host=null,players=[],retry=null,attempt=0,epoch=0,joined=false,connected=false,creating=false;
- let last=performance.now(),acc=0,sendAt=0,lastStateAt=0,hudAt=0,seenEffect=0,high=0,bestStage=0,audio=null;
+ canvas.width=WIDTH*32;canvas.height=HEIGHT*32;
+ let soloPrevious=null,lastInput=null;
+ let last=performance.now(),acc=0,sendAt=-Infinity,lastStateAt=0,hudAt=0,seenEffect=0,high=0,bestStage=0,audio=null;
  let paused=false,menuOpen=false,announcementUntil=0,connectionError=false,stale=false,overAt=null;
  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
  const preferences=readPreferences(()=>localStorage.getItem('tank-preferences'));
- try{high=Number(localStorage.getItem('tank-high')??0)||0;bestStage=Number(localStorage.getItem('tank-stage')??0)||0;}catch{}
- const controls=createControls(root,()=>!menuOpen&&!paused&&world?.status==='playing'&&(mode==='solo'||(mode==='online'&&connected&&performance.now()-lastStateAt<1500)),{haptics:()=>preferences.haptics,onReset:()=>{if(mode==='online'&&connected)send({type:'input',round,dir:-1,fire:false});}});
+ try{high=Number(localStorage.getItem('tank-high-v'+WORLD_VERSION)??0)||0;bestStage=Number(localStorage.getItem('tank-stage-v'+WORLD_VERSION)??0)||0;}catch{}
+ const controls=createControls(root,()=>!menuOpen&&!paused&&world?.status==='playing'&&(mode==='solo'||(mode==='online'&&connected&&performance.now()-lastStateAt<1500)),{haptics:()=>preferences.haptics,onReset:()=>{soloPrevious=null;lastInput=null;if(mode==='online'&&connected){send({type:'input',round,dir:-1,fire:false});sendAt=performance.now();}}});
  const status=s=>$('status').textContent=s;
  const send=msg=>{if(socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192)socket.send(JSON.stringify(msg));};
  function savePreferences(){try{localStorage.setItem('tank-preferences',JSON.stringify(preferences));}catch{}}
@@ -29,10 +32,10 @@ export function mountTank(){
   $('pause-panel').hidden=!playing||!menuOpen;$('pause-title').textContent=mode==='solo'?'PAUSED':'LOCAL MENU';$('pause-text').textContent=mode==='solo'?'The battle is paused.':'The room keeps playing.';
   $('create').disabled=creating||!backend;$('join').disabled=creating||!backend;$('solo').disabled=creating;
  }
- function hud(){if(!world)return;const g=world;$('stage').textContent=`STAGE ${g.stage}`;$('objective').textContent=g.rules.objective==='elimination'?`ENEMIES ${Math.max(0,g.rules.total-g.killed)}`:`ENEMY HQ ${g.bases.filter(b=>b.team==='enemy'&&b.hp>0).length}`;if(mode==='solo'&&g.stage>bestStage){bestStage=g.stage;try{localStorage.setItem('tank-stage',String(bestStage));}catch{}}$('score').textContent=`SCORE ${g.score}`;$('score').title=`Solo best ${high} · Stage ${bestStage}`;
+ function hud(){if(!world)return;const g=world;$('stage').textContent=`STAGE ${g.stage}`;$('objective').textContent=g.rules.objective==='elimination'?`ENEMIES ${Math.max(0,g.rules.total-g.killed)}`:`ENEMY HQ ${g.bases.filter(b=>b.team==='enemy'&&b.hp>0).length}`;if(mode==='solo'&&g.stage>bestStage){bestStage=g.stage;try{localStorage.setItem('tank-stage-v'+WORLD_VERSION,String(bestStage));}catch{}}$('hq').textContent=`HQ ${g.bases[0].hp}/${g.bases[0].maxHP??g.bases[0].hp}`;$('score').textContent=`SCORE ${g.score}`;$('score').title=`Solo best ${high} · Stage ${bestStage}`;
   const own=g.players.find(p=>p.id===me),buffs=[own?.shield>0&&!own.dead?`SHIELD ${Math.ceil(own.shield)}s`:'',g.freeze>0?`FREEZE ${Math.ceil(g.freeze)}s`:''].filter(Boolean);$('buffs').hidden=!buffs.length;$('buffs').textContent=buffs.join(' · ');$('pressure').hidden=g.rules.objective!=='siege'||!(g.pressure>0||own?.camp?.active);$('pressure').textContent=`PRESSURE ${g.pressure??0}/4${own?.camp?.active?' · REPOSITION':''}`;
   $('stats').replaceChildren(...g.players.map(p=>{const n=document.createElement('span');n.style.color=COLORS[p.seat];n.textContent=`P${p.seat+1}${p.id===me?' YOU':p.bot?' BOT':''} · ×${p.lives} · ${p.level+1}★`;return n;}));
-  if(g.status==='over'&&mode==='solo'&&g.score>high){high=g.score;try{localStorage.setItem('tank-high',String(high));}catch{}}
+  if(g.status==='over'&&mode==='solo'&&g.score>high){high=g.score;try{localStorage.setItem('tank-high-v'+WORLD_VERSION,String(high));}catch{}}
   $('replay').hidden=mode!=='solo'||g.status!=='over';
   if(g.status==='over')$('score').textContent+=` · BEST ${high}`;
   if(g.status==='over'&&root.hasAttribute('data-playing')){paused=menuOpen=false;controls.reset();renderUI();}
@@ -67,18 +70,18 @@ export function mountTank(){
  function updateConnection(now){const el=$('connection');el.hidden=mode!=='online';const result=connectionStatus({connected,joined,error:connectionError,hasWorld:!!world&&world.status!=='over',age:now-lastStateAt});if(result==='SYNC DELAY'&&!stale){stale=true;controls.reset();}else if(result!=='SYNC DELAY')stale=false;if(el.textContent!==result)el.textContent=result;el.toggleAttribute('data-live',result==='LIVE');}
  function effects(){for(const e of world?.effects??[])if(e.id>seenEffect){seenEffect=e.id;sound(e);}}
  function setWorld(g,r){const fresh=r!==round||!world||g?.tick<world.tick;const newStage=!!g&&(fresh||world?.stage!==g.stage);if(fresh||newStage){previous=null;if(fresh)seenEffect=0;}else previous=world;round=r;world=g;lastStateAt=performance.now();if(newStage){announcementUntil=lastStateAt+1800;controls.reset();}else if(stale){controls.reset();}if(!previous&&g)seenEffect=Math.max(0,...g.effects.map(e=>e.id));effects();hud();renderUI();updateConnection(lastStateAt);}
- function startSolo(){const bots=Number($('bots').value);mode='solo';paused=menuOpen=false;announcementUntil=performance.now()+1800;unlockAudio();me='local:0';world=createWorld([me],bots,crypto.getRandomValues(new Uint32Array(1))[0]);previous=null;seenEffect=0;acc=0;controls.reset();status('');renderUI();hud();canvas.focus({preventScroll:true});}
+ function startSolo(){const bots=Number($('bots').value);mode='solo';paused=menuOpen=false;announcementUntil=performance.now()+1800;unlockAudio();me='local:0';world=createWorld([me],bots,crypto.getRandomValues(new Uint32Array(1))[0]);previous=soloPrevious=null;seenEffect=0;acc=0;controls.reset();status('');renderUI();hud();canvas.focus({preventScroll:true});}
  $('solo').onclick=startSolo;$('replay').onclick=startSolo;
- function reset(){epoch++;paused=menuOpen=false;connectionError=false;announcementUntil=0;if(document.fullscreenElement===root)document.exitFullscreen().catch(()=>{});clearTimeout(retry);if(socket){send({type:'leave'});socket.close();socket=null;}controls.reset();mode='menu';world=previous=null;me=host=null;room=token=key='';players=[];joined=connected=false;attempt=0;round=0;creating=false;history.replaceState(null,'',location.pathname);renderUI();status('');}
+ function reset(){epoch++;paused=menuOpen=false;connectionError=false;announcementUntil=0;if(document.fullscreenElement===root)document.exitFullscreen().catch(()=>{});clearTimeout(retry);if(socket){send({type:'leave'});socket.close();socket=null;}controls.reset();mode='menu';world=previous=soloPrevious=null;lastInput=null;me=host=null;room=token=key='';players=[];joined=connected=false;attempt=0;round=0;creating=false;history.replaceState(null,'',location.pathname);renderUI();status('');}
  $('leave').onclick=reset;
  function connect(){
   if(!backend)return status('Online backend not configured.');const generation=epoch;const url=new URL(backend);url.protocol=url.protocol==='https:'?'wss:':'ws:';url.pathname=url.pathname.replace(/\/$/,'')+'/tank/rooms/'+room;
   const ws=new WebSocket(url);socket=ws;connected=false;connectionError=false;controls.reset();renderUI();status('Connecting…');
-  ws.onopen=()=>{if(ws!==socket)return;send({type:'join',name:$('name').value.trim()||'Player',key,token});};
+  ws.onopen=()=>{if(ws!==socket)return;send({type:'join',geometry:WORLD_VERSION,name:$('name').value.trim()||'Player',key,token});};
   ws.onmessage=e=>{if(ws!==socket||generation!==epoch)return;let msg;try{msg=JSON.parse(e.data);}catch{return;}
    if(msg.type==='error'){status(msg.error);if(!connected){ws.close(1000,'Join failed');}return;}
    if(msg.type==='identity'){me=msg.you;key=msg.key;saveKey();token='';joined=connected=true;connectionError=false;attempt=0;status('');renderUI();}
-   if(msg.type==='state'){const starting=!!msg.world&&(!world||round!==msg.round);host=msg.host;players=msg.players;setWorld(msg.world,msg.round);if(starting){paused=menuOpen=false;renderUI();canvas.focus({preventScroll:true});}}
+   if(msg.type==='state'){if(msg.geometry!==WORLD_VERSION||(msg.world&&!compatibleWorld(msg.world))){status('Game version mismatch. Reload after the Worker and site are updated.');joined=false;ws.close(1008,'Game version mismatch. Reload.');return;}const starting=!!msg.world&&(!world||round!==msg.round);host=msg.host;players=msg.players;setWorld(msg.world,msg.round);if(starting){paused=menuOpen=false;renderUI();canvas.focus({preventScroll:true});}}
   };
   ws.onclose=e=>{if(ws!==socket||generation!==epoch)return;connected=false;controls.reset();renderUI();if(joined&&![1000,1001,1008].includes(e.code)&&attempt<8){status('Connection lost · reconnecting…');retry=setTimeout(connect,Math.min(8000,750*2**attempt++));}else {connectionError=true;status(e.reason||'Disconnected. Leave and rejoin with the room code.');}};
   ws.onerror=()=>{if(ws===socket)status('Room connection failed.');};
@@ -91,15 +94,20 @@ export function mountTank(){
  const invited=new URLSearchParams(location.search).get('room');if(/^\d{6}$/.test(invited??''))$('code').value=invited;
  if(!backend)status('Online rooms not configured. Solo play is available.');
  function frame(now){const delta=Math.min(.15,(now-last)/1000);last=now;
-  if(world&&mode==='solo'&&world.status!=='over'&&!paused&&!document.hidden){acc+=delta;while(acc>=DT){const stage=world.stage;step(world,{[me]:controls.read()});if(world.stage!==stage){announcementUntil=now+1800;controls.reset();}effects();acc-=DT;}if(now-hudAt>150){hud();hudAt=now;}}
-  if(mode==='online'&&connected&&world&&world.status!=='over'&&now-sendAt>=65){sendAt=now;send({type:'input',round,...controls.read()});}
+  if(world&&mode==='solo'&&world.status!=='over'&&!paused&&!document.hidden){acc+=delta;while(acc>=DT){const stage=world.stage;soloPrevious={stage,players:world.players.map(p=>({id:p.id,x:p.x,y:p.y,dead:p.dead})),enemies:world.enemies.map(p=>({id:p.id,x:p.x,y:p.y,dead:p.dead})),bullets:world.bullets.map(b=>({id:b.id,x:b.x,y:b.y}))};step(world,{[me]:controls.read()});if(world.stage!==stage){announcementUntil=now+1800;controls.reset();}effects();acc-=DT;}if(now-hudAt>150){hud();hudAt=now;}}
+  if(mode==='online'&&connected&&world&&world.status!=='over'){
+   const input=controls.read();
+   // Send changed controls at the first available frame, with a bounded rate
+   // (under the Worker's 40 messages/s ceiling); heartbeat refreshes the TTL.
+   if(shouldSendInput(input,lastInput,now-sendAt)){sendAt=now;lastInput=input;send({type:'input',round,...input});}
+  }
   if(world){
    // Game-over stops the authoritative simulation. Finish only the cosmetic
    // explosion locally, without changing the checkpoint or advancing gameplay.
    if(world.status==='over')overAt??=now;else overAt=null;
    const age=overAt===null?0:Math.max(0,(now-overAt)/1000);
    const view=age>0?{...world,tick:world.tick+Math.floor(age/DT),effects:world.effects.map(e=>({...e,ttl:e.ttl-age})).filter(e=>e.ttl>0),wrecks:(world.wrecks??[]).map(w=>({...w,ttl:w.ttl-age})).filter(w=>w.ttl>0)}:world;
-   draw(canvas,view,me,mode==='online'?previous:null,Math.min(1,(now-lastStateAt)/100),reducedMotion.matches);announce(now);updateConnection(now);
+   draw(canvas,view,me,mode==='online'?previous:(!paused&&world.status==='playing'?soloPrevious:null),mode==='online'?Math.min(1,(now-lastStateAt)/100):Math.min(1,acc/DT),reducedMotion.matches);announce(now);updateConnection(now);
   }else overAt=null;requestAnimationFrame(frame);
  }
  syncPreferences();renderUI();requestAnimationFrame(frame);

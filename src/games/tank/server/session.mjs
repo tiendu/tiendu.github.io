@@ -1,6 +1,13 @@
+import { compatibleWorld, WORLD_VERSION } from '../core/maps.mjs';
 import { createWorld, step, HZ, validInput, NEUTRAL } from '../core/world.mjs';
 export const INPUT_TTL=350;
 export function newRoom({room,id,token,expires}) {return {room,id,token,expires,host:null,hostClaimed:false,players:[],world:null,round:0};}
+// Old arena indices cannot be interpreted under the compact geometry.
+// Preserve room codes and reconnect keys, but return an incompatible match to its lobby.
+export function restoreRoom(room){
+ if(room?.world&&!compatibleWorld(room.world)){room.world=null;room.round++;}
+ return room;
+}
 export function joinRoom(room,{name,key,token},uuid){
  let p=room.players.find(p=>key&&p.key===key);
  if(!p){
@@ -31,5 +38,5 @@ export function advanceRoom(room,online,inputs,now){
  const commands=Object.fromEntries(room.players.map(p=>{const m=inputs.get(p.id);return [p.id,online.has(p.id)&&m&&now-m.at<INPUT_TTL?m:NEUTRAL];}));
  step(room.world,commands);return true;
 }
-export function snapshot(room,online){return {type:'state',round:room.round,host:room.host,players:room.players.map(({id,name})=>({id,name,online:online.has(id)})),world:room.world};}
+export function snapshot(room,online){return {type:'state',geometry:WORLD_VERSION,round:room.round,host:room.host,players:room.players.map(({id,name})=>({id,name,online:online.has(id)})),world:room.world};}
 export { HZ };
