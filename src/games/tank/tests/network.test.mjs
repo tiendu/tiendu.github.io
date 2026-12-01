@@ -25,14 +25,14 @@ test('delta handles additions, removals, reorder and metadata changes',()=>{
 test('movement-only prediction matches authoritative movement and cannot mutate world',()=>{
  const g=arena(),before=wire(g),input={dir:1,fire:true},p=predictMovement(g,g.players[0],input);assert.deepEqual(g,before);assert.equal(g.bullets.length,0);step(g,{a:input});assert.equal(p.x,g.players[0].x);assert.equal(p.y,g.players[0].y);
 });
-test('local input responds before any acknowledgement, release stops immediately',()=>{
+test('local input responds before any acknowledgement, release finishes the committed cell',()=>{
  const g=arena(),prediction=new LocalPrediction();prediction.receive(g,'a',null,1000,100);prediction.record({dir:1,fire:false},1000);prediction.sentInput(1,1000);
- assert.ok(prediction.view(1016).x>5.5);const moved=prediction.view(1066).x;prediction.record(NEUTRAL,1066);assert.equal(prediction.view(1120).x,moved);assert.equal(prediction.view(1600),null);
+ assert.ok(prediction.view(1016).x>5.5);const moved=prediction.view(1066).x;prediction.record(NEUTRAL,1066);assert.ok(prediction.view(1120).x>moved);assert.equal(prediction.view(1400).x,6.5);assert.equal(prediction.view(1400).cellMove,null);assert.equal(prediction.view(1600),null);
 });
 test('acknowledged commands are replayed from applied tick without double movement',()=>{
  const g=arena(),p=new LocalPrediction(),input={dir:1,fire:false};p.receive(wire(g),'a',null,1000,100);p.record(input,1000);p.sentInput(1,1000);
  for(let i=0;i<3;i++)step(g,{a:input});const prior=p.view(1100).x;p.receive(wire(g),'a',{seq:1,tick:1},1100,100);assert.ok(Math.abs(p.view(1100).x-prior)<1e-8);assert.equal(p.corrections,0);
- p.record({dir:3,fire:false},1110);const x=p.view(1110).x;assert.ok(p.view(1143).x<x);
+ p.record({dir:3,fire:false},1110);const x=p.view(1110).x;assert.ok(p.view(1143).x>x);assert.equal(p.view(1260).dir,3);
 });
 test('prediction respects brick walls and resets on death and stage transition',()=>{
  const g=arena(),p=new LocalPrediction();g.tiles[cell(6,5)]=TILE.brick;p.receive(wire(g),'a',null,0,100);p.record({dir:1,fire:false},0);
@@ -51,14 +51,10 @@ test('network metrics use measured samples and adapt interpolation within bounds
  const n=new NetStats();assert.equal(n.rtt,null);n.pong(80);n.pong(100);assert.ok(n.rtt>80&&n.rtt<100);assert.ok(n.jitter>0);for(let i=0;i<=15;i++){n.state(i*1000/15,i*2);n.bytes+=1000;n.frame(i*1000/15,2);}assert.ok(n.report);assert.equal(n.report.hz,30);assert.equal(n.report.snapshots,15);assert.ok(n.report.kb>=15);assert.ok(n.interpolation()>=55&&n.interpolation()<=150);assert.match(n.text(),/RTT \d+ms/);
 });
 
-test('prediction never blends perpendicular position corrections or old input offsets',()=>{
- const g=arena(),p=new LocalPrediction(),right={dir:1,fire:false},up={dir:0,fire:false};
- p.receive(wire(g),'a',null,1000,80);p.record(right,1000);p.sentInput(1,1000);
- for(let i=0;i<3;i++)step(g,{a:right});g.players[0].y+=.12;
- p.receive(wire(g),'a',{seq:1,tick:1},1100,80);const a=p.view(1100),b=p.view(1120);
- assert.equal(a.y,b.y);assert.ok(b.x>a.x);assert.equal(p.offset,null);
- p.record(up,1120);const c=p.view(1120),d=p.view(1140);assert.equal(c.x,d.x);assert.ok(d.y<c.y);
- p.record(NEUTRAL,1140);assert.deepEqual([p.view(1160).x,p.view(1160).y],[d.x,d.y]);
+test('prediction queues turns until the next cell center',()=>{
+ const g=arena(),p=new LocalPrediction();p.receive(wire(g),'a',null,1000,80);p.record({dir:1,fire:false},1000);
+ p.record({dir:0,fire:false},1100);const a=p.view(1200),b=p.view(1300);
+ assert.equal(a.y,5.5);assert.equal(a.dir,1);assert.equal(b.x,6.5);assert.ok(b.y<5.5);assert.equal(b.dir,0);
 });
 test('fractional predicted ice coast agrees with a complete server step',()=>{
  const g=arena();g.tiles.fill(TILE.ice);step(g,{a:{dir:1,fire:false}});
@@ -66,13 +62,11 @@ test('fractional predicted ice coast agrees with a complete server step',()=>{
  step(g,{a:NEUTRAL});assert.ok(Math.abs(whole.x-g.players[0].x)<1e-8);assert.equal(whole.y,g.players[0].y);
 });
 
-test('small longitudinal reconciliation is cancelled on a turn or release',()=>{
- const g=arena(),p=new LocalPrediction(),right={dir:1,fire:false};
- p.receive(wire(g),'a',null,1000,80);p.record(right,1000);p.sentInput(1,1000);
- for(let i=0;i<3;i++)step(g,{a:right});g.players[0].x-=.06;
- p.receive(wire(g),'a',{seq:1,tick:1},1120,80);assert.equal(p.offset?.dir,1);assert.equal(p.offset.dy,0);
- p.record({dir:0,fire:false},1125);assert.equal(p.offset,null);assert.equal(p.view(1125).dir,0);
- p.record(NEUTRAL,1130);assert.equal(p.offset,null);
+test('reconciliation preserves exact cell state without free-floating offsets',()=>{
+ const g=arena(),p=new LocalPrediction(),right={dir:1,fire:false};p.receive(wire(g),'a',null,1000,80);p.record(right,1000);p.sentInput(1,1000);
+ for(let i=0;i<3;i++)step(g,{a:right});g.players[0].cellMove.progress-=.06;g.players[0].x-=.06;
+ p.receive(wire(g),'a',{seq:1,tick:1},1100,80);assert.equal(p.corrections,1);
+ p.record(NEUTRAL,1100);const end=p.view(1400);assert.equal(end.x,6.5);assert.equal(end.y,5.5);assert.equal(end.cellMove,null);
 });
 test('stale acknowledgements cannot replay movement from before a respawn',()=>{
  const g=arena(),p=new LocalPrediction();p.receive(wire(g),'a',null,1000,100);p.record({dir:1,fire:false},1000);p.sentInput(1,1000);

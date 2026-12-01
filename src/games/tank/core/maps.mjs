@@ -1,6 +1,6 @@
 export const WIDTH = 15, HEIGHT = 15;
 // World compatibility includes movement rules, not only tile dimensions.
-export const WORLD_VERSION = 3;
+export const WORLD_VERSION = 4;
 export const TILE = Object.freeze({ empty: 0, brick: 1, steel: 2, water: 3, forest: 4, ice: 5, mud: 6, bridge: 7 });
 export const PLAYER_SPAWNS = [5, 9, 2, 12].map(x => ({ x: x + .5, y: 13.5 }));
 export const ENEMY_SPAWNS = [1, 4, 10, 13].map(x => ({ x: x + .5, y: 1.5 }));

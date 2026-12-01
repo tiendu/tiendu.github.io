@@ -24,6 +24,18 @@ export function shouldSendInput(input,previous,age){
   return age>=65 || (age>=35 && (!previous || input.dir!==previous.dir || input.fire!==previous.fire));
 }
 
+// Safari's non-standard gesture events provide a fallback to touch-action.
+// Do not cancel ordinary pointer or touch events: movement and FIRE must
+// continue to support two independent fingers.
+export function installGestureGuard(root) {
+  const guard = event => {
+    if (root.hasAttribute('data-playing') && !root.hasAttribute('data-menu-open') && event.cancelable) event.preventDefault();
+  };
+  for (const type of ['gesturestart', 'gesturechange']) {
+    root.addEventListener(type, guard, { capture: true, passive: false });
+  }
+}
+
 export function createControls(root, active, { haptics = () => false, onReset = () => {} } = {}) {
   const keys = new Map(), presses = new Map();
   const pad = root.querySelector('[data-joystick]');

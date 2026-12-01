@@ -5,7 +5,7 @@ import { concealed } from '../core/tactics.mjs';
 import { COLORS, sprite } from './sprites.mjs';
 export { COLORS } from './sprites.mjs';
 const SIZE=32, R=.34;
-// Interpolation is cosmetic: use cardinal legs for human tanks, not a
+// Interpolation is cosmetic: use cardinal legs for all tanks, not a
 // diagonal shortcut across a turn or a corner. Reject obstructed paths.
 function clearSegment(g,a,b){
  const dx=b.x-a.x,dy=b.y-a.y,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.08));
@@ -15,7 +15,7 @@ function clearSegment(g,a,b){
 export function tankPosition(g,t,p,alpha){
  if(!p||p.dead||Math.hypot(p.x-t.x,p.y-t.y)>=1)return t;
  const dx=t.x-p.x,dy=t.y-p.y,a=Math.max(0,Math.min(1,alpha));
- if(t.team==='ally'&&Math.abs(dx)>1e-9&&Math.abs(dy)>1e-9){
+ if(Math.abs(dx)>1e-9&&Math.abs(dy)>1e-9){
   // Latest facing is the best available hint for the final leg. Intermediate
   // inputs are not in snapshots, so snap to the authoritative position if unsafe.
   const horizontal=t.dir===1||t.dir===3;

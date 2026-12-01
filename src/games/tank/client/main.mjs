@@ -1,16 +1,17 @@
 import { WIDTH, HEIGHT, WORLD_VERSION, compatibleWorld } from '../core/maps.mjs';
 import { createWorld, step, DT, DIRS, NEUTRAL } from '../core/world.mjs';
 import { draw, COLORS } from './render.mjs';
-import { createControls, shouldSendInput } from './input.mjs';
+import { createControls, shouldSendInput, installGestureGuard } from './input.mjs';
 import { connectionStatus, stageAnnouncement, readPreferences, stageResultRows, isSameTabClick, exitPrompt } from './presentation.mjs';
 import { NET_VERSION, decodeState } from '../core/network.mjs';
 import { LocalPrediction, NetStats } from './netplay.mjs';
 export function mountTank(){
  const root=document.querySelector('[data-tank]');if(!root)return;const $=s=>root.querySelector('[data-'+s+']');
+ installGestureGuard(root);
  const canvas=$('canvas'),backend=(root.dataset.backend??'').replace(/\/$/,'');
  let mode='menu',world=null,previous=null,socket=null,me=null,room='',token='',key='',round=0,host=null,players=[],retry=null,attempt=0,epoch=0,joined=false,connected=false,creating=false;
  canvas.width=WIDTH*32;canvas.height=HEIGHT*32;
- let soloPrevious=null,lastInput=null,soloInput=NEUTRAL;
+ let soloPrevious=null,lastInput=null;
  const prediction=new LocalPrediction(),net=new NetStats();
  let decoded=null,networkReady=false,inputSeq=0,resyncAt=-Infinity,pingAt=-Infinity,pingSeq=0,pendingPing=null,debug=false;
  let localShot=null,fireHeld=false,confirmedShot=-Infinity;
@@ -20,7 +21,7 @@ export function mountTank(){
  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
  const preferences=readPreferences(()=>localStorage.getItem('tank-preferences'));
  try{high=Number(localStorage.getItem('tank-high-v'+WORLD_VERSION)??0)||0;bestStage=Number(localStorage.getItem('tank-stage-v'+WORLD_VERSION)??0)||0;}catch{}
- const controls=createControls(root,()=>!menuOpen&&!paused&&world?.status==='playing'&&(mode==='solo'||(mode==='online'&&connected&&performance.now()-lastStateAt<1500)),{haptics:()=>preferences.haptics,onReset:()=>{soloPrevious=null;soloInput=NEUTRAL;lastInput=null;prediction.reset();localShot=null;fireHeld=false;if(mode==='online'&&connected)sendControl(NEUTRAL,performance.now());}});
+ const controls=createControls(root,()=>!menuOpen&&!paused&&world?.status==='playing'&&(mode==='solo'||(mode==='online'&&connected&&performance.now()-lastStateAt<1500)),{haptics:()=>preferences.haptics,onReset:()=>{soloPrevious=null;lastInput=null;prediction.reset();localShot=null;fireHeld=false;if(mode==='online'&&connected)sendControl(NEUTRAL,performance.now());}});
  const status=s=>$('status').textContent=s;
  const send=msg=>{if(socket?.readyState!==WebSocket.OPEN||socket.bufferedAmount>=8192)return false;socket.send(JSON.stringify(msg));return true;};
  function sendControl(input,now){
@@ -154,7 +155,7 @@ export function mountTank(){
  const invited=new URLSearchParams(location.search).get('room');if(/^\d{6}$/.test(invited??''))$('code').value=invited;
  if(!backend)status('Online rooms not configured. Solo play is available.');
  function frame(now){const delta=Math.min(.15,(now-last)/1000);last=now;let input=controls.read();
-  if(world&&mode==='solo'&&world.status!=='over'&&!paused&&!document.hidden){acc+=delta;while(acc>=DT){const stage=world.stage;soloPrevious={stage,players:world.players.map(p=>({id:p.id,x:p.x,y:p.y,dead:p.dead})),enemies:world.enemies.map(p=>({id:p.id,x:p.x,y:p.y,dead:p.dead})),bullets:world.bullets.map(b=>({id:b.id,x:b.x,y:b.y}))};soloInput=input;step(world,{[me]:input});if(world.stage!==stage){announcementUntil=now+1800;controls.reset();input=NEUTRAL;}effects();acc-=DT;}if(now-hudAt>150){hud();hudAt=now;}}
+  if(world&&mode==='solo'&&world.status!=='over'&&!paused&&!document.hidden){acc+=delta;while(acc>=DT){const stage=world.stage;soloPrevious={stage,players:world.players.map(p=>({id:p.id,x:p.x,y:p.y,dead:p.dead})),enemies:world.enemies.map(p=>({id:p.id,x:p.x,y:p.y,dead:p.dead})),bullets:world.bullets.map(b=>({id:b.id,x:b.x,y:b.y}))};step(world,{[me]:input});if(world.stage!==stage){announcementUntil=now+1800;controls.reset();input=NEUTRAL;}effects();acc-=DT;}if(now-hudAt>150){hud();hudAt=now;}}
   if(mode==='online'&&connected&&world&&world.status!=='over'){
    // Send changed controls at the first available frame, with a bounded rate
    // (under the Worker's 40 messages/s ceiling); heartbeat refreshes the TTL.
@@ -170,12 +171,6 @@ export function mountTank(){
    const age=overAt===null?0:Math.max(0,(now-overAt)/1000);
    let view=age>0?{...world,tick:world.tick+Math.floor(age/DT),effects:world.effects.map(e=>({...e,ttl:e.ttl-age})).filter(e=>e.ttl>0),wrecks:(world.wrecks??[]).map(w=>({...w,ttl:w.ttl-age})).filter(w=>w.ttl>0)}:world;
    let local=mode==='online'&&networkReady?prediction.view(now,connected&&!menuOpen&&!document.hidden):null;
-   // When local controls change between simulation ticks, do not display the
-   // tail of the preceding movement. Turn visually now; physics follows on DT.
-   if(mode==='solo'&&!paused&&world.status==='playing'&&input.dir!==soloInput.dir){
-    const own=world.players.find(p=>p.id===me&&!p.dead);
-    if(own)local={...own,dir:input.dir>=0?input.dir:own.dir};
-   }
    if(mode==='online'&&networkReady)view=predictedView(view,local,now);
    draw(canvas,view,me,mode==='online'?previous:(!paused&&world.status==='playing'?soloPrevious:null),mode==='online'?Math.min(1,(now-lastStateAt)/net.interpolation()):Math.min(1,acc/DT),reducedMotion.matches,local);announce(now);updateConnection(now);
   }else overAt=null;requestAnimationFrame(frame);

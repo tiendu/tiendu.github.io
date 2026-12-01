@@ -75,7 +75,7 @@ test('themed procedural maps stay connected and river bridges are genuine crossi
 test('a tank can drive through a fully opened brick lane, but not through a half tile',()=>{
  const g=field(),p=g.players[0];Object.assign(p,{x:4.5,y:5.5});restoreBrick(g,n);g.brickMasks[n]=3;
  for(let i=0;i<20;i++)step(g,{p:{dir:0,fire:false}});
- assert.ok(p.y>=4.5+R-1e-9&&p.y<5.1);
+ assert.equal(p.y,5.5);assert.equal(p.cellMove,null);
  shot(g,4.5,5.1,0);for(let i=0;i<4&&g.bullets.length;i++)step(g);
  assert.equal(g.tiles[n],TILE.empty);
  for(let i=0;i<20;i++)step(g,{p:{dir:0,fire:false}});

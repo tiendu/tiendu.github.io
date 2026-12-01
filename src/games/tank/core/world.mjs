@@ -4,14 +4,13 @@ import { stageRules, startingLives, enemyKind } from './difficulty.mjs';
 import { nearest, visibleTo, firingLane, flank, siegePressure, noteHQProgress, updateCamping, camperFor, pressureWeights, completionBonus } from './tactics.mjs';
 export { stageRules } from './difficulty.mjs';
 export const HZ=30, DT=1/HZ, DIRS=[[0,-1],[1,0],[0,1],[-1,0]], R=.34;
-export const PLAYER_SPEED=3;
+export const PLAYER_SPEED=4;
 export const NEUTRAL=Object.freeze({dir:-1,fire:false});
 const kinds=[{speed:2.2,hp:1,shot:6},{speed:3.6,hp:1,shot:6},{speed:2.3,hp:1,shot:10},{speed:1.65,hp:4,shot:7}];
-const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const overlaps=(a,b,r=R*2)=>Math.abs(a.x-b.x)<r&&Math.abs(a.y-b.y)<r;
 function rand(g){let n=g.rng>>>0||1;n^=n<<13;n^=n>>>17;n^=n<<5;g.rng=n>>>0;return g.rng/4294967296;}
 export function validInput(m){return Number.isInteger(m?.dir)&&m.dir>=-1&&m.dir<=3&&typeof m.fire==='boolean';}
-function player(id,seat,humans){return {id,seat,team:'ally',...PLAYER_SPAWNS[seat],dir:0,hp:1,lives:startingLives(humans),level:0,score:0,cool:0,shield:2,respawn:0,dead:false,slide:-1};}
+function player(id,seat,humans){return {id,seat,team:'ally',...PLAYER_SPAWNS[seat],dir:0,hp:1,lives:startingLives(humans),level:0,score:0,cool:0,shield:2,respawn:0,dead:false};}
 export function createWorld(ids,seed=1){
  if(!Array.isArray(ids)||!ids.length||ids.length>4||new Set(ids).size!==ids.length||ids.some(id=>typeof id!=='string'||id.startsWith('bot:')))throw Error('Choose 1–4 seats.');
  const players=ids.map((id,i)=>player(id,i,ids.length));
@@ -20,50 +19,59 @@ export function createWorld(ids,seed=1){
 function loadStage(g){
  const map=makeMap(g.stage,(g.seed+Math.imul(g.stage,2654435761))>>>0);Object.assign(g,map);g.brickMasks={};g.steelDamage={};g.wrecks=[];g.lastHQProgress=0;g.pressure=0;g.summary=null;g.stageStartScore=g.score;g.livesLost=0;
  g.enemies=[];g.bullets=[];g.pickups=[];g.effects=[];g.rules=stageRules(g.stage,g.players.length);g.bases[0].hp=g.rules.allyHP;for(const b of g.bases)b.maxHP=b.hp;g.spawned=0;g.killed=0;g.spawnIn=g.rules.firstSpawn;g.freeze=0;g.elapsed=0;g.nextIn=0;g.status='playing';
- for(const p of g.players){Object.assign(p,PLAYER_SPAWNS[p.seat],{dir:0,dead:p.lives<=0,respawn:0,hp:1,shield:g.rules.shield,cool:0,slide:-1,aiUntil:0,shotTick:-100,shotBarrel:0,nextBarrel:0,track:0,iceSpeed:0,revealUntil:0,camp:null,moving:false,spawnUntil:g.tick+Math.round(HZ*.45)});}
+ for(const p of g.players){Object.assign(p,PLAYER_SPAWNS[p.seat],{dir:0,dead:p.lives<=0,respawn:0,hp:1,shield:g.rules.shield,cool:0,aiUntil:0,shotTick:-100,shotBarrel:0,nextBarrel:0,track:0,revealUntil:0,camp:null,moving:false,cellMove:null,iceCarry:false,spawnUntil:g.tick+Math.round(HZ*.45)});}
 }
 function tileAt(g,x,y){return x<0||y<0||x>=WIDTH||y>=HEIGHT?TILE.steel:g.tiles[cell(Math.floor(x),Math.floor(y))];}
+// A moving tank reserves both endpoints until its traversal completes. This
+// forbids swaps, crossing traffic, spawning into a reserved tile and repairs
+// that would put masonry in the tank's path.
+function occupies(t,x,y,r=R*2){
+ const point={x,y},m=t.cellMove;
+ return overlaps(t,point,r)||!!m&&(overlaps({x:m.fromX,y:m.fromY},point,r)||overlaps({x:m.toX,y:m.toY},point,r));
+}
 function entityBlocks(g,t,x,y){
- return [...g.players,...g.enemies,...g.bases.filter(b=>b.hp>0)].some(o=>o!==t&&!o.dead&&overlaps({x,y},o));
+ return [...g.players,...g.enemies,...g.bases.filter(b=>b.hp>0)].some(o=>o!==t&&!o.dead&&occupies(o,x,y));
 }
 function blocked(g,t,x,y){return terrainBlocks(g,x,y,R)||entityBlocks(g,t,x,y);}
-// Find the furthest collision-free position along one cardinal segment.
-function advance(g,t,x,y,dx,dy,budget){
- if(!blocked(g,t,x+dx*budget,y+dy*budget))return budget;
- let lo=0,hi=budget;
- for(let i=0;i<12;i++){const mid=(lo+hi)/2;if(blocked(g,t,x+dx*mid,y+dy*mid))hi=mid;else lo=mid;}
- return lo;
+function settle(t){
+ if(t.cellMove){t.x=t.cellMove.toX;t.y=t.cellMove.toY;}
+ t.cellMove=null;t.iceCarry=false;t.moving=false;
 }
-// Human input is the sole source of heading. Do not finish a previous turn,
-// center on a tile, or search for a lateral correction when blocked.
-function humanMove(g,t,dir,budget){
- const [dx,dy]=DIRS[dir],distance=advance(g,t,t.x,t.y,dx,dy,budget);
- return {x:t.x+dx*distance,y:t.y+dy*distance,stopped:distance<budget-1e-8};
-}
-function move(g,t,dir,speed,dt=DT){
- const ice=tileAt(g,t.x,t.y)===TILE.ice,held=dir>=0;
- if(held){t.dir=dir;t.slide=dir;t.iceSpeed=ice?speed:0;}
- else if(ice&&t.slide>=0&&(t.iceSpeed??0)>0){
-  // Integrate the coast over this step (also valid for fractional prediction steps).
-  const initial=t.iceSpeed,decay=speed/.32,coast=Math.min(dt,initial/decay);
-  t.iceSpeed=Math.max(0,initial-decay*coast);speed=(initial*coast-.5*decay*coast*coast)/dt;dir=t.slide;
-  if(t.iceSpeed<=1e-8)t.slide=-1;
- }else{t.slide=-1;t.iceSpeed=0;t.moving=false;return;}
- if(tileAt(g,t.x,t.y)===TILE.mud)speed*=.65;
- const [dx,dy]=DIRS[dir];let x=t.x,y=t.y,stopped=false;
- if(t.team==='ally'){
-  ({x,y,stopped}=humanMove(g,t,dir,speed*dt));
- }else{
-  // AI still follows centered tile lanes for its grid-based navigation.
-  const axis=dx?'y':'x', target=Math.floor(t[axis])+.5, correction=clamp(target-t[axis],-speed*dt,speed*dt);
-  if(Math.abs(correction)>.001){const xx=x+(axis==='x'?correction:0),yy=y+(axis==='y'?correction:0);if(!blocked(g,t,xx,yy)){x=xx;y=yy;}}
-  const xx=x+dx*speed*dt,yy=y+dy*speed*dt;
-  if(!blocked(g,t,xx,yy)){x=xx;y=yy;}else stopped=true;
+// Coordinates are continuous only during a committed one-cell traversal.
+// A new direction is evaluated at the next center; neutral finishes the
+// current step. No off-axis nudge, teleport on input, or half-cell stop.
+function move(g,t,dir,speed,dt=DT,allowIce=true){
+ let remaining=dt,travel=0;
+ while(remaining>1e-9){
+  let m=t.cellMove;
+  if(!m){
+   let next=dir;
+   const tile=tileAt(g,t.x,t.y);
+   if(next<0&&allowIce&&tile===TILE.ice&&t.iceCarry)next=t.dir;
+   t.iceCarry=false;
+   if(next<0)break;
+   t.dir=next;
+   const [dx,dy]=DIRS[next],toX=t.x+dx,toY=t.y+dy;
+   // At tile centers a complete cell (including all brick quadrants)
+   // must be clear. Both endpoints are reserved before advancing.
+   if(blocked(g,t,toX,toY))break;
+   m={fromX:t.x,fromY:t.y,toX,toY,dir:next,progress:0,speed:speed*(tile===TILE.mud?.65:1)};
+   t.cellMove=m;
+   t.iceCarry=allowIce&&dir>=0&&tile===TILE.ice;
+  }
+  t.dir=m.dir;
+  const distance=Math.min(1-m.progress,remaining*m.speed),progress=m.progress+distance;
+  remaining-=distance/m.speed;travel+=distance;
+  if(progress>=1-1e-9){
+   t.x=m.toX;t.y=m.toY;t.cellMove=null;
+   if(t.team==='enemy'){t.aiUntil=0;break;} // choose a fresh route at each center
+  }else{
+   t.x=m.fromX+(m.toX-m.fromX)*progress;t.y=m.fromY+(m.toY-m.fromY)*progress;
+   t.cellMove={...m,progress};break;
+  }
  }
- if(stopped){t.slide=-1;t.iceSpeed=0;}
- const distance=Math.hypot(x-t.x,y-t.y);t.moving=distance>1e-6;t.track=((t.track??0)+distance*12)%3;
- if(distance>.015&&tileAt(g,x,y)===TILE.mud&&g.tick%6===0)effect(g,x,y,'mud',{dir,ttl:.45,duration:.45});
- t.x=x;t.y=y;
+ t.moving=!!t.cellMove||travel>1e-9;t.track=((t.track??0)+travel*12)%3;
+ if(travel>.015&&tileAt(g,t.x,t.y)===TILE.mud&&g.tick%6===0)effect(g,t.x,t.y,'mud',{dir:t.dir,ttl:.45,duration:.45});
 }
 // Predict movement only. No combat, pickups, RNG, or authoritative mutations.
 export function predictMovement(g,t,input,dt=DT,tick=g.tick+1){
@@ -92,9 +100,9 @@ function fire(g,t){
  effect(g,x+dx*.39,y+dy*.39,'flash',{level,dir:t.dir,team:t.team,owner:t.id});
 }
 function kill(g,t,owner){
- effect(g,t.x,t.y,'blast',{ttl:.8,duration:.8,team:t.team,level:t.level??0});t.dead=true;
+ effect(g,t.x,t.y,'blast',{ttl:.8,duration:.8,team:t.team,level:t.level??0});t.dead=true;t.cellMove=null;t.iceCarry=false;t.moving=false;
  (g.wrecks??=[]).push({x:t.x,y:t.y,dir:t.dir,team:t.team,seat:t.seat??0,kind:t.kind??0,level:t.level??0,ttl:3});if(g.wrecks.length>24)g.wrecks.shift();
- if(t.team==='ally'){t.lives--;g.livesLost=(g.livesLost??0)+1;t.level=g.rules.recovery?Math.max(0,t.level-1):0;t.respawn=1.5;t.slide=-1;t.iceSpeed=0;delete t.camp;}
+ if(t.team==='ally'){t.lives--;g.livesLost=(g.livesLost??0)+1;t.level=g.rules.recovery?Math.max(0,t.level-1):0;t.respawn=1.5;delete t.camp;}
  else {g.killed++;const p=g.players.find(p=>p.id===owner);const points=g.rules.objective==='siege'&&g.killed>g.rules.total?0:[100,200,300,400][t.kind];if(p)p.score+=points;g.score+=points;
   if(g.killed%(g.rules.pickupEvery??5)===0&&g.killed<=g.rules.total&&g.pickups.length<3)dropPickup(g);}
 }
@@ -169,7 +177,7 @@ function ai(g,t){
  else target=camper||base;
  if(t.kind===0&&siege&&camper&&t.role===1)target=camper;
  if(!target)return {dir:-1,fire:false};
- if(aim>=0&&Math.hypot(target.x-t.x,target.y-t.y)>2){t.dir=aim;t.slide=-1;t.iceSpeed=0;return {dir:-1,fire:true};}
+ if(aim>=0&&Math.hypot(target.x-t.x,target.y-t.y)>2){t.dir=aim;t.iceCarry=false;return {dir:-1,fire:true};}
  if(t.aiUntil<=g.tick||t.aiUntil===undefined){t.aiDir=route(g,t,target,t.kind!==1);if(t.aiDir<0&&t.kind===1)t.aiDir=route(g,t,target);if(t.aiDir<0||rand(g)<.16)t.aiDir=Math.floor(rand(g)*4);t.aiUntil=g.tick+5+Math.floor(rand(g)*12);}
  return {dir:t.aiDir,fire:true};
 }
@@ -183,7 +191,7 @@ function spawn(g){
  }
  const free=spots.filter(p=>!blocked(g,{},p.x,p.y));if(!free.length){g.spawnIn=.3;return;}
  const pos=free[Math.floor(rand(g)*free.length)],r=rand(g),hard=Math.min(.65,(g.stage-1)*.025),kind=g.rules.enemyWeights?enemyKind(pressureWeights(g.rules.enemyWeights,pressure.tier),r):r<.52-hard?0:r<.72-hard*.5?1:r<.91-hard*.25?2:3;
- g.enemies.push({x:pos.x,y:pos.y,id:'e'+g.nextId++,team:'enemy',kind,role:Math.floor(rand(g)*3),dir:2,hp:kinds[kind].hp,dead:false,cool:g.rules.spawnGrace??.3,shield:0,slide:-1,track:0,iceSpeed:0,spawnUntil:g.tick+Math.round(HZ*.45)});g.spawned++;effect(g,pos.x,pos.y,'spawn',{ttl:.45,duration:.45,team:'enemy'});
+ g.enemies.push({x:pos.x,y:pos.y,id:'e'+g.nextId++,team:'enemy',kind,role:Math.floor(rand(g)*3),dir:2,hp:kinds[kind].hp,dead:false,cool:g.rules.spawnGrace??.3,shield:0,track:0,cellMove:null,iceCarry:false,moving:false,spawnUntil:g.tick+Math.round(HZ*.45)});g.spawned++;effect(g,pos.x,pos.y,'spawn',{ttl:.45,duration:.45,team:'enemy'});
  g.spawnIn=g.rules.recovery?g.rules.interval*pressure.interval:Math.max(.45,g.rules.interval-Math.min(1.2,g.elapsed/100));
 }
 function applyPickup(g,p,kind){
@@ -193,7 +201,7 @@ function applyPickup(g,p,kind){
  if(kind===2)p.shield=8;
  if(kind===3)g.freeze=6;
  if(kind===4)for(const e of g.enemies)if(!e.dead)kill(g,e,p.id);
- if(kind===5){const b=g.bases[0],x=Math.floor(b.x),y=Math.floor(b.y);for(const [dx,dy] of [[-1,0],[1,0],[-1,-1],[0,-1],[1,-1]])if(![...g.players,...g.enemies].some(t=>!t.dead&&overlaps(t,{x:x+dx+.5,y:y+dy+.5},.85)))restoreBrick(g,cell(x+dx,y+dy));}
+ if(kind===5){const b=g.bases[0],x=Math.floor(b.x),y=Math.floor(b.y);for(const [dx,dy] of [[-1,0],[1,0],[-1,-1],[0,-1],[1,-1]])if(![...g.players,...g.enemies].some(t=>!t.dead&&occupies(t,x+dx+.5,y+dy+.5,.85)))restoreBrick(g,cell(x+dx,y+dy));}
 }
 export function step(g,inputs={}){
  g.tick++;g.effects=g.effects.filter(e=>(e.ttl-=DT)>0);g.wrecks=(g.wrecks??[]).filter(w=>(w.ttl-=DT)>0);
@@ -202,17 +210,18 @@ export function step(g,inputs={}){
  g.lastHQProgress??=g.elapsed;g.elapsed+=DT;g.pressure=siegePressure(g).tier;updateCamping(g);g.freeze=Math.max(0,g.freeze-DT);g.spawnIn-=DT;
  for(const t of [...g.players,...g.enemies]){
   t.cool=Math.max(0,t.cool-DT);t.shield=Math.max(0,t.shield-DT);
-  if(t.dead){if(t.team==='ally'&&t.lives>0&&(t.respawn-=DT)<=0){const p=PLAYER_SPAWNS[t.seat];if(!blocked(g,t,p.x,p.y))Object.assign(t,p,{dead:false,hp:1,shield:g.rules.shield??2,dir:0,aiUntil:0,shotTick:-100,shotBarrel:0,nextBarrel:0,track:0,iceSpeed:0,revealUntil:0,camp:null,moving:false,spawnUntil:g.tick+Math.round(HZ*.45)});}continue;}
-  if(t.team==='enemy'&&(g.freeze>0||(t.spawnUntil??0)>g.tick))continue;
-  const input=t.team==='enemy'?ai(g,t):validInput(inputs[t.id])?inputs[t.id]:NEUTRAL;
-  move(g,t,input.dir,t.team==='ally'?PLAYER_SPEED:g.rules.enemySpeed!==undefined?kinds[t.kind].speed*g.rules.enemySpeed:kinds[t.kind].speed+Math.min(.8,g.stage*.02));if(input.fire)fire(g,t);
+  if(t.dead){if(t.team==='ally'&&t.lives>0&&(t.respawn-=DT)<=0){const p=PLAYER_SPAWNS[t.seat];if(!blocked(g,t,p.x,p.y))Object.assign(t,p,{dead:false,hp:1,shield:g.rules.shield??2,dir:0,aiUntil:0,shotTick:-100,shotBarrel:0,nextBarrel:0,track:0,revealUntil:0,camp:null,moving:false,cellMove:null,iceCarry:false,spawnUntil:g.tick+Math.round(HZ*.45)});}continue;}
+  const frozen=t.team==='enemy'&&g.freeze>0;
+  if(t.team==='enemy'&&(t.spawnUntil??0)>g.tick)continue;
+  const input=frozen?NEUTRAL:t.team==='enemy'?(t.cellMove?{dir:t.cellMove.dir,fire:true}:ai(g,t)):validInput(inputs[t.id])?inputs[t.id]:NEUTRAL;
+  move(g,t,input.dir,t.team==='ally'?PLAYER_SPEED:g.rules.enemySpeed!==undefined?kinds[t.kind].speed*g.rules.enemySpeed:kinds[t.kind].speed+Math.min(.8,g.stage*.02),DT,!frozen);if(input.fire)fire(g,t);
  }
  g.bullets=g.bullets.filter(b=>bulletStep(g,b));
  for(let i=0;i<g.bullets.length;i++)for(let j=i+1;j<g.bullets.length;j++){const a=g.bullets[i],b=g.bullets[j];if(a.team!==b.team&&overlaps(a,b,.22)){a.gone=b.gone=true;}}
  g.bullets=g.bullets.filter(b=>!b.gone);
  for(const pickup of g.pickups){pickup.ttl-=DT;const p=g.players.find(p=>!p.dead&&overlaps(p,pickup,.65));if(p){pickup.ttl=0;applyPickup(g,p,pickup.kind);}}
  g.pickups=g.pickups.filter(p=>p.ttl>0);g.enemies=g.enemies.filter(e=>!e.dead);
- if(g.bases[0].hp<=0||g.players.every(p=>p.lives<=0)){g.status='over';return g;}
- if(g.rules.objective==='elimination'?g.killed>=g.rules.total:!g.bases.some(b=>b.team==='enemy'&&b.hp>0)){const bonus=completionBonus(g);g.score+=bonus;g.summary={stage:g.stage,killed:g.killed,hq:g.bases.filter(b=>b.team==='enemy'&&b.hp<=0).length,livesLost:g.livesLost??0,seconds:Math.floor(g.elapsed),bonus,score:g.score,earned:g.score-(g.stageStartScore??g.score)};if(g.rules.recovery){const humans=g.players.length;for(const p of g.players){const cap=startingLives(humans);if(p.lives<cap)p.lives++;}}g.status='clear';g.nextIn=3;g.bullets=[];g.enemies=[];return g;}
+ if(g.bases[0].hp<=0||g.players.every(p=>p.lives<=0)){for(const t of [...g.players,...g.enemies])if(!t.dead)settle(t);g.status='over';return g;}
+ if(g.rules.objective==='elimination'?g.killed>=g.rules.total:!g.bases.some(b=>b.team==='enemy'&&b.hp>0)){const bonus=completionBonus(g);g.score+=bonus;g.summary={stage:g.stage,killed:g.killed,hq:g.bases.filter(b=>b.team==='enemy'&&b.hp<=0).length,livesLost:g.livesLost??0,seconds:Math.floor(g.elapsed),bonus,score:g.score,earned:g.score-(g.stageStartScore??g.score)};if(g.rules.recovery){const humans=g.players.length;for(const p of g.players){const cap=startingLives(humans);if(p.lives<cap)p.lives++;}}for(const p of g.players)if(!p.dead)settle(p);g.status='clear';g.nextIn=3;g.bullets=[];g.enemies=[];return g;}
  spawn(g);return g;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { joystickDirection, shouldSendInput } from '../client/input.mjs';
+import { joystickDirection, shouldSendInput, installGestureGuard } from '../client/input.mjs';
 import { stageAnnouncement, connectionStatus, readPreferences } from '../client/presentation.mjs';
 const rect = { left: 20, top: 40, width: 100, height: 100 };
 test('joystick snaps in four directions; center has radial dead zone', () => {
@@ -46,4 +46,25 @@ test('online control changes are sent before the heartbeat, with a rate limit',(
  assert.equal(shouldSendInput(right,right,64),false);
  assert.equal(shouldSendInput(right,right,65),true);
  assert.equal(shouldSendInput({...right,fire:true},right,35),true);
+});
+
+
+test('gesture guard cancels Safari zoom only during active gameplay', () => {
+ const root = new EventTarget();
+ const attrs = new Set();
+ root.hasAttribute = name => attrs.has(name);
+ installGestureGuard(root);
+ const cancelled = type => !root.dispatchEvent(new Event(type, { cancelable: true }));
+ assert.equal(cancelled('gesturestart'), false);
+ attrs.add('data-playing');
+ assert.equal(cancelled('gesturestart'), true);
+ assert.equal(cancelled('gesturechange'), true);
+ // Ordinary multitouch and pointer events must still reach the controls.
+ for (const type of ['touchstart', 'touchmove', 'pointerdown', 'pointermove', 'click']) assert.equal(cancelled(type), false);
+ attrs.add('data-menu-open');
+ assert.equal(cancelled('gesturestart'), false);
+ assert.equal(cancelled('gesturechange'), false);
+ attrs.delete('data-menu-open');
+ attrs.delete('data-playing');
+ assert.equal(cancelled('gesturestart'), false);
 });

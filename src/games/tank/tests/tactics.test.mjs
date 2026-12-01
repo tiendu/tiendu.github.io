@@ -47,7 +47,7 @@ test('gunner firing lanes respect masonry, partial gaps, steel and cardinal alig
 test('ice coasts briefly then stops, and track phase follows actual movement',()=>{
  const g=field(),p=g.players[0];Object.assign(p,{x:6.5,y:6.5,shield:0});g.tiles.fill(TILE.ice);
  step(g,{p:{dir:1,fire:false}});const x=p.x,phase=p.track;step(g);assert.ok(p.x>x);assert.notEqual(p.track,phase);
- for(let i=0;i<HZ;i++)step(g);assert.ok(p.x-x<1);const stopped=p.x,track=p.track;step(g);assert.equal(p.x,stopped);assert.equal(p.track,track);
+ for(let i=0;i<HZ;i++)step(g);assert.equal(p.x,8.5);assert.equal(p.cellMove,null);const stopped=p.x,track=p.track;step(g);assert.equal(p.x,stopped);assert.equal(p.track,track);
 });
 test('stage summary is once-only and time bonus is bounded; old snapshots remain readable',()=>{
  const g=field(['p'],1);g.elapsed=200;assert.equal(completionBonus(g),0);g.elapsed=80;g.killed=g.rules.total;g.livesLost=2;step(g);
