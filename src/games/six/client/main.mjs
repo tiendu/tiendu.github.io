@@ -1,4 +1,4 @@
-import { createGame, guess, botChoice, currentPlayer, rollDie, DEFAULT_ROUNDS, validRounds, DEFAULT_SIDES, validSides, TIE_JACKPOTS, allowedChoice } from '../core/rules.mjs';
+import { createGame, guess, botChoice, currentPlayer, rollDie, DEFAULT_ROUNDS, validRounds, DEFAULT_SIDES, validSides, TIE_JACKPOTS, allowedGameChoice, usesDistanceScoring, stealableReward } from '../core/rules.mjs';
 import { dieSvg } from './dice.mjs';
 import { mountGameSound } from '../../shared/game-sound.ts';
 import { recordWin } from '../core/series.mjs';
@@ -156,7 +156,7 @@ export function mountSix() {
 
   function recordRoll(next) {
     if (!next?.last) return;
-    rollHistory.unshift({ ...next.last, playerName: name(next.last.player) });
+    rollHistory.unshift({ ...next.last, playerName: next.last.player == null ? 'Opening roll' : name(next.last.player) });
     rollHistory = rollHistory.slice(0, 6);
   }
 
@@ -167,14 +167,15 @@ export function mountSix() {
       who.textContent = event.playerName;
       const rest = document.createElement('span');
       rest.textContent = event.opening
-        ? ` opened with ${event.roll}`
-        : ` · ${event.choice.toUpperCase()} → ${event.roll} · `;
+        ? (event.player == null ? ` · ${event.roll}` : ` opened with ${event.roll}`)
+        : ` · ${event.choice.toUpperCase()} → ${event.previous} → ${event.roll} · `;
       li.append(who, rest);
       if (!event.opening) {
         const value = document.createElement('strong');
         value.className = event.delta > 0 ? 'plus' : event.delta < 0 ? 'minus' : '';
         value.textContent = `${event.delta > 0 ? '+' : ''}${event.delta}${event.eliminated ? ' · OUT' : ''}`;
         li.append(value);
+        if (event.stolenFrom != null) li.append(document.createTextNode(` · ${name(event.stolenFrom)} −${event.stolenAmount}`));
       }
       return li;
     });
@@ -194,7 +195,9 @@ export function mountSix() {
     const entries = ids.map(id => {
       const li = document.createElement('li');
       const out = presented && !presented.alive.includes(id);
-      li.className = `${id === current ? 'active ' : ''}${out ? 'out' : ''}`.trim();
+      const stolen = presented?.last?.stolenFrom === id;
+      const thief = presented?.last?.stolenFrom != null && presented.last.player === id;
+      li.className = `${id === current ? 'active ' : ''}${out ? 'out ' : ''}${stolen ? 'six-victim ' : ''}${thief ? 'six-thief' : ''}`.trim();
       const details = document.createElement('span');
       details.className = 'six-player';
       const label = document.createElement('strong');
@@ -205,6 +208,8 @@ export function mountSix() {
         : id === me ? 'YOU' : mode === 'online' && online === false ? 'OFFLINE' : id === 'bot' ? 'COMPUTER' : 'IN GAME';
       const count = wins[id] ?? 0;
       sub.textContent = `${state} · ${count} ${count === 1 ? 'WIN' : 'WINS'}`;
+      if (stolen) sub.textContent += ` · −${presented.last.stolenAmount} STOLEN`;
+      if (thief) sub.textContent += ` · +${presented.last.stolenAmount} STOLEN`;
       details.append(label, sub);
       const number = document.createElement('span');
       number.className = 'six-score-number';
@@ -222,13 +227,13 @@ export function mountSix() {
     mobileScores.replaceChildren(...entries.map(li => li.cloneNode(true)));
     const leaders = presented?.alive.map(id => presented.scores[id]) ?? [];
     const lead = leaders.length ? Math.max(...leaders) : 0;
-    $('[data-mobile-summary]').textContent = `${ids.length} PLAYERS · LEAD ${lead}`;
+    $('[data-mobile-summary]').textContent = `${presented?.alive.length ?? ids.length}/${ids.length} ALIVE · LEAD ${lead}`;
     $('[data-player-count]').textContent = `${ids.length} / 20`;
     $('[data-now-playing]').textContent = !presented ? mode === 'menu'
       ? 'Choose a mode to begin'
       : 'Waiting for the host to start'
       : presented.over ? 'Match complete'
-      : rolling ? `${name(game?.last?.player)} is rolling…`
+      : rolling ? game?.last?.opening && game.last.player == null ? 'Opening roll…' : `${name(game?.last?.player)} is rolling…`
       : `${name(current)} is up next`;
   }
 
@@ -343,8 +348,8 @@ export function mountSix() {
       const selected = which === 'solo' ? soloDiceSides : onlineDiceSides;
       button.setAttribute('aria-pressed', String(selected === Number(value)));
     }
-    $('[data-solo-dice-note]').textContent = `D${soloDiceSides} · TIE JACKPOT +${TIE_JACKPOTS[soloDiceSides]}`;
-    $('[data-online-dice-note]').textContent = `D${onlineDiceSides} · TIE JACKPOT +${TIE_JACKPOTS[onlineDiceSides]}`;
+    $('[data-solo-dice-note]').textContent = `D${soloDiceSides} · TIE STEALS`;
+    $('[data-online-dice-note]').textContent = `D${onlineDiceSides} · TIE STEALS`;
     if (document.activeElement !== onlineRoundsField) onlineRoundsField.value = String(onlineRounds);
     if (document.activeElement !== soloRoundsField) soloRoundsField.value = String(soloRounds);
     $('[data-back]').hidden = mode !== 'solo';
@@ -354,22 +359,33 @@ export function mountSix() {
     replay.textContent = game?.over ? '↻ PLAY AGAIN' : '↻ RESTART MATCH';
     $('[data-replay-hint]').hidden = mode !== 'online' || !game?.over || host === me;
     const maxRounds = game?.maxRounds ?? DEFAULT_ROUNDS;
-    // Legacy active rooms without dieSides always use their original D6 rules.
+    // In-progress rooms keep their original scoring until the next match.
     const sides = game ? (game.dieSides ?? 6) : mode === 'online' ? onlineDiceSides : soloDiceSides;
-    const jackpot = TIE_JACKPOTS[sides];
+    const distance = !game || usesDistanceScoring(game);
     const legacy = !!game && game.dieSides == null;
-    const tieLabel = legacy ? '×2' : `+${jackpot}`;
-    $('[data-jackpot-hint]').textContent = `D${sides} · TIE ${tieLabel}`;
+    const reward = distance && presented && !presented.over ? stealableReward(presented) : 0;
+    const tieLabel = distance ? '' : legacy ? '×2' : `+${TIE_JACKPOTS[sides]}`;
+    $('[data-jackpot-hint]').textContent = distance ? (reward ? `STEAL ${reward} FROM ${name(presented.last.player)}` : 'NO REWARD TO STEAL') : `D${sides} · TIE ${tieLabel}`;
     $('[data-tie-jackpot]').textContent = tieLabel;
-    $('[data-tie-rule]').textContent = `D${sides} · TIE ${legacy ? 'PAYS DOUBLE' : 'JACKPOT ' + tieLabel}`;
-    $('[data-progress]').textContent = game ? `ROUND ${Math.min(game.round, maxRounds)} / ${maxRounds}`
+    $('[data-tie-description]').textContent = distance ? (reward ? `STEAL ${reward}` : 'NO REWARD') : 'SAME NUMBER';
+    const face = presented?.previous;
+    $('[data-higher-range]').textContent = face && face < sides ? (face + 1 === sides ? String(sides) : `${face + 1}–${sides}`) : 'UNAVAILABLE';
+    $('[data-lower-range]').textContent = face && face > 1 ? (face === 2 ? '1' : `1–${face - 1}`) : 'UNAVAILABLE';
+    $('[data-round-meter]').style.setProperty('--six-round-progress', `${game ? Math.min(presented?.round ?? 1, maxRounds) / maxRounds * 100 : 0}%`);
+    root.classList.toggle('six-distance', distance);
+    $('[data-tie-rule]').textContent = distance ? 'HIGHER/LOWER: DIFFERENCE · TIE: STEAL LAST GAIN' : `D${sides} · TIE ${legacy ? 'PAYS DOUBLE' : 'JACKPOT ' + tieLabel}`;
+    $('[data-progress]').textContent = game ? `ROUND ${Math.min(presented?.round ?? 1, maxRounds)} / ${maxRounds}`
       : mode === 'online' ? `LOBBY · ${players.length} / 20` : 'CHOOSE A MODE';
     $('[data-rounds]').textContent = game ? `${maxRounds} ROUNDS` : `${mode === 'solo' ? soloRounds : mode === 'online' ? onlineRounds : DEFAULT_ROUNDS} ROUNDS`;
-    $('[data-mobile-progress]').textContent = game ? `ROUND ${Math.min(game.round, maxRounds)} / ${maxRounds}` : '';
+    $('[data-mobile-progress]').textContent = game ? `ROUND ${Math.min(presented?.round ?? 1, maxRounds)} / ${maxRounds}` : '';
 
     if (game && presented) {
       const player = rolling ? game.last?.player : current;
-      $('[data-turn]').textContent = rolling ? player === me ? 'YOU ARE ROLLING…' : `${name(player)} IS ROLLING…`
+      const seats = presented.ids.filter(id => presented.alive.includes(id));
+      const ahead = seats.indexOf(me), at = seats.indexOf(currentPlayer(presented));
+      const wait = ahead < 0 ? 'SPECTATING' : at < 0 ? '' : `${(ahead - at + seats.length) % seats.length} ${(ahead - at + seats.length) % seats.length === 1 ? 'MOVE' : 'MOVES'} UNTIL YOUR TURN`;
+      $('[data-turn-wait]').textContent = rolling || game.over || player === me ? '' : wait;
+      $('[data-turn]').textContent = rolling ? game.last?.opening && player == null ? 'OPENING ROLL…' : player === me ? 'YOU ARE ROLLING…' : `${name(player)} IS ROLLING…`
         : game.over ? game.winner ? game.winner === me ? 'YOU WIN!' : `${name(game.winner)} WINS!` : 'IT’S A DRAW!'
         : player === me ? 'YOUR TURN' : `${name(player)}’S TURN`;
       const lead = presented.alive.length ? Math.max(...presented.alive.map(id => presented.scores[id])) : 0;
@@ -384,13 +400,30 @@ export function mountSix() {
       const myPoints = presented.scores[me];
       $('[data-your-score]').hidden = myPoints === undefined;
       $('[data-my-points]').textContent = String(myPoints ?? 0);
-      $('[data-dice-label]').textContent = rolling ? 'ROLLING…' : `LAST ROLL · D${sides}`;
+      $('[data-dice-label]').textContent = rolling ? 'ROLLING…' : presented.last?.opening ? `OPENING ROLL · D${sides}` : `LAST ROLL · D${sides}`;
       $('[data-dice-value]').textContent = rolling ? 'ROLLING…' : `${presented.previous || '—'} / ${sides}`;
       if (!rolling) showFace(presented.previous, sides);
 
       const outcome = $('[data-result]');
       const last = $('[data-last]');
-      outcome.classList.remove('gain', 'loss', 'neutral', 'jackpot');
+      outcome.classList.remove('gain', 'loss', 'neutral', 'jackpot', 'theft');
+      const transfer = $('[data-theft]');
+      transfer.hidden = rolling || presented.last?.stolenFrom == null;
+      if (!transfer.hidden) {
+        const e = presented.last;
+        $('[data-theft-from]').textContent = `${name(e.stolenFrom)} −${e.stolenAmount}`;
+        $('[data-theft-to]').textContent = `${name(e.player)} +${e.stolenAmount}`;
+        $('[data-theft-amount]').textContent = e.stolenAmount;
+        if (transfer.dataset.event !== lastSeen) {
+          transfer.dataset.event = lastSeen;
+          transfer.classList.remove('six-transfer-animate');
+          void transfer.offsetWidth;
+          transfer.classList.add('six-transfer-animate');
+        }
+      } else {
+        transfer.classList.remove('six-transfer-animate');
+        transfer.dataset.event = '';
+      }
       die.classList.remove('jackpot-land');
       if (rolling) {
         last.textContent = 'Rolling…';
@@ -398,23 +431,32 @@ export function mountSix() {
         last.textContent = 'Choose a prediction.';
       } else {
         const event = presented.last;
-        const label = event.opening ? `${name(event.player)} opened with ${event.roll}`
+        const label = event.opening ? (event.player == null ? `Opening roll: ${event.roll}` : `${name(event.player)} opened with ${event.roll}`)
+          : event.stolenFrom != null ? `${name(event.player)} stole from ${name(event.stolenFrom)} · ${event.previous} → ${event.roll}`
           : event.choice === 'tie' && event.correct ? `${name(event.player)} hit TIE!`
           : `${name(event.player)}: ${event.choice.toUpperCase()} · ${event.previous} → ${event.roll}${!event.correct && event.delta === 0 ? ' · WRONG' : ''}`;
         const points = document.createElement('strong');
         points.textContent = `${event.delta > 0 ? '+' : ''}${event.delta}${event.eliminated ? ' · OUT' : ''}`;
-        last.replaceChildren(document.createTextNode(`${label} · `), points);
+        if (event.opening && event.player == null) last.textContent = `${label} · No points awarded`;
+        else if (event.stolenFrom != null) {
+          last.textContent = label;
+          outcome.classList.add('theft');
+        } else last.replaceChildren(document.createTextNode(`${label} · `), points);
         outcome.classList.add(event.delta > 0 ? 'gain' : event.delta < 0 ? 'loss' : 'neutral');
-        if (event.choice === 'tie' && event.correct) {
+        if (event.choice === 'tie' && event.correct && event.stolenFrom == null) {
           outcome.classList.add('jackpot');
           die.classList.add('jackpot-land');
         }
       }
     }
     buttons.forEach(button => {
-      const permitted = !game || legacy || allowedChoice(game.previous, button.dataset.guess, sides);
+      const permitted = !game || (!rolling && allowedGameChoice(presented || game, button.dataset.guess));
       button.disabled = !canPlay() || !permitted;
-      button.title = !permitted ? `Cannot predict ${button.dataset.guess} from ${game.previous} on D${sides}.` : '';
+      if (button.dataset.guess === 'tie') button.setAttribute('aria-label', distance
+        ? (reward ? `Guess the same number to steal ${reward} points from ${name(presented.last.player)}; no penalty on a miss` : 'Tie unavailable: no previous reward to steal')
+        : 'Guess the same number for the tie jackpot');
+      button.title = rolling ? '' : !permitted && distance && button.dataset.guess === 'tie' ? 'No previous reward to steal.'
+        : !permitted ? `Cannot predict ${button.dataset.guess} from ${game.previous} on D${sides}.` : '';
     });
     renderScores(presented);
     renderHistory();
@@ -487,7 +529,7 @@ export function mountSix() {
       if (mode !== 'solo' || !game || game.over || currentPlayer(game) !== 'bot') return;
       const before = copyGame(game);
       const sides = game.dieSides ?? 6;
-      const choice = botChoice(game.previous, game.scores.bot, game.scores.you, sides);
+      const choice = botChoice(game.previous, game.scores.bot, game.scores.you, sides, game);
       guess(game, 'bot', choice, rollDie(sides));
       applyGame(game, `${soloMatch}:${game.moves}`, { before });
     }, 320);
@@ -502,11 +544,11 @@ export function mountSix() {
     players = [{ id: 'you', name: 'YOU' }, { id: 'bot', name: 'COMPUTER' }];
     me = 'you';
     waitingForServer = false;
-    const next = createGame(['bot', 'you'], rollDie(soloDiceSides), soloRounds, soloDiceSides);
+    const next = createGame(soloMatch % 2 ? ['bot', 'you'] : ['you', 'bot'], rollDie(soloDiceSides), soloRounds, soloDiceSides);
     soloMatch++;
     lastSeen = null;
     status.textContent = '';
-    applyGame(next, `${soloMatch}:0`);
+    applyGame(next, `${soloMatch}:0`, { done: scheduleBot });
   }
 
   function reset({ leave = true, clearUrl = true } = {}) {
@@ -683,6 +725,7 @@ export function mountSix() {
   buttons.forEach(button => button.addEventListener('click', () => {
     if (!canPlay()) return;
     const choice = button.dataset.guess;
+    if (!allowedGameChoice(game, choice)) return;
     clearChoice();
     button.classList.add('six-committed');
     if (mode === 'solo') {

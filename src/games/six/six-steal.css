@@ -1,0 +1,36 @@
+/* Equal visual weight for both directions; reserve gold for theft. */
+.six .six-choices button[data-guess="higher"]:not(.six-committed),
+.six .six-choices button[data-guess="lower"]:not(.six-committed) { border-color:#777470; }
+.six .six-choices button[data-guess="higher"] .six-choice-symbol,
+.six .six-choices button[data-guess="lower"] .six-choice-symbol { color:#e4e1dc; }
+.six .six-choices button[data-guess="tie"]:not(.six-committed) { border-color:#a18b5d; }
+.six .six-multiplier:empty { display:none; }
+.six-round-meter { height:3px; background:#44403c; border-radius:4px; overflow:hidden; }
+.six-round-meter::after { content:''; display:block; height:100%; width:var(--six-round-progress,0%); background:var(--six-accent); transition:width .25s ease; }
+.six-turn-wait { color:var(--six-muted); font-size:.72rem; letter-spacing:.04em; font-weight:800; margin:0; text-align:center; }
+.six-turn-wait:empty, .six.is-finished .six-turn-wait, .six.is-finished .six-round-meter { display:none; }
+.six-dice-jackpot { overflow-wrap:anywhere; }
+.six-theft { display:grid; grid-template-columns:minmax(0,1fr) minmax(36px,64px) minmax(0,1fr); gap:6px; align-items:center; width:100%; font-size:.73rem; font-weight:800; text-align:center; }
+.six-theft > span { overflow-wrap:anywhere; }
+.six-theft [data-theft-from] { color:#ff9f8d; }
+.six-theft [data-theft-to] { color:#91d9ad; }
+.six-transfer-track { position:relative; height:28px; display:flex; align-items:center; justify-content:center; }
+.six-transfer-track::before { content:''; width:100%; border-top:1px dashed #c6a46c; }
+.six-transfer-track b { position:absolute; display:grid; place-items:center; min-width:26px; height:26px; padding:0 4px; border-radius:50%; background:#efd49a; color:#34271b; font-variant-numeric:tabular-nums; }
+.six-transfer-animate .six-transfer-track b { animation:six-steal-transfer .48s ease-out both; }
+@keyframes six-steal-transfer { from { left:0; opacity:.65; transform:scale(.85); } to { left:100%; transform:translateX(-100%); opacity:1; } }
+.six-result.theft p { color:#efd49a; }
+.six-scores li.six-victim .six-score-number, .six-mobile-roster li.six-victim .six-score-number { color:#ff9f8d; }
+.six-scores li.six-thief .six-score-number, .six-mobile-roster li.six-thief .six-score-number { color:#efd49a; }
+@media (max-width:560px) {
+  .six.is-playing .six-stage { gap:10px; }
+  .six.is-playing .six-choices small { display:block; font-size:.57rem; letter-spacing:0; line-height:1.15; }
+  .six.is-playing .six-choices button { min-height:88px; }
+  .six.is-playing .six-dice-context { gap:3px; }
+  .six.is-playing .six-dice-jackpot { font-size:.65rem; }
+  .six-theft { max-width:300px; margin-inline:auto; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .six-round-meter::after { transition:none; }
+  .six-transfer-animate .six-transfer-track b { animation:none; }
+}

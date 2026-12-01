@@ -12,21 +12,21 @@ test('ten rounds by default, independent of player count', () => {
   for (const count of [2, 5, 20]) {
     const g = createGame(Array.from({length:count}, (_,i)=>String(i)), 4);
     assert.equal(g.maxRounds, DEFAULT_ROUNDS);
-    for (let i=1; i<count*DEFAULT_ROUNDS; i++) playSafe(g);
+    for (let i=0; i<count*DEFAULT_ROUNDS; i++) playSafe(g);
     assert.equal(g.over,true);
-    assert.equal(g.moves,count*DEFAULT_ROUNDS-1);
+    assert.equal(g.moves,count*DEFAULT_ROUNDS);
   }
 });
 
 test('custom rounds 1, 8, 26 and 99 run the specified number of seat cycles', () => {
   for (const rounds of [1,8,26,99]) {
     const g=createGame(['a','b','c'],4,rounds);
-    for(let i=1; i<rounds*3; i++) {
+    for(let i=0; i<rounds*3; i++) {
       assert.equal(g.over,false);
       playSafe(g);
     }
     assert.equal(g.over,true);
-    assert.equal(g.moves,rounds*3-1);
+    assert.equal(g.moves,rounds*3);
     assert.equal(g.maxRounds,rounds);
   }
 });
@@ -65,10 +65,11 @@ test('reject unauthorized settings and malformed limits without altering room st
 
 test('opening roll and elimination still work with a short match', () => {
   const g=createGame(['a','b'],6,2);
+  guess(g,'a','higher',8); // A earns two.
   guess(g,'b','higher',1); // first-round wrong => 0 not eliminated
   assert.equal(g.over,false);
   assert.equal(g.scores.b,0);
-  guess(g,'a','higher',1); // round 2 losing 1, still alive
+  guess(g,'a','higher',1); // round 2 equal roll costs one, still alive
   assert.equal(g.over,false);
   guess(g,'b','higher',1); // score goes negative -> out
   assert.equal(g.over,true);

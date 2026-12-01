@@ -64,7 +64,9 @@ export class SixRoom extends DurableObject {
           const seats=room.players.filter(p=>online.has(p.id)).map(p=>p.id);
           if(seats.length<2)throw Error('Need at least two connected players.');
           const sides=roomDieSides(room);
-          room.game=createGame(seats,rollDie(sides),roomRounds(room),sides);room.round++;
+          const offset=(room.round ?? 0)%seats.length;
+          const order=[...seats.slice(offset),...seats.slice(0,offset)];
+          room.game=createGame(order,rollDie(sides),roomRounds(room),sides);room.round++;
         } else if(msg.type==='guess') {
           if(!room.game)throw Error('Start the game first.');
           if(msg.move!==room.game.moves)throw Error('Outdated turn.');

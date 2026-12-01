@@ -24,10 +24,10 @@ import './six.css';
       <section class="six-menu six-panel" data-menu aria-labelledby="six-welcome">
         <p class="six-eyebrow">READY TO ROLL?</p>
         <h2 id="six-welcome">Guess the next die.</h2>
-        <p>Higher, lower, or a risky tie. Correct guesses earn points; wrong guesses cost points after the first round. Below zero? You're out.</p>
+        <p>Higher or lower: gain or lose the difference between rolls (equal rolls cost 1). TIE steals the previous reward on a match; a miss costs nothing. Everyone starts at zero after a neutral roll. Round one cannot eliminate you. Below zero? You're out.</p>
         <div class="six-match-options">
           <div class="six-dice-setting" aria-label="Solo die selection">
-            <span>DIE <small data-solo-dice-note>D12 · TIE JACKPOT +36</small></span>
+            <span>DIE <small data-solo-dice-note>D12 · TIE STEALS</small></span>
             <div class="six-dice-selector" role="group" aria-label="Choose solo die">
               <button type="button" data-dice-select="solo:6" aria-pressed="false">D6</button>
               <button type="button" data-dice-select="solo:12" aria-pressed="true">D12</button>
@@ -63,7 +63,7 @@ import './six.css';
         </div>
         <div class="six-match-options" data-room-settings aria-label="Online match settings">
           <div class="six-dice-setting" aria-label="Room die selection">
-            <span>DIE <small data-online-dice-note>D12 · TIE JACKPOT +36</small></span>
+            <span>DIE <small data-online-dice-note>D12 · TIE STEALS</small></span>
             <div class="six-dice-selector" role="group" aria-label="Choose room die">
               <button type="button" data-dice-select="online:6" aria-pressed="false" disabled>D6</button>
               <button type="button" data-dice-select="online:12" aria-pressed="true" disabled>D12</button>
@@ -111,6 +111,8 @@ import './six.css';
           <strong class="six-mobile-turn" data-mobile-turn aria-live="polite">YOUR TURN</strong>
           <span class="six-mobile-score-item six-mobile-score-right"><span data-mobile-right-label>COMPUTER</span><strong data-mobile-right-value>0</strong></span>
         </div>
+        <div class="six-round-meter" data-round-meter aria-hidden="true"></div>
+        <p class="six-turn-wait" data-turn-wait aria-live="polite"></p>
         <div class="six-turn-row">
           <div>
             <span class="six-eyebrow">AT THE TABLE</span>
@@ -126,13 +128,18 @@ import './six.css';
           <div class="six-dice-context">
             <span class="six-eyebrow" data-dice-label>PREVIOUS ROLL</span>
             <strong class="six-dice-value" data-dice-value>—</strong>
-            <span class="six-dice-jackpot" data-jackpot-hint>D12 · TIE +36</span>
+            <span class="six-dice-jackpot" data-jackpot-hint>D12 · TIE NO REWARD</span>
           </div>
           <div class="six-die-frame">
             <div class="six-die" data-die aria-hidden="true"></div>
           </div>
           <div class="six-result" data-result role="status" aria-live="polite" aria-atomic="true">
             <p data-last>Choose your prediction.</p>
+            <div class="six-theft" data-theft hidden>
+              <span data-theft-from></span>
+              <span class="six-transfer-track" aria-hidden="true"><b data-theft-amount></b></span>
+              <span data-theft-to></span>
+            </div>
           </div>
         </div>
 
@@ -140,19 +147,19 @@ import './six.css';
           <p class="six-eyebrow">WHAT COMES NEXT?</p>
           <div class="six-choices" data-choices>
             <button type="button" data-guess="higher" aria-label="Guess higher than the previous die">
-              <span class="six-choice-symbol" aria-hidden="true">+</span>
+              <span class="six-choice-symbol" aria-hidden="true">↑</span>
               <span class="six-choice-title">HIGHER</span>
-              <small>ROLL IS GREATER</small>
+              <small data-higher-range>ROLL IS GREATER</small>
             </button>
             <button type="button" data-guess="lower" aria-label="Guess lower than the previous die">
-              <span class="six-choice-symbol" aria-hidden="true">−</span>
+              <span class="six-choice-symbol" aria-hidden="true">↓</span>
               <span class="six-choice-title">LOWER</span>
-              <small>ROLL IS SMALLER</small>
+              <small data-lower-range>ROLL IS SMALLER</small>
             </button>
-            <button type="button" data-guess="tie" aria-label="Guess the same number for the fixed TIE jackpot">
+            <button type="button" data-guess="tie" aria-label="Guess the same number to steal the previous reward; no penalty on a miss">
               <span class="six-choice-symbol" aria-hidden="true">=</span>
-              <span class="six-choice-title">TIE <span class="six-multiplier" data-tie-jackpot>+36</span></span>
-              <small>SAME NUMBER</small>
+              <span class="six-choice-title">TIE <span class="six-multiplier" data-tie-jackpot></span></span>
+              <small data-tie-description>NO REWARD</small>
             </button>
           </div>
         </div>
@@ -194,5 +201,5 @@ import './six.css';
       </section>
     </aside>
   </div>
-  <footer><span data-rounds>10 ROUNDS DEFAULT</span> · BELOW ZERO = OUT · <span data-tie-rule>TIE JACKPOT +36</span></footer>
+  <footer><span data-rounds>10 ROUNDS DEFAULT</span> · BELOW ZERO = OUT · <span data-tie-rule>HIGHER/LOWER: DIFFERENCE · TIE: STEAL LAST GAIN</span></footer>
 </main>
