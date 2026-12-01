@@ -2,7 +2,7 @@ import { WIDTH, HEIGHT, WORLD_VERSION, compatibleWorld } from '../core/maps.mjs'
 import { createWorld, step, DT, DIRS, NEUTRAL } from '../core/world.mjs';
 import { draw, COLORS } from './render.mjs';
 import { createControls, shouldSendInput } from './input.mjs';
-import { connectionStatus, stageAnnouncement, readPreferences, stageResultRows } from './presentation.mjs';
+import { connectionStatus, stageAnnouncement, readPreferences, stageResultRows, isSameTabClick, exitPrompt } from './presentation.mjs';
 import { NET_VERSION, decodeState } from '../core/network.mjs';
 import { LocalPrediction, NetStats } from './netplay.mjs';
 export function mountTank(){
@@ -36,6 +36,8 @@ export function mountTank(){
  function saveKey(){try{sessionStorage.setItem(storeKey(),key);}catch{}}
  function renderUI(){
   const playing=!!world&&world.status!=='over';$('net-debug').hidden=mode!=='online';$('net-stats').hidden=!debug||mode!=='online';root.toggleAttribute('data-playing',playing);root.toggleAttribute('data-menu-open',menuOpen);
+  $('games-home').hidden=!!world;const settings=$('settings'),slot=playing?$('settings-slot'):$('settings-home');if(settings.parentElement!==slot)slot.append(settings);
+  $('leave').textContent=mode==='online'?'LEAVE ROOM':'TANK MENU';$('restart').hidden=mode!=='solo'||!playing;
   $('best').textContent=`SOLO BEST ${high} · STAGE ${bestStage}`;$('menu').hidden=mode!=='menu';$('room-panel').hidden=mode!=='online'||playing;$('game').hidden=!world;$('leave').hidden=mode==='menu';$('replay').hidden=mode!=='solo'||world?.status!=='over';
   $('start').hidden=mode!=='online'||!connected||host!==me||!!world&&world.status!=='over';$('start').disabled=players.filter(p=>p.online).length<2;
   $('room-code').textContent=room?'ROOM '+room:'';const crewKey=JSON.stringify([players,me,host]);if($('crew').dataset.key!==crewKey){$('crew').dataset.key=crewKey;$('crew').replaceChildren(...players.map(p=>{const li=document.createElement('li');li.textContent=p.name+(p.id===me?' (you)':'')+(p.id===host?' · host':'')+(p.online?'':' · offline');return li;}));}
@@ -113,7 +115,15 @@ export function mountTank(){
  function startSolo(){mode='solo';paused=menuOpen=false;announcementUntil=performance.now()+1800;unlockAudio();me='local:0';world=createWorld([me],crypto.getRandomValues(new Uint32Array(1))[0]);previous=soloPrevious=null;seenEffect=0;acc=0;controls.reset();status('');renderUI();hud();canvas.focus({preventScroll:true});}
  $('solo').onclick=startSolo;$('replay').onclick=startSolo;
  function reset(){epoch++;paused=menuOpen=false;connectionError=false;announcementUntil=0;if(document.fullscreenElement===root)document.exitFullscreen().catch(()=>{});clearTimeout(retry);if(socket){send({type:'leave'});socket.close();socket=null;}controls.reset();resetNetwork();mode='menu';world=previous=soloPrevious=null;lastInput=null;me=host=null;room=token=key='';players=[];joined=connected=false;attempt=0;round=0;creating=false;history.replaceState(null,'',location.pathname);renderUI();status('');}
- $('leave').onclick=reset;
+ function confirmExit(action){const prompt=exitPrompt(mode,world,action);return !prompt||window.confirm(prompt);}
+ $('leave').onclick=()=>{if(confirmExit('leave')){reset();$('solo').focus({preventScroll:true});}};
+ $('restart').onclick=()=>{if(mode==='solo'&&world&&world.status!=='over'&&confirmExit('restart'))startSolo();};
+ for(const link of root.querySelectorAll('[data-games-link]'))link.addEventListener('click',event=>{
+  if(!isSameTabClick(event))return;
+  if(!confirmExit('leave')){event.preventDefault();return;}
+  // Use the existing room-leave path before following the native link.
+  if(mode!=='menu'||creating)reset();
+ });
  function connect(){
   if(!backend)return status('Online backend not configured.');const generation=epoch;const url=new URL(backend);url.protocol=url.protocol==='https:'?'wss:':'ws:';url.pathname=url.pathname.replace(/\/$/,'')+'/tank/rooms/'+room;
   const ws=new WebSocket(url);socket=ws;connected=false;connectionError=false;resetNetwork();controls.reset();renderUI();status('Connecting…');

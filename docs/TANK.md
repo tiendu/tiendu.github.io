@@ -360,3 +360,17 @@ Keep the five-room cap while testing real devices and observing Cloudflare usage
   versioned key; old scores are not deleted.
 - `npm run test:tank` includes blocked-turn, prediction, ice and human-only room
   regression tests. Live multiplayer and physical controls still need testing.
+
+## In-game navigation
+
+- The HUD keeps a Games link visible on desktop, mobile and fullscreen.
+  Leaving an active solo game or an online room asks for confirmation; normal
+  navigation from the main menu and completed solo games needs no confirmation.
+  Modified link clicks still open another tab normally.
+- PAUSE (solo) / MENU (online) contains Resume, solo-only Restart, sound,
+  fullscreen where supported, handedness, haptics, network debug for online,
+  and Tank Menu / Leave Room. Online menus do not pause the match. Confirmed
+  departures use the existing room-leave message and socket cleanup; if the
+  connection is lost, the server handles the disconnect normally.
+- No game rules, network protocol, arena, or Worker deployment changes are
+  required for this UI revision.

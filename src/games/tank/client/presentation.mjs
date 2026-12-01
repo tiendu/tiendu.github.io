@@ -22,3 +22,14 @@ export function stageResultRows(summary){
  const seconds=Math.max(0,Math.floor(summary.seconds??0));
  return [['ENEMIES',summary.killed],['HQ',summary.hq],['LIVES LOST',summary.livesLost],['TIME',`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`],['BONUS',`+${summary.bonus}`],['SCORE',summary.score]];
 }
+
+// Native links retain their normal open-in-new-tab and keyboard behavior.
+export function isSameTabClick(event){
+ return !event.defaultPrevented&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey;
+}
+export function exitPrompt(mode,world,action='leave'){
+ const active=!!world&&world.status!=='over';
+ if(mode==='solo'&&active)return action==='restart'?'Restart this solo game? Your current progress will be lost.':'Leave this solo game? Your current progress will be lost.';
+ if(mode==='online')return active?'Leave this online match? The room can keep playing without you.':'Leave this online room?';
+ return null;
+}

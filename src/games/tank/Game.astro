@@ -2,17 +2,21 @@
 import './tank.css';
 ---
 <main class="tank" data-tank data-backend={import.meta.env.PUBLIC_TANK_BACKEND_URL || ''}>
-  <header class="tank-header"><a href="/games/">← GAMES</a><span>SOLO · ONLINE CO-OP</span></header>
+  <header class="tank-header"><a href="/games/" data-games-link data-games-home>← GAMES</a><span>SOLO · ONLINE CO-OP</span></header>
   <h1>TANK<span>.</span></h1>
-  <div class="tank-actions tank-toolbar">
-    <button type="button" data-sound aria-pressed="false">SOUND OFF</button>
-    <button type="button" data-fullscreen hidden aria-pressed="false">FULLSCREEN</button>
-    <button type="button" data-leave hidden>LEAVE</button>
-  </div>
-  <div class="tank-preferences" data-preferences>
-    <button type="button" data-haptics aria-pressed="false">HAPTICS OFF</button>
-    <button type="button" data-handed aria-pressed="false">LEFT-HANDED OFF</button>
-    <button type="button" data-net-debug hidden aria-pressed="false">NETWORK DEBUG</button>
+  <div class="tank-settings-home" data-settings-home>
+    <div class="tank-settings" data-settings>
+      <div class="tank-actions tank-toolbar">
+        <button type="button" data-sound aria-pressed="false">SOUND OFF</button>
+        <button type="button" data-fullscreen hidden aria-pressed="false">FULLSCREEN</button>
+        <button type="button" data-leave hidden>LEAVE</button>
+      </div>
+      <div class="tank-preferences" data-preferences>
+        <button type="button" data-haptics aria-pressed="false">HAPTICS OFF</button>
+        <button type="button" data-handed aria-pressed="false">LEFT-HANDED OFF</button>
+        <button type="button" data-net-debug hidden aria-pressed="false">NETWORK DEBUG</button>
+      </div>
+    </div>
   </div>
   <section data-menu class="tank-menu">
     <p>Protect your headquarters. Clear the first five stages, then destroy enemy headquarters to stop their reinforcements.</p>
@@ -35,15 +39,22 @@ import './tank.css';
   <p data-status class="tank-status" role="status"></p>
   <section data-game class="tank-game" hidden>
     <div class="tank-hud">
-      <div class="tank-hud-line"><strong data-stage></strong><strong data-objective></strong><strong data-hq></strong><button type="button" data-pause hidden aria-pressed="false">PAUSE</button></div>
-      <div class="tank-hud-line"><span data-score></span><span data-buffs hidden></span><span data-pressure hidden></span><span data-connection hidden></span></div>
+      <div class="tank-hud-nav">
+        <a href="/games/" data-games-link>← GAMES</a><strong data-stage></strong><button type="button" data-pause hidden aria-pressed="false" aria-controls="tank-pause-panel">PAUSE</button>
+      </div>
+      <div class="tank-hud-line"><strong data-objective></strong><strong data-hq></strong><span data-score></span></div>
       <div class="tank-stats" data-stats></div>
+      <div class="tank-hud-line tank-hud-extra"><span data-buffs hidden></span><span data-pressure hidden></span><span data-connection hidden></span></div>
     </div>
     <div class="tank-arena">
       <pre data-net-stats class="tank-net-stats" hidden></pre>
       <canvas data-canvas width="480" height="480" tabindex="0" aria-label="Tank battlefield. Use WASD or arrows and Space to control your tank."></canvas>
       <div class="tank-announcement" data-announcement hidden><strong data-announcement-title></strong><span data-announcement-text></span><div class="tank-stage-results" data-stage-results hidden></div></div>
-      <div class="tank-pause-panel" data-pause-panel hidden><strong data-pause-title></strong><p data-pause-text></p><button type="button" data-resume>RESUME</button></div>
+      <div id="tank-pause-panel" class="tank-pause-panel" data-pause-panel role="region" aria-label="Game menu" hidden>
+        <strong data-pause-title></strong><p data-pause-text></p>
+        <div class="tank-actions tank-menu-actions"><button type="button" data-resume>RESUME</button><button type="button" data-restart hidden>RESTART</button></div>
+        <div data-settings-slot></div>
+      </div>
     </div>
     <div class="tank-touch" aria-label="Touch controls">
       <div class="tank-joystick" data-joystick role="group" aria-label="Four-direction joystick. Drag from the center to move; release to stop.">
