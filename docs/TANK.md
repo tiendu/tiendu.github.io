@@ -15,8 +15,11 @@ no external assets, and no additional npm dependencies. Public beta v0.10.0:
   21, two until Stage 41, and three thereafter. Destroying an enemy HQ stops its
   own spawns; all enemy HQs must be destroyed to clear a siege stage.
 - Use WASD/arrows and Space, a gamepad D-pad/left stick and A/right trigger, or
-  the inverted-T touch D-pad and independent red FIRE button. Slide between
-  directions without lifting your thumb. Empty upper corners are neutral.
+  the floating digital touch pad and independent red FIRE button. Touch anywhere
+  on the pad to set its origin, drag at least 8 CSS pixels to move, and return
+  within 5 pixels of the floating origin to stop. The origin follows long
+  drags (28px travel limit); direction hysteresis prevents diagonal jitter.
+  Release to finish the current cell. No analog movement or alternate touch layouts.
 - Movement is one committed cell at a time, animated smoothly. At normal
   speed, four cells per second means 250 ms per cell. Release completes the
   current cell. A brief changed-direction tap queues one turn at the next

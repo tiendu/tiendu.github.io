@@ -5,7 +5,7 @@ const directions = [
 const moveKeys = directions.flat();
 const neutral = () => ({ dir: -1, fire: false });
 
-// Analog gamepad stick only. Touch uses the digital inverted T below.
+// Analog gamepad stick only. Touch uses the floating digital pad below.
 export function joystickDirection(rect, x, y, previous = -1) {
   if (!rect.width || !rect.height) return -1;
   const dx = (x - rect.left) / rect.width * 2 - 1;
@@ -17,17 +17,22 @@ export function joystickDirection(rect, x, y, previous = -1) {
   return ax > ay ? horizontal : vertical;
 }
 
-// Match the 3-column, 2-row inverted T. Empty top corners and outside are neutral.
-// Pointer capture lets a thumb roll between keys without a new press.
-export function dpadDirection(rect, x, y) {
-  if (!(rect.width > 0 && rect.height > 0)) return -1;
-  const col = Math.floor((x - rect.left) / rect.width * 3);
-  const row = Math.floor((y - rect.top) / rect.height * 2);
-  if (row === 0 && col === 1) return 0;
-  if (row === 1 && col === 2) return 1;
-  if (row === 1 && col === 1) return 2;
-  if (row === 1 && col === 0) return 3;
-  return -1;
+// CSS pixels, independent of screen size and device pixel ratio. The floating
+// origin follows long drags, so the thumb can reverse without returning to its
+// initial touchdown. Only cardinal commands leave this input layer.
+export const FLOAT_TRAVEL = 28;
+export function floatingPad(origin, x, y) {
+  const dx = x - origin.x, dy = y - origin.y, distance = Math.hypot(dx, dy);
+  const previous = origin.dir;
+  const dead = previous < 0 ? 8 : 5;
+  if (distance < dead) return { ...origin, dir: -1 };
+  const ax = Math.abs(dx), ay = Math.abs(dy);
+  const horizontal = dx > 0 ? 1 : 3, vertical = dy > 0 ? 2 : 0;
+  const dir = Math.abs(ax - ay) < distance * .18 && (previous === horizontal || previous === vertical)
+    ? previous : ax > ay ? horizontal : vertical;
+  if (distance <= FLOAT_TRAVEL) return { ...origin, dir };
+  const scale = FLOAT_TRAVEL / distance;
+  return { x: x - dx * scale, y: y - dy * scale, dir };
 }
 
 // Refresh held commands before the server TTL, but prioritize changes.
@@ -68,9 +73,10 @@ export class InputBuffer {
 }
 export function createControls(root, active, { haptics = () => false, onReset = () => {}, onChange = () => {} } = {}) {
   const keys = new Map(), presses = new Map();
-  const pad = root.querySelector('[data-dpad]');
+  const pad = root.querySelector('[data-move-pad]');
   const fireButton = root.querySelector('[data-control="fire"]');
   const buttons = [...root.querySelectorAll('[data-control]')];
+  let origin = null;
   let order = 0, padPointer = null, firePointer = null, gamepadNeedsNeutral = false, gamepadDir = -1;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -84,7 +90,7 @@ export function createControls(root, active, { haptics = () => false, onReset = 
   }
   function setPress(id, action, event) {
     const old = presses.get(id);
-    if (old?.action === action) return;
+    if ((old?.action ?? null) === action) return;
     if (action === null) presses.delete(id);
     else { presses.set(id, { action, order: ++order }); if (event) pulse(event); }
     feedback();onChange(read());
@@ -95,6 +101,7 @@ export function createControls(root, active, { haptics = () => false, onReset = 
   function reset() {
     const p = padPointer, f = firePointer;
     padPointer = firePointer = null;
+    clearPad();
     keys.clear(); presses.clear(); gamepadNeedsNeutral = true; gamepadDir = -1; feedback();
     onReset();
     releaseCapture(pad, p); releaseCapture(fireButton, f);
@@ -116,23 +123,43 @@ export function createControls(root, active, { haptics = () => false, onReset = 
   document.addEventListener('focusin', () => { if (editing()&&keys.size){keys.clear();onChange(read());} });
   window.addEventListener('gamepaddisconnected', reset);
 
-  function updatePad(event) {
-    const dir = dpadDirection(pad.getBoundingClientRect(), event.clientX, event.clientY);
-    setPress('pad', dir < 0 ? null : String(dir), event);
+  function showPad() {
+    const rect = pad.getBoundingClientRect();
+    // Keep the indicator readable even when pointer capture takes the thumb
+    // beyond the surface. This clamp is visual only; input uses viewport pixels.
+    const insetX = Math.min(44, pad.clientWidth / 2), insetY = Math.min(44, pad.clientHeight / 2);
+    const x = Math.max(insetX, Math.min(pad.clientWidth - insetX, origin.x - rect.left - pad.clientLeft));
+    const y = Math.max(insetY, Math.min(pad.clientHeight - insetY, origin.y - rect.top - pad.clientTop));
+    pad.style.setProperty('--pad-x', `${x}px`);
+    pad.style.setProperty('--pad-y', `${y}px`);
+    const [dx, dy] = [[0,-1],[1,0],[0,1],[-1,0]][origin.dir] ?? [0,0];
+    pad.style.setProperty('--knob-x', `${dx * FLOAT_TRAVEL}px`);
+    pad.style.setProperty('--knob-y', `${dy * FLOAT_TRAVEL}px`);
+    pad.dataset.direction = String(origin.dir);
+    pad.setAttribute('data-engaged', '');
+  }
+  function clearPad() {
+    origin = null;
+    pad.removeAttribute('data-engaged');
+    pad.removeAttribute('data-direction');
   }
   pad.addEventListener('pointerdown', event => {
     if (!active() || padPointer !== null || event.button !== 0) return;
     event.preventDefault();
     pad.setPointerCapture(event.pointerId);
     padPointer = event.pointerId;
-    updatePad(event);
+    origin = { x: event.clientX, y: event.clientY, dir: -1 };
+    showPad();
   });
   pad.addEventListener('pointermove', event => {
-    if (event.pointerId === padPointer) updatePad(event);
+    if (event.pointerId !== padPointer || !origin) return;
+    origin = floatingPad(origin, event.clientX, event.clientY);
+    showPad();
+    setPress('pad', origin.dir < 0 ? null : String(origin.dir), event);
   });
   function endPad(event) {
     if (event.pointerId !== padPointer) return;
-    padPointer = null; setPress('pad', null);
+    padPointer = null; clearPad(); setPress('pad', null);
   }
   fireButton.addEventListener('pointerdown', event => {
     if (!active() || firePointer !== null || event.button !== 0) return;

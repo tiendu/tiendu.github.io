@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dpadDirection, joystickDirection, shouldSendInput, installGestureGuard } from '../client/input.mjs';
+import { floatingPad, FLOAT_TRAVEL, createControls, joystickDirection, shouldSendInput, installGestureGuard } from '../client/input.mjs';
 import { stageAnnouncement, connectionStatus, readPreferences } from '../client/presentation.mjs';
 const rect = { left: 20, top: 40, width: 100, height: 100 };
 test('joystick snaps in four directions; center has radial dead zone', () => {
@@ -81,19 +81,78 @@ test('gesture guard blocks browser zoom and editing only during active gameplay'
 });
 
 
-test('inverted T maps four keys, with empty top corners and outside neutral',()=>{
- const r={left:10,top:20,width:120,height:80};
- for(const [x,y,dir] of [[70,40,0],[110,80,1],[70,80,2],[30,80,3],[30,40,-1],[110,40,-1],[9,80,-1],[130,80,-1],[70,100,-1],[70,19,-1]]) assert.equal(dpadDirection(r,x,y),dir);
- assert.equal(dpadDirection({...r,width:0},70,80),-1);
- assert.equal(dpadDirection({...r,height:0},70,80),-1);
-});
-test('captured thumb can roll across the inverted T without retaining stale direction',()=>{
- const r={left:0,top:0,width:90,height:60};
- assert.deepEqual([[45,15],[45,45],[75,45],[75,15],[45,15],[15,45],[45,45],[45,61]].map(([x,y])=>dpadDirection(r,x,y)),[0,2,1,-1,0,3,2,-1]);
-});
-test('inverted T seams are deterministic and hit zones follow scaled bounds',()=>{
- for(const scale of [.5,1,2]){
-  const r={left:11,top:17,width:90*scale,height:60*scale};
-  for(const [x,y,dir] of [[30,0,0],[60,0,-1],[30,30,2],[60,30,1],[0,30,3],[90,30,-1],[45,60,-1]]) assert.equal(dpadDirection(r,r.left+x*scale,r.top+y*scale),dir);
+test('floating pad starts neutral at any touchdown and emits cardinal directions',()=>{
+ for(const [x,y] of [[10,20],[230,105],[-20,-30]]){
+  const start={x,y,dir:-1};
+  for(const [dx,dy,dir] of [[0,0,-1],[7,0,-1],[8,0,1],[0,-8,0],[-8,0,3],[0,8,2]])
+   assert.equal(floatingPad(start,x+dx,y+dy).dir,dir);
+  assert.deepEqual(start,{x,y,dir:-1});
  }
+});
+test('floating pad has separate activation/release thresholds and diagonal hysteresis',()=>{
+ const start={x:0,y:0,dir:-1};
+ const right=floatingPad(start,10,0);
+ assert.equal(floatingPad(right,6,0).dir,1);
+ assert.equal(floatingPad(right,4,0).dir,-1);
+ assert.equal(floatingPad(right,12,-13).dir,1);
+ assert.equal(floatingPad(right,5,-16).dir,0);
+ assert.equal(floatingPad(right,-12,0).dir,3);
+ assert.equal(floatingPad(start,4,4).dir,-1);
+});
+test('long drag follows thumb; reversing does not require original touchdown',()=>{
+ let state=floatingPad({x:0,y:0,dir:-1},500,0);
+ assert.equal(state.dir,1);
+ assert.equal(state.x,500-FLOAT_TRAVEL);
+ assert.equal(floatingPad(state,500,0).dir,1);
+ state=floatingPad(state,500-FLOAT_TRAVEL-9,0);
+ assert.equal(state.dir,3);
+ state=floatingPad(state,state.x,state.y+100);
+ assert.equal(state.dir,2);
+ assert.ok(Math.abs(state.y-72)<1e-9);
+});
+
+test('floating pointer capture keeps FIRE independent and clears state on reset',()=>{
+ class Element extends EventTarget {
+  constructor(control){super();this.dataset=control?{control}:{};this.attrs=new Set();this.captured=new Set();this.style={setProperty(){}};this.clientWidth=200;this.clientHeight=100;this.clientLeft=this.clientTop=0;}
+  getBoundingClientRect(){return {left:10,top:20,width:200,height:100};}
+  setAttribute(n){this.attrs.add(n);}
+  removeAttribute(n){this.attrs.delete(n);}
+  hasAttribute(n){return this.attrs.has(n);}
+  toggleAttribute(n,v){if(v)this.attrs.add(n);else this.attrs.delete(n);}
+  setPointerCapture(id){this.captured.add(id);}
+  hasPointerCapture(id){return this.captured.has(id);}
+  releasePointerCapture(id){this.captured.delete(id);}
+ }
+ const win=new EventTarget(),doc=new EventTarget(),pad=new Element(),fire=new Element('fire');
+ win.matchMedia=()=>({matches:false});win.screen={};doc.hasFocus=()=>true;doc.hidden=false;
+ const root={querySelector:s=>s==='[data-move-pad]'?pad:fire,querySelectorAll:()=>[fire]};
+ const oldWindow=globalThis.window,oldDocument=globalThis.document;
+ globalThis.window=win;globalThis.document=doc;
+ try {
+  const controls=createControls(root,()=>true);
+  const pointer=(el,type,id,x,y)=>{const event=new Event(type,{cancelable:true});Object.assign(event,{pointerId:id,pointerType:'touch',button:0,clientX:x,clientY:y});el.dispatchEvent(event);};
+  pointer(pad,'pointerdown',1,75,80);
+  assert.equal(pad.hasAttribute('data-engaged'),true);
+  assert.deepEqual(controls.read(),{dir:-1,fire:false});
+  pointer(pad,'pointermove',1,89,80);
+  pointer(fire,'pointerdown',2,300,80);
+  assert.deepEqual(controls.read(),{dir:1,fire:true});
+  pointer(pad,'pointerdown',3,100,100); // an extra contact cannot steal the pad
+  pointer(pad,'pointermove',3,100,0);
+  assert.deepEqual(controls.read(),{dir:1,fire:true});
+  pointer(pad,'pointermove',1,500,80); // long drag beyond the original pad
+  pointer(pad,'pointermove',1,460,80); // reverse near the shifted origin
+  assert.deepEqual(controls.read(),{dir:3,fire:true});
+  pointer(pad,'pointercancel',1,460,80);
+  assert.deepEqual(controls.read(),{dir:-1,fire:true});
+  assert.equal(pad.hasAttribute('data-engaged'),false);
+  pointer(pad,'pointerdown',4,40,90);
+  pointer(pad,'pointermove',4,40,70);
+  assert.deepEqual(controls.read(),{dir:0,fire:true});
+  controls.reset();
+  assert.deepEqual(controls.read(),{dir:-1,fire:false});
+  assert.equal(pad.hasAttribute('data-engaged'),false);
+  assert.equal(pad.hasPointerCapture(4),false);
+  assert.equal(fire.hasPointerCapture(2),false);
+ } finally {globalThis.window=oldWindow;globalThis.document=oldDocument;}
 });
