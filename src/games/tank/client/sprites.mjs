@@ -1,5 +1,5 @@
 // Original transparent 32px artwork. Every painted pixel is within [3,29)
-// on both axes; rendering at 26px fits the .34-tile collision half-width.
+// on both axes; render at the original 32px size; collision remains independent of artwork.
 export const COLORS=['#e5bb52','#75bd78','#69b4e5','#de8795'];
 const shades=[['#9a762c','#e5bb52','#f5d98d'],['#376c47','#75bd78','#b2e1a7'],['#365b89','#69b4e5','#a8d9ff'],['#8e4657','#de8795','#ffc3c8']];
 const gray=['#4f5a59','#96a59f','#d3d9ce'];

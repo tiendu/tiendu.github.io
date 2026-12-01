@@ -56,7 +56,17 @@ export function installGestureGuard(root) {
   }
 }
 
-export function createControls(root, active, { haptics = () => false, onReset = () => {} } = {}) {
+// Capture short keyboard/touch transitions even between animation frames.
+// A bounded FIFO avoids replaying a long stale sequence after a stalled frame.
+export class InputBuffer {
+  constructor(){this.reset();}
+  reset(){this.queue=[];this.latest=neutral();}
+  sample(input,now){if(input.dir===this.latest.dir&&input.fire===this.latest.fire)return;
+    this.latest={...input};this.queue.push({input:this.latest,at:now});if(this.queue.length>4)this.queue.shift();}
+  peek(now){while(this.queue.length&&now-this.queue[0].at>200)this.queue.shift();return this.queue[0]?.input??this.latest;}
+  take(now){const input=this.peek(now);if(this.queue.length)this.queue.shift();return input;}
+}
+export function createControls(root, active, { haptics = () => false, onReset = () => {}, onChange = () => {} } = {}) {
   const keys = new Map(), presses = new Map();
   const pad = root.querySelector('[data-dpad]');
   const fireButton = root.querySelector('[data-control="fire"]');
@@ -77,7 +87,7 @@ export function createControls(root, active, { haptics = () => false, onReset = 
     if (old?.action === action) return;
     if (action === null) presses.delete(id);
     else { presses.set(id, { action, order: ++order }); if (event) pulse(event); }
-    feedback();
+    feedback();onChange(read());
   }
   function releaseCapture(element, pointer) {
     if (pointer !== null && element.hasPointerCapture(pointer)) element.releasePointerCapture(pointer);
@@ -93,17 +103,17 @@ export function createControls(root, active, { haptics = () => false, onReset = 
   window.addEventListener('keydown', event => {
     if (!active() || editing() || event.ctrlKey || event.metaKey || event.altKey || !(moveKeys.includes(event.code) || event.code === 'Space')) return;
     event.preventDefault();
-    if (!event.repeat && !keys.has(event.code)) keys.set(event.code, ++order);
+    if (!event.repeat && !keys.has(event.code)) {keys.set(event.code, ++order);onChange(read());}
   });
   window.addEventListener('keyup', event => {
-    if (keys.delete(event.code)) event.preventDefault();
+    if (keys.delete(event.code)) {event.preventDefault();onChange(read());}
   });
   window.addEventListener('blur', reset);
   window.addEventListener('pagehide', reset);
   window.addEventListener('orientationchange', reset);
   window.screen.orientation?.addEventListener('change', reset);
   document.addEventListener('visibilitychange', reset);
-  document.addEventListener('focusin', () => { if (editing()) keys.clear(); });
+  document.addEventListener('focusin', () => { if (editing()&&keys.size){keys.clear();onChange(read());} });
   window.addEventListener('gamepaddisconnected', reset);
 
   function updatePad(event) {

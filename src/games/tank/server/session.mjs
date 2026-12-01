@@ -1,6 +1,13 @@
 import { compatibleWorld, WORLD_VERSION } from '../core/maps.mjs';
 import { createWorld, step, HZ, validInput, NEUTRAL } from '../core/world.mjs';
-export const INPUT_TTL=350;
+export const INPUT_TTL=350, LOBBY_SEAT_TTL=60000;
+// Only offline lobby seats expire; active match identities remain reconnectable.
+export function refreshSeats(room,online,now){
+ if(room.world&&room.world.status!=='over')return;
+ for(const p of room.players){if(online.has(p.id))delete p.offlineSince;else p.offlineSince??=now;}
+ room.players=room.players.filter(p=>online.has(p.id)||now-p.offlineSince<LOBBY_SEAT_TTL);
+ reconcileHost(room,online);
+}
 export function newRoom({room,id,token,expires}) {return {room,id,token,expires,host:null,hostClaimed:false,players:[],world:null,round:0};}
 // Old geometry or movement rules cannot be replayed by this build.
 // Preserve room codes and reconnect keys, but return an incompatible match to its lobby.
@@ -29,15 +36,25 @@ export function startRoom(room,id,online,seed){
 }
 export function acceptInput(room,id,msg,now,inputs){
  if(msg.round!==room.round||!room.world||room.world.status==='over'||!room.world.players.some(p=>p.id===id))return false;
- if(!validInput(msg))throw Error('Invalid controls.');
+ if(!validInput(msg)||(msg.reset===true&&(msg.dir!==-1||msg.fire)))throw Error('Invalid controls.');
  const old=inputs.get(id),seq=msg.seq;
  if(seq!==undefined&&(!Number.isSafeInteger(seq)||seq<1))throw Error('Invalid input sequence.');
  if(seq!==undefined&&old?.seq!==undefined&&(seq<old.seq||(seq===old.seq&&(msg.dir!==old.dir||msg.fire!==old.fire))))return false;
- inputs.set(id,{dir:msg.dir,fire:msg.fire,at:now,seq});return true;
+ const next={dir:msg.dir,fire:msg.fire,at:now,seq};
+ const pending=old&&now-old.at<INPUT_TTL?(old.pending??[]):[];
+ if(msg.reset===true){pending.length=0;const p=room.world.players.find(p=>p.id===id);p.pendingDir=-1;}
+ else if(!old||old.dir!==next.dir||old.fire!==next.fire)pending.push({...next});
+ // Bound queued transitions; preserve newest release if a client floods.
+ if(pending.length>4)pending.splice(0,pending.length-4);
+ inputs.set(id,{...next,pending});return true;
 }
 export function advanceRoom(room,online,inputs,now,acks){
  if(!room.world||room.world.status==='over'||!room.world.players.some(p=>online.has(p.id)))return false;
- const commands=Object.fromEntries(room.players.map(p=>{const m=inputs.get(p.id);return [p.id,online.has(p.id)&&m&&now-m.at<INPUT_TTL?m:NEUTRAL];}));
+ const commands=Object.fromEntries(room.players.map(p=>{const m=inputs.get(p.id),tank=room.world.players.find(t=>t.id===p.id);
+  if(!online.has(p.id)||!m||now-m.at>=INPUT_TTL){if(m)m.pending=[];if(tank)tank.pendingDir=-1;return [p.id,NEUTRAL];}
+  if(room.world.status!=='playing'){m.pending=[];return [p.id,NEUTRAL];}
+  while(m.pending?.length&&now-m.pending[0].at>=INPUT_TTL)m.pending.shift();
+  return [p.id,m.pending?.shift()??m];}));
  if(acks&&room.world.status==='playing')for(const [id,m] of Object.entries(commands))if(Number.isSafeInteger(m.seq)&&acks[id]?.seq!==m.seq)acks[id]={seq:m.seq,tick:room.world.tick+1};
  step(room.world,commands);return true;
 }

@@ -2,13 +2,14 @@ import { DT, NEUTRAL, predictMovement } from '../core/world.mjs';
 const MS=DT*1000, LIMIT=400;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const same=(a,b)=>a.dir===b.dir&&a.fire===b.fire;
+const sameSegment=(a,b)=>!!a&&!!b&&a.fromX===b.fromX&&a.fromY===b.fromY&&a.toX===b.toX&&a.toY===b.toY;
 // Input history is local time, not a client-supplied simulation tick. The
 // server acknowledges the first tick that consumed a sequence. Replay from
 // that time anchor, bounded to 400ms; the server remains authoritative.
 export class LocalPrediction {
  constructor(){this.corrections=0;this.reset();}
- reset(){this.history=[];this.sent=new Map();this.base=null;this.display=null;this.input=NEUTRAL;this.received=0;this.minBaseAt=-Infinity;}
- record(input,now){if(!same(input,this.input)||!this.history.length){this.input={...input};this.history.push({at:now,input:this.input});}while(this.history.length>1&&this.history[1].at<now-1200)this.history.shift();}
+ reset(){this.history=[];this.sent=new Map();this.base=null;this.display=null;this.input=NEUTRAL;this.received=0;this.minBaseAt=-Infinity;this.correction=null;}
+ record(input,now){if(!same(input,this.input)||!this.history.length){if(input.dir!==this.input.dir)this.correction=null;this.input={...input};this.history.push({at:now,input:this.input});}while(this.history.length>1&&this.history[1].at<now-1200)this.history.shift();}
  sentInput(seq,now){if(!this.sent.has(seq))this.sent.set(seq,now);while(this.sent.size>128)this.sent.delete(this.sent.keys().next().value);}
  replay(now){
   const base=this.base;if(!base)return null;
@@ -26,8 +27,8 @@ export class LocalPrediction {
  }
  receive(g,id,ack,now,rtt){
   const t=g?.players.find(p=>p.id===id);
-  if(!t||t.dead||g.status!=='playing'){this.base=this.display=null;return;}
-  const previous=this.base,old=this.replay(now);
+  if(!t||t.dead||g.status!=='playing'){this.base=this.display=null;this.correction=null;return;}
+  const previous=this.base,old=this.correct(this.replay(now),now);this.correction=null;
   const discontinuity=!previous||previous.g.stage!==g.stage||previous.g.tick>g.tick||previous.t.spawnUntil!==t.spawnUntil||previous.t.lives!==t.lives;
   if(discontinuity)this.display=null;
   // Without a usable acknowledgement, keep the previous server-tick time
@@ -43,12 +44,25 @@ export class LocalPrediction {
   const predicted=this.replay(now);
   if(!discontinuity&&old&&predicted){
    // Reconcile exactly to the replayed segment, never a free-floating offset.
-   if(Math.hypot(old.x-predicted.x,old.y-predicted.y)>.035)this.corrections++;
+   if(Math.hypot(old.x-predicted.x,old.y-predicted.y)>.035){
+    this.corrections++;
+    const m=predicted.cellMove;
+    if(sameSegment(old.cellMove,m)&&this.input.dir===m.dir){
+     const offset=old.cellMove.progress-m.progress;
+     if(Math.abs(offset)<=.18)this.correction={segment:m,offset,at:now};
+    }
+   }
   }
+ }
+ correct(t,now){
+  const c=this.correction,m=t?.cellMove;
+  if(!c||!sameSegment(m,c.segment)||this.input.dir!==m.dir||now-c.at>=80){this.correction=null;return t;}
+  const progress=clamp(m.progress+c.offset*(1-(now-c.at)/80),0,1);
+  return {...t,x:m.fromX+(m.toX-m.fromX)*progress,y:m.fromY+(m.toY-m.fromY)*progress,cellMove:{...m,progress}};
  }
  view(now,enabled=true){
   if(!enabled||!this.base||now-this.received>500)return null;
-  const t=this.replay(now);if(!t)return null;
+  const t=this.correct(this.replay(now),now);if(!t)return null;
   this.display=t;return t;
  }
 }

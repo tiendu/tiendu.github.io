@@ -52,8 +52,8 @@ test('mud slows full-cell traversal; ice permits one extra cell on release',()=>
  const g=field(),p=g.players[0];g.tiles.fill(TILE.mud);drive(g,1,10);near(p.x,6.5+PLAYER_SPEED*.65*DT*10);drive(g,-1,30);center(p);near(p.x,7.5);
  g.tiles.fill(TILE.ice);drive(g,0);drive(g,-1,40);center(p);near(p.y,4.5);
 });
-test('enemy movement also ends at cell centers, including freeze',()=>{
- const g=field();const e={id:'e',team:'enemy',kind:0,role:0,x:2.5,y:2.5,dir:2,hp:1,dead:false,cool:100,shield:0,aiDir:2,aiUntil:1e9};g.enemies=[e];step(g);assert.ok(e.cellMove);g.freeze=6;drive(g,-1,50);center(e);near(e.y,3.5);assert.equal(e.moving,false);
+test('freeze pauses a reserved traversal immediately and thaw resumes it',()=>{
+ const g=field();const e={id:'e',team:'enemy',kind:0,role:0,x:2.5,y:2.5,dir:2,hp:1,dead:false,cool:100,shield:0,aiDir:2,aiUntil:1e9};g.enemies=[e];step(g);assert.ok(e.cellMove);const y=e.y,m=structuredClone(e.cellMove);g.freeze=6;drive(g,-1,50);near(e.y,y);assert.deepEqual(e.cellMove,m);assert.equal(e.moving,false);g.freeze=0;while(e.cellMove)step(g);center(e);near(e.y,3.5);
 });
 test('online interpolation uses cardinal legs instead of a diagonal shortcut',()=>{
  const g=field(),p={x:5.5,y:5.5},t={x:5.8,y:5.7,team:'ally',dir:1};

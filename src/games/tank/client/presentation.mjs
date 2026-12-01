@@ -20,7 +20,7 @@ export function connectionStatus({ connected, joined, error, hasWorld, age }) {
 export function stageResultRows(summary){
  if(!summary)return [];
  const seconds=Math.max(0,Math.floor(summary.seconds??0));
- return [['ENEMIES',summary.killed],['HQ',summary.hq],['LIVES LOST',summary.livesLost],['TIME',`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`],['BONUS',`+${summary.bonus}`],['SCORE',summary.score]];
+ return [['ENEMIES',summary.killed],['HQ',summary.hq],['LIVES LOST',summary.livesLost],['TIME',`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`],['RECOVERED',summary.livesRecovered??0],['BONUS',`+${summary.bonus}`],['SCORE',summary.score]];
 }
 
 // Native links retain their normal open-in-new-tab and keyboard behavior.

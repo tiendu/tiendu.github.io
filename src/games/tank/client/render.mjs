@@ -1,4 +1,4 @@
-import { WIDTH, HEIGHT, TILE } from '../core/maps.mjs';
+import { WIDTH, HEIGHT, TILE, PLAYER_SPAWNS } from '../core/maps.mjs';
 import { brickMask, steelHP, terrainBlocks } from '../core/terrain.mjs';
 import { drawHQ, drawPickup, drawWreck, drawExplosion, shoreline } from './art.mjs';
 import { concealed } from '../core/tactics.mjs';
@@ -78,6 +78,10 @@ export function draw(canvas,g,me,previous=null,alpha=1,reduced=false,local=null)
  for(const [x,y] of layer.water){tile(c,TILE.water,x*SIZE,y*SIZE,g.tick);shoreline(c,g.tiles,x,y);}
  for(const b of g.bases)drawHQ(c,b,g.tick);
  for(const w of g.wrecks??[])drawWreck(c,w);
+ for(const p of g.players)if(p.dead&&p.lives>0&&g.status==='playing'){
+  const spawn=PLAYER_SPAWNS[p.seat],x=spawn.x*SIZE,y=spawn.y*SIZE;
+  c.save();c.strokeStyle=COLORS[p.seat];c.globalAlpha=.7;c.strokeRect(x-13,y-13,26,26);c.fillStyle=COLORS[p.seat];c.font='bold 10px monospace';c.textAlign='center';c.fillText(p.respawn>0?String(Math.ceil(p.respawn)):'WAIT',x,y+4);c.restore();
+ }
  let own=null;
  const prior=previous?.stage===g.stage?previous:null;
  const old=new Map([...(prior?.players??[]),...(prior?.enemies??[])].map(t=>[t.id,t]));
@@ -90,18 +94,19 @@ export function draw(canvas,g,me,previous=null,alpha=1,reduced=false,local=null)
   c.save();c.translate(x,y);c.rotate(t.dir*Math.PI/2);
   // No opaque shadow rectangle; the transparent sprite itself fits the hull.
   if((t.spawnUntil??0)>g.tick)c.globalAlpha=reduced?.7:(g.tick%4<2?.35:.85);
-  c.drawImage(sprite(t,Math.floor(t.track??0)%3,recoil),-13,-13,26,26);
+  c.drawImage(sprite(t,Math.floor(t.track??0)%3,recoil),-16,-16,32,32);
   if(t.team==='enemy'&&t.kind===3&&t.hp<4){c.fillStyle='#42382e';c.fillRect(-5,-3,3,2);if(t.hp<=2){c.fillRect(4,1,3,5);c.fillStyle='#b17f4f';c.fillRect(5,2,1,2);}if(t.hp===1){c.fillStyle='#39372e';c.fillRect(-2,4,5,3);}}
+  if(t.team==='enemy'&&g.freeze>0){c.strokeStyle='#a3e7f3';c.globalAlpha=.8;c.strokeRect(-12,-12,24,24);c.fillStyle='#bceaf2';c.fillRect(-10,-9,4,2);c.fillRect(5,8,5,2);}
   c.restore();
-  if(t.shield>0){c.strokeStyle='#d3ebeb';c.globalAlpha=.45+.25*Math.sin(g.tick);c.beginPath();c.arc(x,y,11,0,Math.PI*2);c.stroke();c.globalAlpha=1;}
+  if(t.shield>0){c.strokeStyle='#d3ebeb';c.globalAlpha=.45+.25*Math.sin(g.tick);c.beginPath();c.arc(x,y,13,0,Math.PI*2);c.stroke();c.globalAlpha=1;}
   if(t.id===me&&t.team==='ally')own={x,y,seat:t.seat};
-  if(t.team==='ally'&&t.id!==me&&!concealed(g,t)){c.fillStyle=COLORS[t.seat];c.font='bold 9px monospace';c.textAlign='center';c.fillText('P'+(t.seat+1),x,y-13);}
-  else if(t.team==='enemy'&&t.kind===3&&!concealed(g,t)){c.fillStyle='#dc9870';c.fillRect(x-9,y-13,18*t.hp/4,2);}
+  if(t.team==='ally'&&t.id!==me&&!concealed(g,t)){c.fillStyle=COLORS[t.seat];c.font='bold 9px monospace';c.textAlign='center';c.fillText('P'+(t.seat+1),x,y-16);}
+  else if(t.team==='enemy'&&t.kind===3&&!concealed(g,t)){c.fillStyle='#dc9870';c.fillRect(x-9,y-16,18*t.hp/4,2);}
  }
  c.drawImage(layer.forest,0,0);
  // A firing tank briefly emerges from camouflage; your own tank is always readable.
  for(const t of tanks)if(!t.dead&&g.tiles[Math.floor(t.y)*WIDTH+Math.floor(t.x)]===TILE.forest&&(t.id===me||!concealed(g,t))){
-  const pos=position(t);c.save();c.translate(Math.round(pos.x*SIZE),Math.round(pos.y*SIZE));c.rotate(t.dir*Math.PI/2);c.globalAlpha=t.id===me?.85:1;c.drawImage(sprite(t,Math.floor(t.track??0)%3,0),-13,-13,26,26);c.restore();
+  const pos=position(t);c.save();c.translate(Math.round(pos.x*SIZE),Math.round(pos.y*SIZE));c.rotate(t.dir*Math.PI/2);c.globalAlpha=t.id===me?.85:1;c.drawImage(sprite(t,Math.floor(t.track??0)%3,0),-16,-16,32,32);c.restore();
  }
  for(const p of g.pickups)drawPickup(c,p,g.tick,reduced);
  const oldBullets=new Map((prior?.bullets??[]).map(b=>[b.id,b]));
@@ -117,7 +122,9 @@ export function draw(canvas,g,me,previous=null,alpha=1,reduced=false,local=null)
   const r=Math.max(0,Math.min(1,1-e.ttl/(e.duration??.35))),level=e.level??0;
   c.save();c.translate(e.x*SIZE,e.y*SIZE);
   if(e.type==='blast'||e.type==='hq-blast'){drawExplosion(c,e,r,reduced);}
-  else if(e.type==='spawn'){c.globalAlpha=1-r;c.strokeStyle='#d9e5c8';c.lineWidth=1.5;c.strokeRect(-12*r,-12*r,24*r,24*r);c.strokeRect(-13,-13,26,26);}
+  else if(e.type==='spawn'){c.globalAlpha=1-r*.8;c.strokeStyle=e.team==='enemy'?'#f5a477':'#d9e5c8';c.lineWidth=1.5;c.strokeRect(-12*r,-12*r,24*r,24*r);c.strokeRect(-16,-16,32,32);}
+  else if(e.type==='bonus'){c.globalAlpha=1-r;c.fillStyle='#ffe6a0';c.font='bold 10px monospace';c.textAlign='center';c.fillText('+'+e.points,0,-10-r*12);}
+  else if(e.type==='repair'){c.globalAlpha=1-r;c.strokeStyle='#a9dc91';c.strokeRect(-15,-15,30,30);}
   else if(e.type==='pickup'){c.strokeStyle=['#efc85e','#9cd484','#83bddf','#9edbe0','#e18b70','#d2a16f'][e.kind]??'#efc85e';c.globalAlpha=1-r;c.beginPath();c.arc(0,0,7+r*15,0,Math.PI*2);c.stroke();}
   else if(e.type==='mud'){if(!reduced){c.rotate((e.dir??0)*Math.PI/2);c.globalAlpha=(1-r)*.5;c.fillStyle='#332c25';c.fillRect(-8,3,3,8);c.fillRect(5,3,3,8);c.fillStyle='#92714e';for(let i=0;i<4;i++)c.fillRect(Math.cos(i*2+e.id)*r*9,5+Math.sin(i*2+e.id)*r*6,2,2);}}
   else if(e.type==='upgrade'){c.strokeStyle='#ffe6a0';c.globalAlpha=1-r;c.lineWidth=2;c.beginPath();c.arc(0,0,9+r*12,0,Math.PI*2);c.stroke();}
@@ -130,6 +137,6 @@ export function draw(canvas,g,me,previous=null,alpha=1,reduced=false,local=null)
   }
   c.restore();
  }
- if(own){const {x,y,seat}=own;c.strokeStyle=COLORS[seat];c.lineWidth=1;c.beginPath();c.arc(x,y,11,0,Math.PI*2);c.stroke();c.font='bold 10px monospace';c.textAlign='center';c.lineWidth=2;c.strokeStyle='#101715';c.strokeText('YOU',x,y-15);c.fillStyle=COLORS[seat];c.fillText('YOU',x,y-15);c.lineWidth=1;}
+ if(own){const {x,y,seat}=own;c.strokeStyle=COLORS[seat];c.lineWidth=1;c.beginPath();c.arc(x,y,13,0,Math.PI*2);c.stroke();c.font='bold 10px monospace';c.textAlign='center';c.lineWidth=2;c.strokeStyle='#101715';c.strokeText('YOU',x,y-17);c.fillStyle=COLORS[seat];c.fillText('YOU',x,y-17);c.lineWidth=1;}
  c.restore();
 }

@@ -3,7 +3,7 @@ import { WORLD_VERSION } from '../core/maps.mjs';
 import { DurableObject } from 'cloudflare:workers';
 import { roomRouter, roomLobbyClass } from '../../shared/server/cloudflare-rooms.mjs';
 import { cleanName } from '../../shared/server/name.mjs';
-import { newRoom, joinRoom, reconcileHost, startRoom, acceptInput, advanceRoom, snapshot, restoreRoom, HZ } from './session.mjs';
+import { newRoom, joinRoom, reconcileHost, startRoom, acceptInput, advanceRoom, snapshot, restoreRoom, refreshSeats, HZ } from './session.mjs';
 export default roomRouter('/tank');
 export class TankLobby extends roomLobbyClass(DurableObject,'tank') {}
 // Active matches use an in-memory 30 Hz loop; no per-tick storage writes.
@@ -44,6 +44,7 @@ export class TankRoom extends DurableObject {
     if(!advanceRoom(this.room,online,this.inputs,now,this.acks)){this.stop();this.save().catch(()=>{});return;}
     if(this.room.world.status==='over')break;
    }
+   if(this.room.world.status==='over')refreshSeats(this.room,online,now);
    if(Math.floor(before/2)!==Math.floor(this.room.world.tick/2)||this.room.world.status==='over')this.broadcast(false);
    if(now-this.lastSaved>=2000||this.room.world.status==='over')this.save().catch(()=>{});
    if(this.room.world.status==='over')this.stop();
@@ -72,12 +73,14 @@ export class TankRoom extends DurableObject {
    if(!peer.id){
     if(msg.type!=='join')throw Error('Join first.');
     if(msg.geometry!==WORLD_VERSION){this.send(ws,{type:'error',error:'Game updated. Reload to rejoin.'});return ws.close(1008,'Game updated. Reload to rejoin.');}
+    refreshSeats(this.room,this.online(),now);
     const p=joinRoom(this.room,{...msg,name:cleanName(msg.name)},()=>crypto.randomUUID());
     for(const old of this.peers())if(old!==ws&&old.deserializeAttachment().id===p.id)old.close(1000,'Reconnected elsewhere');
     this.inputs.delete(p.id);delete this.acks[p.id];peer.id=p.id;peer.geometry=WORLD_VERSION;peer.network=msg.network===NET_VERSION?NET_VERSION:0;ws.serializeAttachment(peer);
 
     // Preserve a reserved host seat until its creator arrives.
     if(this.room.host)reconcileHost(this.room,this.online());
+    refreshSeats(this.room,this.online(),now);
     await this.save();this.send(ws,{type:'identity',you:p.id,key:p.key});this.broadcast();this.ensureLoop();return;
    }
    if(!this.room.players.some(p=>p.id===peer.id))return ws.close(1008,'Rejoin room');
@@ -99,7 +102,7 @@ export class TankRoom extends DurableObject {
    }else throw Error('Unknown action.');
   }catch(error){this.send(ws,{type:'error',error:error.message});}
  }
- async changed(){if(!this.room||this.room.expires<=Date.now())return;const online=this.online();reconcileHost(this.room,online);if(!online.size)this.stop();await this.save();this.broadcast();}
+ async changed(){if(!this.room||this.room.expires<=Date.now())return;const online=this.online();refreshSeats(this.room,online,Date.now());reconcileHost(this.room,online);if(!online.size)this.stop();await this.save();this.broadcast();}
  async webSocketClose(ws){const id=ws.deserializeAttachment()?.id;try{ws.close();}catch{}if(id&&!this.online().has(id))this.inputs.delete(id);await this.changed();}
  webSocketError(ws){try{ws.close(1011,'Connection failed');}catch{}return this.webSocketClose(ws);}
  async alarm(){this.stop();this.room=null;for(const ws of this.ctx.getWebSockets())ws.close(1001,'Room expired');await this.saving.catch(()=>{});await this.ctx.storage.deleteAll();}
