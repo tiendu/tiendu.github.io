@@ -36,7 +36,7 @@ export function terrainBlocks(g, x, y, radius) {
 
 // A narrow shell cuts the quadrant it strikes. At the central mortar seam
 // it can touch both side-by-side quadrants on the same leading face. This
-// lets a centered tank (including bots) open a full-width lane in two shots.
+// lets a centered tank open a full-width lane in two shots.
 export function hitBrick(g, n, x, y, dir, level=0) {
   const mask=brickMask(g,n);
   if (!mask) return false;

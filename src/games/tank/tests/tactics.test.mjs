@@ -4,10 +4,10 @@ import {createWorld,step,HZ} from '../core/world.mjs';
 import {cell,TILE} from '../core/maps.mjs';
 import {siegePressure,updateCamping,camperFor,visibleTo,firingLane,pressureWeights,completionBonus} from '../core/tactics.mjs';
 import {stageResultRows} from '../client/presentation.mjs';
-function field(ids=['p'],bots=0,stage=6){const g=createWorld(ids,bots,7);if(stage!==1){g.stage=stage-1;g.status='clear';g.nextIn=0;step(g);}g.tiles.fill(0);g.spawnIn=9999;return g;}
+function field(ids=['p'],stage=6){const g=createWorld(ids,7);if(stage!==1){g.stage=stage-1;g.status='clear';g.nextIn=0;step(g);}g.tiles.fill(0);g.spawnIn=9999;return g;}
 function enemy(kind=0){return {id:'enemy',team:'enemy',kind,role:0,x:8.5,y:6.5,dir:2,hp:kind===3?4:1,cool:100,shield:0,dead:false,slide:-1};}
 test('siege pressure is gradual, bounded and slower in solo; elimination is exempt',()=>{
- const solo=field(),coop=field(['p','q']),opening=field(['p'],0,1);
+ const solo=field(),coop=field(['p','q']),opening=field(['p'],1);
  for(const g of [solo,coop,opening])g.elapsed=65;
  assert.equal(siegePressure(solo).tier,0);assert.equal(siegePressure(coop).tier,1);assert.equal(siegePressure(opening).tier,0);
  solo.elapsed=9999;coop.elapsed=9999;
@@ -32,7 +32,7 @@ test('camping tracks an area, not movement; only escaping resets active camping'
 test('co-op HQ defenders are exempt from personal camping targeting; elimination never detects',()=>{
  const g=field(['p','q']),p=g.players[0],q=g.players[1];Object.assign(p,{x:g.bases[0].x,y:g.bases[0].y-3});Object.assign(q,{x:7.5,y:7.5});updateCamping(g);g.elapsed=30;updateCamping(g);
  assert.equal(p.camp,undefined);assert.ok(q.camp.active);assert.equal(camperFor(g,enemy()),q);
- const early=field(['p'],0,1);early.elapsed=999;updateCamping(early);assert.equal(early.players[0].camp,null);assert.equal(camperFor(early,enemy()),null);
+ const early=field(['p'],1);early.elapsed=999;updateCamping(early);assert.equal(early.players[0].camp,null);assert.equal(camperFor(early,enemy()),null);
 });
 test('forest conceals distant tanks until a real shot reveals them, but not nearby tanks',()=>{
  const g=field(),p=g.players[0],e=enemy();Object.assign(p,{x:4.5,y:4.5,dir:0});g.tiles[cell(4,4)]=TILE.forest;
@@ -50,7 +50,7 @@ test('ice coasts briefly then stops, and track phase follows actual movement',()
  for(let i=0;i<HZ;i++)step(g);assert.ok(p.x-x<1);const stopped=p.x,track=p.track;step(g);assert.equal(p.x,stopped);assert.equal(p.track,track);
 });
 test('stage summary is once-only and time bonus is bounded; old snapshots remain readable',()=>{
- const g=field(['p'],0,1);g.elapsed=200;assert.equal(completionBonus(g),0);g.elapsed=80;g.killed=g.rules.total;g.livesLost=2;step(g);
+ const g=field(['p'],1);g.elapsed=200;assert.equal(completionBonus(g),0);g.elapsed=80;g.killed=g.rules.total;g.livesLost=2;step(g);
  assert.equal(g.status,'clear');assert.equal(g.summary.livesLost,2);assert.equal(g.summary.killed,g.rules.total);assert.ok(g.summary.bonus<500&&g.summary.bonus>0);const score=g.score;
  step(g);assert.equal(g.score,score);assert.deepEqual(stageResultRows(g.summary)[3],['TIME','1:20']);assert.deepEqual(stageResultRows(null),[]);
 });

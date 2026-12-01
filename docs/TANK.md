@@ -3,19 +3,19 @@
 An original top-down arcade tank game inspired by Battle City. No external art,
 ROM assets, game engine, or additional npm dependencies. TANK is listed publicly
 under `/games/`. Its direct route is `/games/tank/`. This is the public beta
-(v0.9.1); online availability depends on the Worker configuration.
+(v0.9.3); online availability depends on the Worker configuration.
 
 ## Rules
 
-- Solo: one human and 0–3 optional AI teammates; no shared-device multiplayer.
-  Online rooms require 2–4 humans, with optional bots in remaining seats.
+- Solo: exactly one human, no AI teammates or shared-device multiplayer.
+  Online rooms require 2–4 connected humans; unused seats stay empty.
 - Stage 1–5: clear the finite enemy quota. Stage 6–10: destroy the enemy HQ.
 - Stage 11 onward: seeded procedural maps; stage 21 adds a second enemy HQ,
   stage 41 adds a third. Enemy HQs continuously spawn enemies up to the global
   active cap. Destroying a HQ stops its own spawns; destroying all clears the stage.
 - Protect the allied HQ and at least one human tank with lives remaining.
-  Friendly shots pass through teammates; human shots can damage the allied HQ,
-  but allied bots cannot damage it. Lives and upgrades carry across stages;
+  Friendly shots pass through teammates but can damage the allied HQ.
+  Lives and upgrades carry across stages;
   dying loses one upgrade rank, rather than resetting the cannon. Clearing a
   stage restores one life per seat up to its starting allowance (and can revive
   an eliminated teammate).
@@ -99,7 +99,7 @@ crossing solid terrain. No opaque tank background rectangle is drawn.
 
 ## Difficulty progression
 
-Solo starts with five lives, online humans with four, and bots with three.
+Solo starts with five lives, online players with four.
 Every stage resets the allied HQ to its stage-specific health: solo has three
 HP through Stage 3 and two thereafter; co-op has two through Stage 5 and one
 thereafter. Spawn protection is longer in the opening stages. The first enemy
@@ -115,8 +115,7 @@ appears after three seconds in Stages 1–5.
 | 6+ | Siege (quota is a reward limit) | Grows to 6 | Falls to 1.65s | Gradual composition changes |
 
 The roster stays fixed throughout a run. Each extra human adds six enemies to
-the quota and one to the concurrent cap; each bot adds two to the quota and
-every two bots add one concurrent enemy. Spawn intervals shorten modestly with
+the quota and one to the concurrent cap. Spawn intervals shorten modestly with
 larger teams. Enemy movement and firing become faster as stages increase, but
 are bounded; siege pressure can shorten the interval by at most another 20%.
 No time-based reinforcement acceleration occurs during elimination stages.
@@ -213,7 +212,7 @@ cd multiplayer && npm run check:tank
 The game tests cover deterministic layout generation, stage transitions, continuous
 spawning, quadrant collision and projectile damage, bridge connectivity, mud,
 scoring, lives and room admission/input rules.
-Manual smoke test: solo with 0–3 bots, touch and gamepad; then an
+Manual smoke test: solo with keyboard, touch and gamepad; then an
 online 2–4 player match, host-only start, rejoin, host migration, stale inputs,
 base destruction and game-over replay.
 
@@ -233,9 +232,8 @@ base destruction and game-over replay.
   Mud leaves fading cosmetic tracks; water and bridges have clearer edges.
 - Grunts pressure the HQ (opening-stage role variation is retained), scouts seek
   flank positions, gunners use clear cardinal firing lanes at range, and heavies
-  advance through brick cover. During siege, the first allied bot guards the HQ,
-  the second intercepts enemies, and the third attacks enemy HQs. These are
-  heuristic roles, not a guarantee of optimal routes or coordinated tactics.
+  advance through brick cover. These enemy roles are heuristic, not a guarantee
+  of optimal routes or coordinated tactics. Allied tanks are all human-controlled.
 
 ### Anti-camping and stage results
 
@@ -284,45 +282,45 @@ expanding room capacity; the local simulation tests do not establish Cloudflare 
   The first ten maps are redesigned, later maps retain the six seeded themes,
   and siege stages still support up to three enemy HQs. River maps retain two
   bridge crossings. The first human spawns closer to the allied HQ.
-- Human movement is strictly cardinal. A perpendicular input while moving can
-  buffer a turn for at most 0.3 seconds. Only if a nearby wall blocks the turn
-  and a verified opening lies ahead along the old heading can the tank keep
-  moving along that heading (at most half a tile toward a lane center). The
-  requested turn then takes over. Release/reversal cancels assistance. There
-  is no sideways correction while standing still or against a continuous wall.
-  AI retains its grid-navigation centering; mud and ice are unchanged.
+- Human movement is strictly cardinal. There is no lane centering, buffered
+  turn, corner assistance, or continuation of the previous heading when a
+  requested turn is blocked. The tank stops at the obstacle and faces the
+  requested direction; manually align with a narrow opening to enter it.
+  Enemy AI retains grid-navigation centering; mud and intentional ice coast remain.
 - Solo and online rendering interpolate tank positions and surviving projectiles;
   tank interpolation checks terrain and uses cardinal legs. Solo physics and
   Worker physics stay at 30 Hz. Online sends changed controls promptly with a
-  rate limit and refreshes held commands every 65 ms. No client prediction yet.
+  rate limit and refreshes held commands every 65 ms. See Real-time networking.
 - Normal player speed is 3 tiles/s. Enemy speeds are 88% of the previous tuning,
   cooldowns 112%, late solo cap six, all-roster cap ten, pressure cap twelve.
   Opening quotas, enemy composition and life recovery are unchanged.
 - Mobile uses a compact unified HUD (including HQ health and pause), square
   edge-to-edge arena where space permits, and larger independent touch targets.
   Settings and leave controls are visible when the local menu is opened.
-- Geometry version 2 is required in WebSocket joins and state snapshots. The
-  Worker returns old 21 × 19 checkpoints to the lobby, preserving codes, host
-  and reconnect identities while incrementing the round. Clients with an old
-  build must reload; deploy both frontend and Worker together. No database or
-  Durable Object binding migration is required. Old high scores remain in
-  storage; the compact arena uses new versioned keys.
+- The world compatibility version (currently 3) is required in WebSocket
+  joins and state snapshots. The Worker returns incompatible checkpoints to the
+  lobby, preserving codes, host and reconnect identities while incrementing
+  the round. Clients with an old build must reload; deploy both frontend and
+  Worker together. No database or Durable Object binding migration is required.
+  Old high scores remain in storage under their existing versioned keys.
 
 Run root checks/build and the multiplayer Worker checks before deployment.
 Keep the five-room cap while testing real devices and observing Cloudflare usage.
 
 ## Real-time networking (v0.9.2)
 
-- Network version 1 is negotiated separately from arena geometry. Older clients
-  receive full snapshots; new clients can still play against the old Worker
-  without prediction or network diagnostics. Deploy the Worker and site together
-  for the new features. No room storage migration is required.
+- Network version 1 is negotiated separately from world compatibility. Clients
+  with the current world version but without delta support receive full
+  snapshots. Deploy the Worker and site together. No room storage migration is
+  required.
 - The server still owns every hit, projectile, pickup, score and collision.
   The local client predicts only its own tank movement, using shared collision
   logic and at most 400ms of timestamped input history. Changed commands carry a
   sequence; the server acknowledges the first simulation tick that uses it.
-  Small position errors blend over 90ms if the correction path is clear;
-  larger errors, respawns and stage changes snap to authoritative state.
+  Only small same-axis errors blend over 90ms while moving in the same
+  direction and if the correction path is clear. A direction change or release
+  cancels blending; perpendicular or larger errors, respawns and stage changes
+  snap to the reconciled state.
   Prediction stops after 500ms without a snapshot. A ready cannon gives local
   audiovisual feedback on the initial fire press; actual shells and damage
   always come from the server. Remote tanks remain interpolated.
@@ -341,3 +339,24 @@ Keep the five-room cap while testing real devices and observing Cloudflare usage
   Keep the five-room cap until actual latency, usage and multi-device play
   have been measured. This release does not introduce binary transport or
   rollback combat; high latency can still delay damage and other players.
+
+## Direct controls and human-only co-op (v0.9.3)
+
+- Removed allied AI from the engine, UI, room start and difficulty rules. Enemy
+  AI, all maps, tank upgrades, solo quotas and human-only co-op scaling remain.
+  A legacy start request with a nonzero bot count is rejected.
+- No automatic corner assistance for human tanks. Normal terrain stops on
+  release; a blocked turn stops rather than continuing in the previous direction.
+  Ice retains a short coast, integrated consistently across fractional prediction
+  steps. Mud retains its existing speed multiplier.
+- Touch hysteresis is narrower; physical D-pad directions take precedence over
+  analog input, and active keyboard/touch directions take precedence over a
+  gamepad. Local facing updates promptly between simulation ticks; prediction
+  does not smoothly blend across axes or continue a correction after a direction
+  change. Large authoritative corrections can still be visible.
+- World compatibility version 3 requires a matching site and Worker. Existing
+  version 2 matches (even human-only matches) return to the lobby on recovery,
+  preserving room identities. Reload older clients. New solo scores use a fresh
+  versioned key; old scores are not deleted.
+- `npm run test:tank` includes blocked-turn, prediction, ice and human-only room
+  regression tests. Live multiplayer and physical controls still need testing.

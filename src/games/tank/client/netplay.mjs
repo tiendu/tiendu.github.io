@@ -1,4 +1,4 @@
-import { DT, NEUTRAL, predictMovement, movementPositionClear } from '../core/world.mjs';
+import { DT, NEUTRAL, predictMovement, movementPositionClear, DIRS } from '../core/world.mjs';
 const MS=DT*1000, LIMIT=400;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const same=(a,b)=>a.dir===b.dir&&a.fire===b.fire;
@@ -7,8 +7,8 @@ const same=(a,b)=>a.dir===b.dir&&a.fire===b.fire;
 // that time anchor, bounded to 400ms; the server remains authoritative.
 export class LocalPrediction {
  constructor(){this.corrections=0;this.reset();}
- reset(){this.history=[];this.sent=new Map();this.base=null;this.display=null;this.offset=null;this.input=NEUTRAL;this.received=0;}
- record(input,now){if(!same(input,this.input)||!this.history.length){this.input={...input};this.history.push({at:now,input:this.input});}while(this.history.length>1&&this.history[1].at<now-1200)this.history.shift();}
+ reset(){this.history=[];this.sent=new Map();this.base=null;this.display=null;this.offset=null;this.input=NEUTRAL;this.received=0;this.minBaseAt=-Infinity;}
+ record(input,now){if(!same(input,this.input)||!this.history.length){if(input.dir!==this.input.dir)this.offset=null;this.input={...input};this.history.push({at:now,input:this.input});}while(this.history.length>1&&this.history[1].at<now-1200)this.history.shift();}
  sentInput(seq,now){if(!this.sent.has(seq))this.sent.set(seq,now);while(this.sent.size>128)this.sent.delete(this.sent.keys().next().value);}
  replay(now){
   const base=this.base;if(!base)return null;
@@ -30,19 +30,31 @@ export class LocalPrediction {
   const previous=this.base,old=this.replay(now);
   const discontinuity=!previous||previous.g.stage!==g.stage||previous.g.tick>g.tick||previous.t.spawnUntil!==t.spawnUntil||previous.t.lives!==t.lives;
   if(discontinuity){this.offset=null;this.display=null;}
-  let at=now-clamp(rtt??100,0,LIMIT);
+  // Without a usable acknowledgement, keep the previous server-tick time
+  // anchor instead of injecting arrival jitter into movement every snapshot.
+  let at=previous?previous.at+(g.tick-previous.g.tick)*MS:now-clamp((rtt??100)/2,0,LIMIT);
   const sent=this.sent.get(ack?.seq);
   if(sent!==undefined&&Number.isSafeInteger(ack.tick)&&ack.tick<=g.tick){
    // First applied command tick corresponds approximately to its local send.
    at=sent+(g.tick-ack.tick+1)*MS;
   }
-  if(discontinuity)at=now;
-  this.base={g,t,at:clamp(at,now-LIMIT,now)};this.received=now;
+  if(discontinuity){at=now;this.minBaseAt=now;}
+  this.base={g,t,at:clamp(at,Math.max(now-LIMIT,this.minBaseAt),now)};this.received=now;
   const predicted=this.replay(now);
   if(!discontinuity&&old&&predicted){
    const fade=this.offset?Math.max(0,1-(now-this.offset.at)/90):0;
    const dx=old.x+(this.offset?.dx??0)*fade-predicted.x,dy=old.y+(this.offset?.dy??0)*fade-predicted.y,error=Math.hypot(dx,dy);
-   if(error>.035){this.corrections++;this.offset=error<.28?{dx,dy,at:now}:null;}else this.offset=null;
+   this.offset=null;
+   if(error>.035){
+    this.corrections++;
+    // Never blend perpendicular corrections, after releasing, or into a wall.
+    // A small same-axis error can fade only while actually driving that way.
+    const dir=this.input.dir;
+    if(dir>=0&&predicted.moving&&old.dir===dir&&predicted.dir===dir){
+     const [vx,vy]=DIRS[dir],along=dx*vx+dy*vy,cross=dx*vy-dy*vx;
+     if(Math.abs(cross)<.01&&Math.abs(along)<.10)this.offset={dx:vx*along,dy:vy*along,at:now,dir};
+    }
+   }
   }
  }
  view(now,enabled=true){
@@ -50,8 +62,10 @@ export class LocalPrediction {
   const t=this.replay(now);if(!t)return null;
   if(this.offset){
    const fade=Math.max(0,1-(now-this.offset.at)/90),x=t.x+this.offset.dx*fade,y=t.y+this.offset.dy*fade;
-   if(fade&&[.25,.5,.75,1].every(f=>movementPositionClear(this.base.g,t,t.x+(x-t.x)*f,t.y+(y-t.y)*f))){t.x=x;t.y=y;}else this.offset=null;
+   if(fade&&this.input.dir===this.offset.dir&&t.moving&&[.25,.5,.75,1].every(f=>movementPositionClear(this.base.g,t,t.x+(x-t.x)*f,t.y+(y-t.y)*f))){t.x=x;t.y=y;}else this.offset=null;
   }
+  // Show the requested facing immediately, even before the next predicted step.
+  if(this.input.dir>=0)t.dir=this.input.dir;
   this.display=t;return t;
  }
 }

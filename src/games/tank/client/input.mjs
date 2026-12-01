@@ -14,7 +14,7 @@ export function joystickDirection(rect, x, y, previous = -1) {
   if (Math.hypot(dx, dy) < .15) return -1;
   const ax = Math.abs(dx), ay = Math.abs(dy);
   const horizontal = dx > 0 ? 1 : 3, vertical = dy > 0 ? 2 : 0;
-  if (Math.abs(ax - ay) < Math.hypot(dx, dy) * .23 && (previous === horizontal || previous === vertical)) return previous;
+  if (Math.abs(ax - ay) < Math.hypot(dx, dy) * .12 && (previous === horizontal || previous === vertical)) return previous;
   return ax > ay ? horizontal : vertical;
 }
 
@@ -29,7 +29,7 @@ export function createControls(root, active, { haptics = () => false, onReset = 
   const pad = root.querySelector('[data-joystick]');
   const fireButton = root.querySelector('[data-control="fire"]');
   const buttons = [...root.querySelectorAll('[data-control]')];
-  let order = 0, padPointer = null, firePointer = null, gamepadNeedsNeutral = false;
+  let order = 0, padPointer = null, firePointer = null, gamepadNeedsNeutral = false, gamepadDir = -1;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   function feedback() {
@@ -54,7 +54,7 @@ export function createControls(root, active, { haptics = () => false, onReset = 
   function reset() {
     const p = padPointer, f = firePointer;
     padPointer = firePointer = null;
-    keys.clear(); presses.clear(); gamepadNeedsNeutral = true; feedback();
+    keys.clear(); presses.clear(); gamepadNeedsNeutral = true; gamepadDir = -1; feedback();
     onReset();
     releaseCapture(pad, p); releaseCapture(fireButton, f);
   }
@@ -137,16 +137,18 @@ export function createControls(root, active, { haptics = () => false, onReset = 
     let gamepad;
     try { gamepad = Array.from(navigator.getGamepads?.() ?? []).find(Boolean); } catch { /* Optional. */ }
     if (gamepad) {
-      let x = gamepad.axes[0] ?? 0, y = gamepad.axes[1] ?? 0;
-      if (gamepad.buttons[12]?.pressed) y = -1;
-      if (gamepad.buttons[13]?.pressed) y = 1;
-      if (gamepad.buttons[14]?.pressed) x = -1;
-      if (gamepad.buttons[15]?.pressed) x = 1;
-      const moving = Math.max(Math.abs(x), Math.abs(y)) > .35;
-      const shooting = !!(gamepad.buttons[0]?.pressed || gamepad.buttons[7]?.pressed);
-      if (!moving && !shooting) gamepadNeedsNeutral = false;
-      if (!gamepadNeedsNeutral) {
-        if (moving) dir = Math.abs(x) > Math.abs(y) ? x > 0 ? 1 : 3 : y > 0 ? 2 : 0;
+      const dpad=[12,15,13,14].map(i=>!!gamepad.buttons[i]?.pressed);
+      const x=gamepad.axes[0]??0,y=gamepad.axes[1]??0;
+      const digital=dpad.some(Boolean);
+      const moving=digital||Math.hypot(x,y)>.35;
+      const shooting=!!(gamepad.buttons[0]?.pressed||gamepad.buttons[7]?.pressed);
+      if(!moving&&!shooting)gamepadNeedsNeutral=false;
+      if(!gamepadNeedsNeutral){
+        // Digital controls take precedence over a noisy analog stick. Do not
+        // override an actively held keyboard or touch direction either.
+        gamepadDir=digital?(dpad[gamepadDir]?gamepadDir:dpad.indexOf(true)):
+          moving?joystickDirection({left:-1,top:-1,width:2,height:2},x,y,gamepadDir):-1;
+        if(dir<0)dir=gamepadDir;
         fire ||= shooting;
       }
     }

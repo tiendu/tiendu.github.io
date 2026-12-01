@@ -26,12 +26,11 @@ test('continuous solid wall stops at its surface without sideways drift',()=>{
  const g=field(),p=g.players[0];for(let y=0;y<HEIGHT;y++)g.tiles[cell(7,y)]=TILE.steel;
  drive(g,1,40);near(p.x,7-R,0.0001);near(p.y,6.71);assert.equal(terrainBlocks(g,p.x,p.y,R),false);
 });
-test('buffered early turn follows the previous heading only toward a clear opening',()=>{
+test('an early blocked turn stops rather than continuing the old heading',()=>{
  const g=field(),p=g.players[0];Object.assign(p,{x:6.56,y:6.87});
  g.tiles[cell(7,7)]=TILE.brick;g.tiles[cell(7,5)]=TILE.brick;
- drive(g,0);const start={x:p.x,y:p.y};
- for(let i=0;i<20;i++){const {x,y}=p;drive(g,1);assert.ok(Math.abs(p.x-x)+Math.abs(p.y-y)<=PLAYER_SPEED*DT+1e-8);assert.ok(Math.abs(p.x-x)<1e-8||Math.abs(p.y-y)<1e-8);assert.equal(terrainBlocks(g,p.x,p.y,R),false);}
- assert.ok(p.x>8);assert.ok(Math.abs(p.y-6.5)<=.16+1e-8);assert.ok(start.y-p.y>0&&start.y-p.y<=.5+1e-8);
+ drive(g,0);const y=p.y;drive(g,1,20);near(p.y,y);near(p.x,7-R,.0001);assert.equal(p.dir,1);
+ drive(g,0,3);assert.ok(p.y<y);const aligned=p.y;drive(g,1,15);assert.ok(p.x>7);near(p.y,aligned);
 });
 test('stationary tank never receives unsolicited sideways assistance',()=>{
  const g=field(),p=g.players[0];Object.assign(p,{x:6.56,y:6.9});g.tiles[cell(7,7)]=TILE.brick;
@@ -58,12 +57,10 @@ test('online human interpolation uses cardinal legs instead of a diagonal shortc
  near(tankPosition(g,t,p,1).x,t.x);near(tankPosition(g,t,p,1).y,t.y);
 });
 
-test('buffered turn is cancelled by release or reversal, without residual drift',()=>{
+test('release and reversal never retain previous heading',()=>{
  for(const next of [-1,3]){
-  const g=field(),p=g.players[0];Object.assign(p,{x:6.56,y:6.87});
-  g.tiles[cell(7,7)]=TILE.brick;g.tiles[cell(7,5)]=TILE.brick;
-  drive(g,0);drive(g,1);const y=p.y,x=p.x;assert.ok(p.turn);
-  drive(g,next,3);near(p.y,y);assert.equal(p.turn,null);
+  const g=field(),p=g.players[0];Object.assign(p,{x:6.56,y:6.87});g.tiles[cell(7,7)]=TILE.brick;
+  drive(g,0);drive(g,1);const {x,y}=p;drive(g,next,3);near(p.y,y);
   if(next===-1)near(p.x,x);else assert.ok(p.x<x);
  }
 });

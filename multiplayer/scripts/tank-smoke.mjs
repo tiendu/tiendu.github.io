@@ -20,14 +20,15 @@ try{
  const a=connect(room,'Alpha',{token}),ai=await a.wait(m=>m.type==='identity');
  const b=connect(room,'Bravo',{legacy:true}),bi=await b.wait(m=>m.type==='identity');
  await a.wait(m=>m.type==='state'&&m.players.filter(p=>p.online).length===2);
- b.send({type:'start',bots:0});await b.wait(m=>m.type==='error'&&/host/i.test(m.error));
- a.send({type:'start',bots:2});const first=await a.wait(m=>m.type==='state'&&m.world?.players.length===4);assert.ok(compatibleWorld(first.world));assert.equal(first.geometry,WORLD_VERSION);assert.equal(first.host,ai.you);assert.ok(!JSON.stringify(first).includes(ai.key));
+ b.send({type:'start'});await b.wait(m=>m.type==='error'&&/host/i.test(m.error));
+ a.send({type:'start',bots:2});await a.wait(m=>m.type==='error'&&/AI teammates/i.test(m.error));
+ a.send({type:'start'});const first=await a.wait(m=>m.type==='state'&&m.world?.players.length===2);assert.ok(compatibleWorld(first.world));assert.equal(first.geometry,WORLD_VERSION);assert.equal(first.host,ai.you);assert.ok(!JSON.stringify(first).includes(ai.key));
  assert.equal(first.network,NET_VERSION);a.send({type:'ping',n:42});await a.wait(m=>m.type==='pong'&&m.n===42);
  const y=first.world.players.find(p=>p.id===ai.you).y;
  const moving=setInterval(()=>a.send({type:'input',round:first.round,seq:1,dir:0,fire:false}),65);
  try{const moved=await a.wait(m=>m.type==='state'&&m.world?.players.find(p=>p.id===ai.you)?.y<y-.2);assert.equal(moved.acks[ai.you].seq,1);assert.ok(a.deltas>0);await b.wait(m=>m.type==='state'&&m.world?.players.find(p=>p.id===ai.you)?.y<y-.2);assert.equal(b.deltas,0);}finally{clearInterval(moving);}
  a.send({type:'resync'});await a.wait(m=>m.type==='state'&&m.network===NET_VERSION&&m.world);
  a.ws.close(1000,'Test reconnect');await b.wait(m=>m.type==='state'&&m.host===bi.you&&m.players.some(p=>p.id===ai.you&&!p.online));
- const c=connect(room,'Alpha',{key:ai.key});const ci=await c.wait(m=>m.type==='identity');assert.equal(ci.you,ai.you);const after=await c.wait(m=>m.type==='state'&&m.world?.players.length===4);assert.equal(after.round,first.round);assert.equal(after.host,bi.you);
- console.log('TANK Worker smoke passed: room creation, host-only start, 4 tanks, movement, delta sync, acknowledgements, ping, legacy client, host migration, reconnect.');
+ const c=connect(room,'Alpha',{key:ai.key});const ci=await c.wait(m=>m.type==='identity');assert.equal(ci.you,ai.you);const after=await c.wait(m=>m.type==='state'&&m.world?.players.length===2);assert.equal(after.round,first.round);assert.equal(after.host,bi.you);
+ console.log('TANK Worker smoke passed: room creation, host-only start, 2 human tanks, rejected bot request, movement, delta sync, acknowledgements, ping, legacy client, host migration, reconnect.');
 }finally{for(const ws of sockets)ws.terminate();}

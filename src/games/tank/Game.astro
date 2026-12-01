@@ -18,7 +18,6 @@ import './tank.css';
     <p>Protect your headquarters. Clear the first five stages, then destroy enemy headquarters to stop their reinforcements.</p>
     <div class="tank-panel">
       <h2>SOLO</h2><small data-best></small>
-      <label>AI teammates <select data-bots><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
       <button type="button" data-solo>START GAME</button>
     </div>
     <div class="tank-panel">
@@ -31,7 +30,7 @@ import './tank.css';
   </section>
   <section data-room-panel hidden class="tank-panel">
     <h2 data-room-code>ROOM</h2><ul data-crew></ul>
-    <div class="tank-actions"><button type="button" data-invite>COPY INVITE</button><label>AI teammates <input type="number" data-room-bots min="0" max="2" value="0" /></label><button type="button" data-start hidden>START GAME</button></div>
+    <div class="tank-actions"><button type="button" data-invite>COPY INVITE</button><button type="button" data-start hidden>START GAME</button></div>
   </section>
   <p data-status class="tank-status" role="status"></p>
   <section data-game class="tank-game" hidden>
@@ -56,7 +55,7 @@ import './tank.css';
     <button type="button" data-replay hidden>PLAY AGAIN</button>
   </section>
   <details class="tank-help"><summary>Controls &amp; power-ups</summary>
-    <p>WASD or arrows + Space. Gamepad: D-pad or left stick + A / right trigger. Touch: drag the joystick in four directions and hold FIRE. Solo is one human with optional AI teammates. Human co-op is online only.</p>
+    <p>WASD or arrows + Space. Gamepad: D-pad or left stick + A / right trigger. Touch: drag the joystick in four directions and hold FIRE. Solo is one player. Online co-op supports two to four human players.</p>
     <p>Gold star: upgrade · Green cross: extra life · Blue shield: protection · Snowflake: freeze · Bomb: clear enemies · Brick: rebuild HQ walls. Avoid shooting your own HQ. Steel requires a fully upgraded cannon.</p>
     <p>Stages 1–5: clear enemies. Stages 6+: destroy enemy HQ. Siege reinforcements intensify when enemy HQs take no damage; attack them to reduce pressure. Stages 11+: generated maps. Stages 21+: multiple enemy HQs.</p>
   </details>

@@ -15,7 +15,7 @@ function clearSegment(g,a,b){
 export function tankPosition(g,t,p,alpha){
  if(!p||p.dead||Math.hypot(p.x-t.x,p.y-t.y)>=1)return t;
  const dx=t.x-p.x,dy=t.y-p.y,a=Math.max(0,Math.min(1,alpha));
- if(t.team==='ally'&&!t.bot&&Math.abs(dx)>1e-9&&Math.abs(dy)>1e-9){
+ if(t.team==='ally'&&Math.abs(dx)>1e-9&&Math.abs(dy)>1e-9){
   // Latest facing is the best available hint for the final leg. Intermediate
   // inputs are not in snapshots, so snap to the authoritative position if unsafe.
   const horizontal=t.dir===1||t.dir===3;
@@ -95,7 +95,7 @@ export function draw(canvas,g,me,previous=null,alpha=1,reduced=false,local=null)
   c.restore();
   if(t.shield>0){c.strokeStyle='#d3ebeb';c.globalAlpha=.45+.25*Math.sin(g.tick);c.beginPath();c.arc(x,y,11,0,Math.PI*2);c.stroke();c.globalAlpha=1;}
   if(t.id===me&&t.team==='ally')own={x,y,seat:t.seat};
-  if(t.team==='ally'&&t.id!==me&&!concealed(g,t)){c.fillStyle=COLORS[t.seat];c.font='bold 9px monospace';c.textAlign='center';c.fillText(t.bot?'BOT':'P'+(t.seat+1),x,y-13);}
+  if(t.team==='ally'&&t.id!==me&&!concealed(g,t)){c.fillStyle=COLORS[t.seat];c.font='bold 9px monospace';c.textAlign='center';c.fillText('P'+(t.seat+1),x,y-13);}
   else if(t.team==='enemy'&&t.kind===3&&!concealed(g,t)){c.fillStyle='#dc9870';c.fillRect(x-9,y-13,18*t.hp/4,2);}
  }
  c.drawImage(layer.forest,0,0);

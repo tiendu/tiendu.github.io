@@ -2,10 +2,10 @@ import { compatibleWorld, WORLD_VERSION } from '../core/maps.mjs';
 import { createWorld, step, HZ, validInput, NEUTRAL } from '../core/world.mjs';
 export const INPUT_TTL=350;
 export function newRoom({room,id,token,expires}) {return {room,id,token,expires,host:null,hostClaimed:false,players:[],world:null,round:0};}
-// Old arena indices cannot be interpreted under the compact geometry.
+// Old geometry or movement rules cannot be replayed by this build.
 // Preserve room codes and reconnect keys, but return an incompatible match to its lobby.
 export function restoreRoom(room){
- if(room?.world&&!compatibleWorld(room.world)){room.world=null;room.round++;}
+ if(room?.world&&(!compatibleWorld(room.world)||room.world.players.some(p=>p.bot))){room.world=null;room.round++;}
  return room;
 }
 export function joinRoom(room,{name,key,token},uuid){
@@ -20,13 +20,12 @@ export function joinRoom(room,{name,key,token},uuid){
  return p;
 }
 export function reconcileHost(room,online){if(room.hostClaimed&&!online.has(room.host))room.host=room.players.find(p=>online.has(p.id))?.id??null;}
-export function startRoom(room,id,online,bots,seed){
+export function startRoom(room,id,online,seed){
  if(room.host!==id)throw Error('Only the host can start.');
  if(room.world&&room.world.status!=='over')throw Error('Match already running.');
  const seats=room.players.filter(p=>online.has(p.id));
  if(seats.length<2)throw Error('Need two connected players.');
- if(!Number.isInteger(bots)||bots<0||bots+seats.length>4)throw Error('Maximum four tanks.');
- room.players=seats;room.world=createWorld(seats.map(p=>p.id),bots,seed);room.round++;
+ room.players=seats;room.world=createWorld(seats.map(p=>p.id),seed);room.round++;
 }
 export function acceptInput(room,id,msg,now,inputs){
  if(msg.round!==room.round||!room.world||room.world.status==='over'||!room.world.players.some(p=>p.id===id))return false;

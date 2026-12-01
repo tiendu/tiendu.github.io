@@ -89,7 +89,8 @@ export class TankRoom extends DurableObject {
    }
    if(msg.type==='input'){acceptInput(this.room,peer.id,msg,now,this.inputs);this.ensureLoop();return;}
    if(msg.type==='start'){
-    startRoom(this.room,peer.id,this.online(),msg.bots,crypto.getRandomValues(new Uint32Array(1))[0]);this.inputs.clear();this.acks=Object.create(null);await this.save();this.broadcast();this.ensureLoop();
+    if(msg.bots!==undefined&&msg.bots!==0)throw Error('AI teammates are no longer supported.');
+    startRoom(this.room,peer.id,this.online(),crypto.getRandomValues(new Uint32Array(1))[0]);this.inputs.clear();this.acks=Object.create(null);await this.save();this.broadcast();this.ensureLoop();
    }else if(msg.type==='leave'){
     this.inputs.delete(peer.id);delete this.acks[peer.id];
     // Preserve the seat during a match; a disconnected tank receives neutral input.

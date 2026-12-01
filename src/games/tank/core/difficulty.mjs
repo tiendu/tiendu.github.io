@@ -13,8 +13,8 @@ const compositions = [
  [60,20,15,5], [50,20,20,10],
 ];
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
-export function startingLives(humans,bot=false){return bot?3:humans===1?5:4;}
-export function stageRules(stage,humans,bots=0){
+export function startingLives(humans){return humans===1?5:4;}
+export function stageRules(stage,humans){
  const late=Math.max(0,stage-6), extra=humans-1;
  const [quota,active,interval,speed,fire]=opening[stage-1]??[
   Math.min(36,20+Math.floor(late/3)*2),
@@ -23,13 +23,12 @@ export function stageRules(stage,humans,bots=0){
   Math.min(1.12,.96+late*.006),
   Math.max(1,1.45-late*.016),
  ];
- // Bots contribute only a fraction of a human seat; bringing help is worthwhile.
  const heavy=Math.min(35,10+Math.floor(late/2)), scout=20+Math.min(5,Math.floor(late/4)), gunner=20+Math.min(10,Math.floor(late/3));
  return {
   objective:stage<6?'elimination':'siege',
-  total:quota+extra*6+bots*2,
-  cap:Math.min(10,active+extra+Math.floor(bots/2)),
-  interval:Math.max(1.25,interval*(1-.08*extra-.025*bots)),
+  total:quota+extra*6,
+  cap:Math.min(10,active+extra),
+  interval:Math.max(1.25,interval*(1-.08*extra)),
   enemyWeights:compositions[stage-1]??[100-heavy-scout-gunner,scout,gunner,heavy],
   enemySpeed:speed*.88, enemyFire:fire*1.12,
   firstSpawn:stage<=5?3:2,

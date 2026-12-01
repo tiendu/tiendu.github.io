@@ -8,7 +8,7 @@ export function visibleTo(g,observer,target){return !concealed(g,target)||dist(o
 // Progress is team-wide. It is never a damage or score penalty for an individual.
 export function siegePressure(g){
  if(g.rules.objective!=='siege')return {tier:0,fire:1,interval:1,extra:0};
- const humans=g.players.filter(p=>!p.bot).length;
+ const humans=g.players.length;
  const delay=humans===1?75:60;
  const tier=Math.min(4,Math.floor(Math.max(0,g.elapsed-(g.lastHQProgress??g.elapsed))/delay));
  return {tier,fire:1-tier*(humans===1?.045:.065),interval:1-tier*(humans===1?.06:.085),extra:tier>=3?(humans===1?1:tier-1):0};
@@ -16,7 +16,7 @@ export function siegePressure(g){
 export function noteHQProgress(g){g.lastHQProgress=g.elapsed;g.pressure=0;}
 export function updateCamping(g){
  if(g.rules.objective!=='siege')return;
- const humans=g.players.filter(p=>!p.bot),solo=humans.length===1;
+ const humans=g.players,solo=humans.length===1;
  for(const p of humans){
   if(p.dead){delete p.camp;continue;}
   // A co-op defender beside the allied HQ is legitimate, even if the team stalls.
@@ -28,7 +28,7 @@ export function updateCamping(g){
 }
 export function camperFor(g,t){
  if(g.rules.objective!=='siege')return null;
- return nearest(t,g.players.filter(p=>!p.bot&&!p.dead&&p.camp?.active&&visibleTo(g,t,p)));
+ return nearest(t,g.players.filter(p=>!p.dead&&p.camp?.active&&visibleTo(g,t,p)));
 }
 // Firing lanes use the exact cardinal line, not diagonal proximity.
 export function firingLane(g,from,to,max=8){

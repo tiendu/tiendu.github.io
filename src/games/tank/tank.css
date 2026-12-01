@@ -12,7 +12,6 @@
 .tank button,.tank select,.tank input { font: inherit; color: inherit; background: transparent; border: 1px solid #8889; border-radius: 3px; padding: .45rem .6rem; }
 .tank select,.tank input { max-width: 100%; min-width: 0; }
 .tank input[data-name],.tank input[data-code] { width: 9rem; }
-.tank input[data-room-bots] { width: 4rem; }
 .tank button { cursor: pointer; }
 .tank button:disabled { opacity: .45; cursor: not-allowed; }
 .tank button:hover:not(:disabled),.tank button:focus-visible { border-color: #bd9e5b; }
