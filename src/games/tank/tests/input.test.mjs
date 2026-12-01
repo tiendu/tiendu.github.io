@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { joystickDirection, shouldSendInput, installGestureGuard } from '../client/input.mjs';
+import { dpadDirection, joystickDirection, shouldSendInput, installGestureGuard } from '../client/input.mjs';
 import { stageAnnouncement, connectionStatus, readPreferences } from '../client/presentation.mjs';
 const rect = { left: 20, top: 40, width: 100, height: 100 };
 test('joystick snaps in four directions; center has radial dead zone', () => {
@@ -67,4 +67,15 @@ test('gesture guard cancels Safari zoom only during active gameplay', () => {
  attrs.delete('data-menu-open');
  attrs.delete('data-playing');
  assert.equal(cancelled('gesturestart'), false);
+});
+
+
+test('digital cross maps only the four arms, with no analog drift',()=>{
+ const r={left:10,top:20,width:120,height:120};
+ for(const [x,y,dir] of [[70,40,0],[110,80,1],[70,120,2],[30,80,3],[70,80,-1],[30,40,-1],[110,40,-1],[30,120,-1],[110,120,-1],[9,80,-1],[130,80,-1],[70,140,-1]]) assert.equal(dpadDirection(r,x,y),dir);
+ assert.equal(dpadDirection({...r,width:0},70,80),-1);
+});
+test('captured thumb can roll across arms and center without retaining stale direction',()=>{
+ const r={left:0,top:0,width:90,height:90};
+ assert.deepEqual([[45,15],[45,45],[75,45],[75,75],[45,75],[45,95]].map(([x,y])=>dpadDirection(r,x,y)),[0,-1,1,-1,2,-1]);
 });

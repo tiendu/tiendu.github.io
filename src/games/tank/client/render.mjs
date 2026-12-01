@@ -132,5 +132,4 @@ export function draw(canvas,g,me,previous=null,alpha=1,reduced=false,local=null)
  }
  if(own){const {x,y,seat}=own;c.strokeStyle=COLORS[seat];c.lineWidth=1;c.beginPath();c.arc(x,y,11,0,Math.PI*2);c.stroke();c.font='bold 10px monospace';c.textAlign='center';c.lineWidth=2;c.strokeStyle='#101715';c.strokeText('YOU',x,y-15);c.fillStyle=COLORS[seat];c.fillText('YOU',x,y-15);c.lineWidth=1;}
  c.restore();
- if(g.status==='over'){c.fillStyle='#101715c9';c.fillRect(0,canvas.height/2-33,canvas.width,66);c.fillStyle='#f5e2a8';c.font='bold 27px monospace';c.textAlign='center';c.fillText(g.status==='over'?'GAME OVER':'STAGE CLEAR',canvas.width/2,canvas.height/2+9);}
 }

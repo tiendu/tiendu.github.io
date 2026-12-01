@@ -2,7 +2,7 @@ import { WIDTH, HEIGHT, WORLD_VERSION, compatibleWorld } from '../core/maps.mjs'
 import { createWorld, step, DT, DIRS, NEUTRAL } from '../core/world.mjs';
 import { draw, COLORS } from './render.mjs';
 import { createControls, shouldSendInput, installGestureGuard } from './input.mjs';
-import { connectionStatus, stageAnnouncement, readPreferences, stageResultRows, isSameTabClick, exitPrompt } from './presentation.mjs';
+import { connectionStatus, stageAnnouncement, readPreferences, stageResultRows, isSameTabClick, exitPrompt, replayAvailability } from './presentation.mjs';
 import { NET_VERSION, decodeState } from '../core/network.mjs';
 import { LocalPrediction, NetStats } from './netplay.mjs';
 export function mountTank(){
@@ -36,10 +36,13 @@ export function mountTank(){
  function readKey(){try{return sessionStorage.getItem(storeKey())??'';}catch{return '';}}
  function saveKey(){try{sessionStorage.setItem(storeKey(),key);}catch{}}
  function renderUI(){
-  const playing=!!world&&world.status!=='over';$('net-debug').hidden=mode!=='online';$('net-stats').hidden=!debug||mode!=='online';root.toggleAttribute('data-playing',playing);root.toggleAttribute('data-menu-open',menuOpen);
-  $('games-home').hidden=!!world;const settings=$('settings'),slot=playing?$('settings-slot'):$('settings-home');if(settings.parentElement!==slot)slot.append(settings);
+  const playing=!!world&&world.status!=='over';$('net-debug').hidden=mode!=='online';$('net-stats').hidden=!debug||mode!=='online';root.toggleAttribute('data-playing',playing);root.toggleAttribute('data-battlefield',!!world);root.toggleAttribute('data-game-over',world?.status==='over');root.toggleAttribute('data-menu-open',menuOpen);
+  $('games-home').hidden=!!world;const settings=$('settings'),slot=world?$('settings-slot'):$('settings-home');if(settings.parentElement!==slot)slot.append(settings);
   $('leave').textContent=mode==='online'?'LEAVE ROOM':'TANK MENU';$('restart').hidden=mode!=='solo'||!playing;
-  $('best').textContent=`SOLO BEST ${high} · STAGE ${bestStage}`;$('menu').hidden=mode!=='menu';$('room-panel').hidden=mode!=='online'||playing;$('game').hidden=!world;$('leave').hidden=mode==='menu';$('replay').hidden=mode!=='solo'||world?.status!=='over';
+  $('best').textContent=`SOLO BEST ${high} · STAGE ${bestStage}`;$('menu').hidden=mode!=='menu';$('room-panel').hidden=mode!=='online'||!!world;$('game').hidden=!world;$('leave').hidden=mode==='menu';$('touch-controls').hidden=!playing;
+  const over=world?.status==='over',replay=replayAvailability(mode,over,connected,host,me,players.filter(p=>p.online).length);
+  $('game-over').hidden=!over;$('replay').hidden=!replay.visible;$('replay').disabled=!replay.enabled;$('replay-status').hidden=!replay.message;$('replay-status').textContent=replay.message;$('over-menu').textContent=mode==='online'?'LEAVE ROOM':'TANK MENU';
+  if(over)$('final-score').textContent=`STAGE ${world.stage} · SCORE ${world.score}`+(mode==='solo'?` · BEST ${Math.max(high,world.score)}`:'');
   $('start').hidden=mode!=='online'||!connected||host!==me||!!world&&world.status!=='over';$('start').disabled=players.filter(p=>p.online).length<2;
   $('room-code').textContent=room?'ROOM '+room:'';const crewKey=JSON.stringify([players,me,host]);if($('crew').dataset.key!==crewKey){$('crew').dataset.key=crewKey;$('crew').replaceChildren(...players.map(p=>{const li=document.createElement('li');li.textContent=p.name+(p.id===me?' (you)':'')+(p.id===host?' · host':'')+(p.online?'':' · offline');return li;}));}
   $('pause').hidden=!playing;$('pause').textContent=menuOpen?'RESUME':mode==='solo'?'PAUSE':'MENU';$('pause').setAttribute('aria-pressed',String(menuOpen));
@@ -51,8 +54,7 @@ export function mountTank(){
   const own=g.players.find(p=>p.id===me),buffs=[own?.shield>0&&!own.dead?`SHIELD ${Math.ceil(own.shield)}s`:'',g.freeze>0?`FREEZE ${Math.ceil(g.freeze)}s`:''].filter(Boolean);$('buffs').hidden=!buffs.length;$('buffs').textContent=buffs.join(' · ');$('pressure').hidden=g.rules.objective!=='siege'||!(g.pressure>0||own?.camp?.active);$('pressure').textContent=`PRESSURE ${g.pressure??0}/4${own?.camp?.active?' · REPOSITION':''}`;
   const statsKey=JSON.stringify(g.players.map(p=>[p.id,p.seat,p.lives,p.level,me]));if($('stats').dataset.key!==statsKey){$('stats').dataset.key=statsKey;$('stats').replaceChildren(...g.players.map(p=>{const n=document.createElement('span');n.style.color=COLORS[p.seat];n.textContent=`P${p.seat+1}${p.id===me?' YOU':''} · ×${p.lives} · ${p.level+1}★`;return n;}));}
   if(g.status==='over'&&mode==='solo'&&g.score>high){high=g.score;try{localStorage.setItem('tank-high-v'+WORLD_VERSION,String(high));}catch{}}
-  $('replay').hidden=mode!=='solo'||g.status!=='over';
-  if(g.status==='over')$('score').textContent+=` · BEST ${high}`;
+  if(g.status==='over'&&mode==='solo')$('score').textContent+=` · BEST ${high}`;
   if(g.status==='over'&&root.hasAttribute('data-playing')){paused=menuOpen=false;controls.reset();renderUI();}
  }
  function sound(e){
@@ -114,10 +116,11 @@ export function mountTank(){
   if(changed||oldRound!==round)renderUI();updateConnection(lastStateAt);
  }
  function startSolo(){mode='solo';paused=menuOpen=false;announcementUntil=performance.now()+1800;unlockAudio();me='local:0';world=createWorld([me],crypto.getRandomValues(new Uint32Array(1))[0]);previous=soloPrevious=null;seenEffect=0;acc=0;controls.reset();status('');renderUI();hud();canvas.focus({preventScroll:true});}
- $('solo').onclick=startSolo;$('replay').onclick=startSolo;
+ $('solo').onclick=startSolo;$('replay').onclick=()=>{if(world?.status!=='over')return;if(mode==='solo')startSolo();else if(replayAvailability(mode,true,connected,host,me,players.filter(p=>p.online).length).enabled)send({type:'start'});};
  function reset(){epoch++;paused=menuOpen=false;connectionError=false;announcementUntil=0;if(document.fullscreenElement===root)document.exitFullscreen().catch(()=>{});clearTimeout(retry);if(socket){send({type:'leave'});socket.close();socket=null;}controls.reset();resetNetwork();mode='menu';world=previous=soloPrevious=null;lastInput=null;me=host=null;room=token=key='';players=[];joined=connected=false;attempt=0;round=0;creating=false;history.replaceState(null,'',location.pathname);renderUI();status('');}
  function confirmExit(action){const prompt=exitPrompt(mode,world,action);return !prompt||window.confirm(prompt);}
  $('leave').onclick=()=>{if(confirmExit('leave')){reset();$('solo').focus({preventScroll:true});}};
+ $('over-menu').onclick=()=>$('leave').click();
  $('restart').onclick=()=>{if(mode==='solo'&&world&&world.status!=='over'&&confirmExit('restart'))startSolo();};
  for(const link of root.querySelectorAll('[data-games-link]'))link.addEventListener('click',event=>{
   if(!isSameTabClick(event))return;
@@ -155,7 +158,7 @@ export function mountTank(){
  const invited=new URLSearchParams(location.search).get('room');if(/^\d{6}$/.test(invited??''))$('code').value=invited;
  if(!backend)status('Online rooms not configured. Solo play is available.');
  function frame(now){const delta=Math.min(.15,(now-last)/1000);last=now;let input=controls.read();
-  if(world&&mode==='solo'&&world.status!=='over'&&!paused&&!document.hidden){acc+=delta;while(acc>=DT){const stage=world.stage;soloPrevious={stage,players:world.players.map(p=>({id:p.id,x:p.x,y:p.y,dead:p.dead})),enemies:world.enemies.map(p=>({id:p.id,x:p.x,y:p.y,dead:p.dead})),bullets:world.bullets.map(b=>({id:b.id,x:b.x,y:b.y}))};step(world,{[me]:input});if(world.stage!==stage){announcementUntil=now+1800;controls.reset();input=NEUTRAL;}effects();acc-=DT;}if(now-hudAt>150){hud();hudAt=now;}}
+  if(world&&mode==='solo'&&world.status!=='over'&&!paused&&!document.hidden){acc+=delta;while(acc>=DT){const stage=world.stage;soloPrevious={stage,players:world.players.map(p=>({id:p.id,x:p.x,y:p.y,dead:p.dead})),enemies:world.enemies.map(p=>({id:p.id,x:p.x,y:p.y,dead:p.dead})),bullets:world.bullets.map(b=>({id:b.id,x:b.x,y:b.y}))};step(world,{[me]:input});if(world.stage!==stage){announcementUntil=now+1800;controls.reset();input=NEUTRAL;}effects();acc-=DT;}if(world.status==='over'||now-hudAt>150){hud();hudAt=now;}}
   if(mode==='online'&&connected&&world&&world.status!=='over'){
    // Send changed controls at the first available frame, with a bounded rate
    // (under the Worker's 40 messages/s ceiling); heartbeat refreshes the TTL.

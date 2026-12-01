@@ -55,18 +55,25 @@ import './tank.css';
         <div class="tank-actions tank-menu-actions"><button type="button" data-resume>RESUME</button><button type="button" data-restart hidden>RESTART</button></div>
         <div data-settings-slot></div>
       </div>
+      <section class="tank-game-over" data-game-over role="region" aria-label="Game over" hidden>
+        <h2>GAME OVER</h2>
+        <p data-final-score></p><p data-replay-status role="status" hidden></p>
+        <div class="tank-actions tank-menu-actions"><button type="button" data-replay>PLAY AGAIN</button><button type="button" data-over-menu>TANK MENU</button></div>
+      </section>
     </div>
-    <div class="tank-touch" aria-label="Touch controls">
-      <div class="tank-joystick" data-joystick role="group" aria-label="Four-direction joystick. Drag from the center to move; release to stop.">
-        <span class="tank-joy-arrow tank-joy-up" aria-hidden="true"></span><span class="tank-joy-arrow tank-joy-right" aria-hidden="true"></span><span class="tank-joy-arrow tank-joy-down" aria-hidden="true"></span><span class="tank-joy-arrow tank-joy-left" aria-hidden="true"></span>
-        <span class="tank-joy-knob" aria-hidden="true"></span>
+    <div class="tank-touch" data-touch-controls aria-label="Touch controls">
+      <div class="tank-dpad" data-dpad role="group" aria-label="Directional pad. Hold an arrow to move, release to stop at the next cell.">
+        <button type="button" class="tank-dpad-up" data-control="0" aria-label="Move up"><span aria-hidden="true"></span></button>
+        <button type="button" class="tank-dpad-right" data-control="1" aria-label="Move right"><span aria-hidden="true"></span></button>
+        <button type="button" class="tank-dpad-down" data-control="2" aria-label="Move down"><span aria-hidden="true"></span></button>
+        <button type="button" class="tank-dpad-left" data-control="3" aria-label="Move left"><span aria-hidden="true"></span></button>
+        <div class="tank-dpad-center" aria-hidden="true"></div>
       </div>
       <div class="tank-fire-well"><button type="button" data-control="fire" class="tank-fire">FIRE</button></div>
     </div>
-    <button type="button" data-replay hidden>PLAY AGAIN</button>
   </section>
   <details class="tank-help"><summary>Controls &amp; power-ups</summary>
-    <p>WASD or arrows + Space. Gamepad: D-pad or left stick + A / right trigger. Touch: drag the joystick in four directions and hold FIRE. Solo is one player. Online co-op supports two to four human players.</p>
+    <p>WASD or arrows + Space. Gamepad: D-pad or left stick + A / right trigger. Touch: hold a D-pad arrow and hold FIRE independently. Release to finish the current cell. Solo is one player. Online co-op supports two to four human players.</p>
     <p>Gold star: upgrade · Green cross: extra life · Blue shield: protection · Snowflake: freeze · Bomb: clear enemies · Brick: rebuild HQ walls. Avoid shooting your own HQ. Steel requires a fully upgraded cannon.</p>
     <p>Stages 1–5: clear enemies. Stages 6+: destroy enemy HQ. Siege reinforcements intensify when enemy HQs take no damage; attack them to reduce pressure. Stages 11+: generated maps. Stages 21+: multiple enemy HQs.</p>
   </details>

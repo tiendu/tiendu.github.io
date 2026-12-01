@@ -5,8 +5,7 @@ const directions = [
 const moveKeys = directions.flat();
 const neutral = () => ({ dir: -1, fire: false });
 
-// Radial dead zone and cardinal snapping. Pointer capture keeps tracking outside
-// the socket; displacement is clamped visually, not treated as release.
+// Analog gamepad stick only. Touch uses the digital cross below.
 export function joystickDirection(rect, x, y, previous = -1) {
   if (!rect.width || !rect.height) return -1;
   const dx = (x - rect.left) / rect.width * 2 - 1;
@@ -16,6 +15,19 @@ export function joystickDirection(rect, x, y, previous = -1) {
   const horizontal = dx > 0 ? 1 : 3, vertical = dy > 0 ? 2 : 0;
   if (Math.abs(ax - ay) < Math.hypot(dx, dy) * .12 && (previous === horizontal || previous === vertical)) return previous;
   return ax > ay ? horizontal : vertical;
+}
+
+// Match the 3×3 visual cross. Center, corners and outside are neutral.
+// Pointer capture lets a thumb roll across the cross without a new press.
+export function dpadDirection(rect, x, y) {
+  if (!(rect.width > 0 && rect.height > 0)) return -1;
+  const col = Math.floor((x - rect.left) / rect.width * 3);
+  const row = Math.floor((y - rect.top) / rect.height * 3);
+  if (row === 0 && col === 1) return 0;
+  if (row === 1 && col === 2) return 1;
+  if (row === 2 && col === 1) return 2;
+  if (row === 1 && col === 0) return 3;
+  return -1;
 }
 
 // Refresh held commands before the server TTL, but prioritize changes.
@@ -38,7 +50,7 @@ export function installGestureGuard(root) {
 
 export function createControls(root, active, { haptics = () => false, onReset = () => {} } = {}) {
   const keys = new Map(), presses = new Map();
-  const pad = root.querySelector('[data-joystick]');
+  const pad = root.querySelector('[data-dpad]');
   const fireButton = root.querySelector('[data-control="fire"]');
   const buttons = [...root.querySelectorAll('[data-control]')];
   let order = 0, padPointer = null, firePointer = null, gamepadNeedsNeutral = false, gamepadDir = -1;
@@ -47,7 +59,6 @@ export function createControls(root, active, { haptics = () => false, onReset = 
   function feedback() {
     const held = new Set([...presses.values()].map(p => p.action));
     for (const b of buttons) b.toggleAttribute('data-pressed', held.has(b.dataset.control));
-    pad.dataset.direction = presses.get('pad')?.action ?? '-1';
   }
   function pulse(event) {
     if (event.pointerType !== 'touch' || motion.matches || !haptics()) return;
@@ -88,8 +99,7 @@ export function createControls(root, active, { haptics = () => false, onReset = 
   window.addEventListener('gamepaddisconnected', reset);
 
   function updatePad(event) {
-    const previous = Number(presses.get('pad')?.action ?? -1);
-    const dir = joystickDirection(pad.getBoundingClientRect(), event.clientX, event.clientY, previous);
+    const dir = dpadDirection(pad.getBoundingClientRect(), event.clientX, event.clientY);
     setPress('pad', dir < 0 ? null : String(dir), event);
   }
   pad.addEventListener('pointerdown', event => {

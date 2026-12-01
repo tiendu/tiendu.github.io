@@ -33,3 +33,12 @@ export function exitPrompt(mode,world,action='leave'){
  if(mode==='online')return active?'Leave this online match? The room can keep playing without you.':'Leave this online room?';
  return null;
 }
+
+// A rematch reuses the existing host-only start command. No new room required.
+export function replayAvailability(mode, over, connected, host, me, onlineCount) {
+ if (!over) return { visible:false, enabled:false, message:'' };
+ if (mode==='solo') return { visible:true, enabled:true, message:'' };
+ if (!connected) return { visible:false, enabled:false, message:'Reconnect to play again.' };
+ if (!me || host!==me) return { visible:false, enabled:false, message:'Waiting for the host to start a rematch.' };
+ return { visible:true, enabled:onlineCount>=2, message:onlineCount>=2?'':'Need two connected players.' };
+}

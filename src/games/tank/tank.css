@@ -19,33 +19,34 @@
 .tank-hud,.tank-stats { color: #e7e2ca; background: #222b27; padding: .55rem; font-size: clamp(.65rem,2.4vw,.9rem); }
 .tank canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; background: #151c19; outline-offset: 2px; touch-action: none; }
 .tank-help { font-size: .8rem; margin-top: 1rem; }
-/* Small fixed digital joystick. Visual movement is cardinal, not analog. */
+/* Independent digital movement and FIRE controls. */
 .tank-touch {
   display: none; touch-action: none; user-select: none; -webkit-user-select: none;
   -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   color: #242622;
 }
-.tank-joystick {
-  position: relative; flex: none; width: clamp(6rem, 28vw, 7rem); aspect-ratio: 1;
-  border-radius: 50%; touch-action: none; border: 2px solid #747e73;
-  background: radial-gradient(circle,#181e19 0 52%,#323b33 68%,#505a50 83%,#262c27 100%);
-  box-shadow: inset 0 4px 7px #0008,0 3px 0 #555e54,0 5px 5px #0005;
+/* Classic Nintendo-style digital cross, not a virtual analog stick. */
+.tank-dpad {
+  display: grid; grid-template: repeat(3,minmax(0,1fr)) / repeat(3,minmax(0,1fr));
+  flex: none; width: clamp(7rem,36vw,9rem); aspect-ratio: 1;
+  touch-action: none; isolation: isolate;
+  filter: drop-shadow(0 3px 1px #0009);
 }
-.tank-joy-knob {
-  position: absolute; inset: 23%; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(circle at 33% 25%,#818b7e,#49534a 50%,#222a24 100%);
-  border: 1px solid #859183; box-shadow: 0 5px 5px #0009,inset 0 1px 2px #fff4;
-  transition: transform 60ms ease-out,box-shadow 60ms ease-out;
+.tank .tank-dpad button,.tank-dpad-center {
+  border: 1px solid #41474b; background: linear-gradient(145deg,#35383b,#17191b);
+  box-shadow: inset 0 1px 1px #ffffff24; border-radius: 0; padding: 0;
+  display: grid; place-items: center; min-width: 0; min-height: 0; touch-action: none;
 }
-.tank-joy-knob::after { content: ''; position: absolute; inset: 18%; border-radius: 50%; background: radial-gradient(circle,#bfc9ba70 1px,transparent 1.5px) 0 0/6px 6px; border: 1px solid #ffffff20; }
-.tank-joy-arrow { position: absolute; width: 12%; height: 8%; left: 44%; top: 5%; pointer-events: none; background: #bdc5b9; clip-path: polygon(50% 0,100% 100%,0 100%); transform-origin: 50% 562.5%; }
-.tank-joy-right { transform: rotate(90deg); }.tank-joy-down { transform: rotate(180deg); }.tank-joy-left { transform: rotate(270deg); }
-.tank-joystick[data-direction="0"] .tank-joy-knob { transform: translateY(-39%); }
-.tank-joystick[data-direction="1"] .tank-joy-knob { transform: translateX(39%); }
-.tank-joystick[data-direction="2"] .tank-joy-knob { transform: translateY(39%); }
-.tank-joystick[data-direction="3"] .tank-joy-knob { transform: translateX(-39%); }
-.tank-joystick:not([data-direction="-1"])[data-direction] .tank-joy-knob { box-shadow: 0 2px 3px #0009,inset 0 2px 4px #0004; }
-.tank-joystick[data-direction="0"] .tank-joy-up,.tank-joystick[data-direction="1"] .tank-joy-right,.tank-joystick[data-direction="2"] .tank-joy-down,.tank-joystick[data-direction="3"] .tank-joy-left { background: #fbe0a4; }
+.tank .tank-dpad-up { grid-area: 1/2; border-radius: 5px 5px 0 0; border-bottom: 0; }
+.tank .tank-dpad-right { grid-area: 2/3; border-radius: 0 5px 5px 0; border-left: 0; }
+.tank .tank-dpad-down { grid-area: 3/2; border-radius: 0 0 5px 5px; border-top: 0; }
+.tank .tank-dpad-left { grid-area: 2/1; border-radius: 5px 0 0 5px; border-right: 0; }
+.tank-dpad-center { grid-area: 2/2; border: 0; }
+.tank-dpad-center::after { content: ''; width: 54%; aspect-ratio: 1; border-radius: 50%; background: #242729; box-shadow: inset 0 2px 4px #000a,0 1px 0 #ffffff20; }
+.tank-dpad button span { display: block; width: 34%; aspect-ratio: 1; background: #8a9093; clip-path: polygon(50% 8%,100% 80%,0 80%); pointer-events: none; }
+.tank-dpad-right span { transform: rotate(90deg); }.tank-dpad-down span { transform: rotate(180deg); }.tank-dpad-left span { transform: rotate(270deg); }
+.tank .tank-dpad button[data-pressed] { background: #141719; box-shadow: inset 0 2px 6px #000c; }
+.tank-dpad button[data-pressed] span { background: #f0d18b; }
 .tank-fire-well {
   display: grid; place-items: center; width: clamp(5rem,23vw,5.5rem); aspect-ratio: 1;
   border-radius: 50%; background: linear-gradient(150deg,#2b302a,#63695f);
@@ -73,7 +74,7 @@
     box-shadow: inset 0 1px 1px #fff8, 0 3px 0 #74776e, 0 4px 6px #0003;
   }
 }
-@media (prefers-reduced-motion: reduce) { .tank-touch button,.tank-joy-knob { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tank-touch button { transition: none; } }
 @media (max-width: 520px) { .tank-menu { grid-template-columns: 1fr; } }
 
 .tank-preferences { display: flex; flex-wrap: wrap; gap: .35rem; margin: .35rem 0; font-size: .75rem; }
@@ -88,39 +89,39 @@
 .tank-pause-panel { z-index: 2; }
 .tank [data-connection] { color: #d9bc7a; }
 .tank [data-connection][data-live] { color: #a5dda7; }
-.tank[data-playing] .tank-hud,.tank[data-playing] .tank-stats { padding: .25rem .45rem; gap: .25rem .5rem; font-size: clamp(.64rem,2.3vw,.8rem); }
+.tank[data-battlefield] .tank-hud,.tank[data-battlefield] .tank-stats { padding: .25rem .45rem; gap: .25rem .5rem; font-size: clamp(.64rem,2.3vw,.8rem); }
 .tank[data-left-handed] .tank-touch { flex-direction: row-reverse; }
-.tank[data-playing]:not([data-menu-open]) .tank-preferences { display: none; }
-.tank[data-playing] .tank-status:empty { display: none; }
+.tank[data-battlefield]:not([data-menu-open]) .tank-preferences { display: none; }
+.tank[data-battlefield] .tank-status:empty { display: none; }
 .tank:fullscreen { max-width: none; background: #151c19; color: #e7e2ca; overflow: auto; }
 @media (any-pointer: coarse), (max-width: 650px), (orientation: landscape) and (max-width: 900px) and (max-height: 500px) {
-  .tank[data-playing] {
+  .tank[data-battlefield] {
     position: fixed; z-index: 100; inset: 0; width: 100%; max-width: none; height: 100%; height: 100dvh;
     box-sizing: border-box; background: #151c19; color: #e7e2ca; overflow: auto; overscroll-behavior: contain;
     padding: max(.25rem,env(safe-area-inset-top)) max(.35rem,env(safe-area-inset-right)) max(.35rem,env(safe-area-inset-bottom)) max(.35rem,env(safe-area-inset-left));
     display: flex; flex-direction: column; gap: .25rem;
   }
-  .tank[data-playing] > .tank-header,.tank[data-playing] > h1,.tank[data-playing] > .tank-help { display: none; }
-  .tank[data-playing] .tank-toolbar { gap: .25rem; flex: none; }
-  .tank[data-playing] .tank-toolbar button { padding: .35rem .4rem; }
-  .tank[data-playing] .tank-status { margin: 0; min-height: 0; font-size: .7rem; }
-  .tank[data-playing] .tank-game { flex: 1; min-height: 0; grid-template-rows: auto minmax(0,1fr) auto auto auto; }
-  .tank[data-playing] .tank-arena { display: grid; place-items: center; }
-  .tank[data-playing] canvas { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-  .tank[data-playing] .tank-touch { margin-top: 0; }
+  .tank[data-battlefield] > .tank-header,.tank[data-battlefield] > h1,.tank[data-battlefield] > .tank-help { display: none; }
+  .tank[data-battlefield] .tank-toolbar { gap: .25rem; flex: none; }
+  .tank[data-battlefield] .tank-toolbar button { padding: .35rem .4rem; }
+  .tank[data-battlefield] .tank-status { margin: 0; min-height: 0; font-size: .7rem; }
+  .tank[data-battlefield] .tank-game { flex: 1; min-height: 0; grid-template-rows: auto minmax(0,1fr) auto auto auto; }
+  .tank[data-battlefield] .tank-arena { display: grid; place-items: center; }
+  .tank[data-battlefield] canvas { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+  .tank[data-battlefield] .tank-touch { margin-top: 0; }
 }
 @media (orientation: landscape) and (any-pointer: coarse), (orientation: landscape) and (max-width: 900px) and (max-height: 500px) {
-  .tank[data-playing] .tank-game { grid-template-columns: minmax(6rem, 16%) minmax(0,1fr) minmax(6rem,16%); grid-template-rows: auto minmax(0,1fr) auto auto; grid-template-areas: "hud hud hud" "joy arena fire" "stats stats stats" "replay replay replay"; }
-  .tank[data-playing] .tank-hud { grid-area: hud; }.tank[data-playing] .tank-arena { grid-area: arena; }.tank[data-playing] .tank-stats { grid-area: stats; }.tank[data-playing] [data-replay] { grid-area: replay; }
-  .tank[data-playing] .tank-touch { display: contents; }
-  .tank[data-playing] .tank-joystick { grid-area: joy; place-self: center; width: min(100%,7rem); }
-  .tank[data-playing] .tank-fire-well { grid-area: fire; place-self: center; width: min(100%,5.5rem); touch-action: none; }
-  .tank[data-playing][data-left-handed] .tank-game { grid-template-areas: "hud hud hud" "fire arena joy" "stats stats stats" "replay replay replay"; }
+  .tank[data-battlefield] .tank-game { grid-template-columns: minmax(6rem, 16%) minmax(0,1fr) minmax(6rem,16%); grid-template-rows: auto minmax(0,1fr); grid-template-areas: "hud hud hud" "dpad arena fire"; }
+  .tank[data-battlefield] .tank-hud { grid-area: hud; }.tank[data-battlefield] .tank-arena { grid-area: arena; }.tank[data-battlefield] .tank-stats { grid-area: stats; }
+  .tank[data-battlefield] .tank-touch { display: contents; }
+  .tank[data-battlefield] .tank-dpad { grid-area: dpad; place-self: center; width: min(100%,7rem); }
+  .tank[data-battlefield] .tank-fire-well { grid-area: fire; place-self: center; width: min(100%,5.5rem); touch-action: none; }
+  .tank[data-battlefield][data-left-handed] .tank-game { grid-template-areas: "hud hud hud" "fire arena dpad"; }
 }
 @media (orientation: portrait) and (any-pointer: coarse), (orientation: portrait) and (max-width: 650px) {
-  .tank[data-playing] .tank-game { grid-template-rows: auto auto auto minmax(0,1fr) auto; }
-  .tank[data-playing] canvas { height: auto; max-height: max(8rem,calc(100dvh - 15rem)); }
-  .tank[data-playing] .tank-touch { align-self: end; }
+  .tank[data-battlefield] .tank-game { grid-template-rows: auto auto auto minmax(0,1fr) auto; }
+  .tank[data-battlefield] canvas { height: auto; max-height: max(8rem,calc(100dvh - 15rem)); }
+  .tank[data-battlefield] .tank-touch { align-self: end; }
 }
 
 .tank [data-buffs] { color: #a5dce1; }
@@ -150,31 +151,31 @@
 .tank-pause-panel button { min-height: 2.5rem; }
 .tank-game { grid-template-rows: auto auto auto auto; }
 @media (any-pointer: coarse), (max-width: 650px), (orientation: landscape) and (max-width: 900px) and (max-height: 500px) {
-  .tank[data-playing]:not([data-menu-open]) .tank-toolbar { display: none; }
-  .tank[data-playing] { padding: max(2px,env(safe-area-inset-top)) max(2px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(2px,env(safe-area-inset-left)); }
-  .tank[data-playing] .tank-hud,.tank[data-playing] .tank-hud .tank-stats { padding: .18rem .3rem; font-size: clamp(.66rem,2.7vw,.82rem); }
-  .tank[data-playing] .tank-hud .tank-stats { padding: 0; }
-  .tank[data-playing] .tank-touch { border: 0; background: none; box-shadow: none; padding: .5rem max(.75rem,4vw); }
-  .tank[data-playing] .tank-joystick { width: clamp(6rem,32vw,7.5rem); }
-  .tank[data-playing] .tank-fire-well { width: clamp(5rem,25vw,6rem); }
+  .tank[data-battlefield]:not([data-menu-open]) .tank-toolbar { display: none; }
+  .tank[data-battlefield] { padding: max(2px,env(safe-area-inset-top)) max(2px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(2px,env(safe-area-inset-left)); }
+  .tank[data-battlefield] .tank-hud,.tank[data-battlefield] .tank-hud .tank-stats { padding: .18rem .3rem; font-size: clamp(.66rem,2.7vw,.82rem); }
+  .tank[data-battlefield] .tank-hud .tank-stats { padding: 0; }
+  .tank[data-battlefield] .tank-touch { border: 0; background: none; box-shadow: none; padding: .5rem max(.75rem,4vw); }
+  .tank[data-battlefield] .tank-dpad { width: clamp(7rem,36vw,9rem); }
+  .tank[data-battlefield] .tank-fire-well { width: clamp(5rem,25vw,6rem); }
 }
 @media (orientation: portrait) and (any-pointer: coarse), (orientation: portrait) and (max-width: 650px) {
-  .tank[data-playing] .tank-game { grid-template-rows: auto auto minmax(0,1fr) auto; }
-  .tank[data-playing] .tank-arena { width: 100%; }
-  .tank[data-playing] canvas { width: 100%; height: auto; max-height: none; aspect-ratio: 1; object-fit: contain; }
-  .tank[data-playing] .tank-touch { align-self: end; }
+  .tank[data-battlefield] .tank-game { grid-template-rows: auto auto minmax(0,1fr) auto; }
+  .tank[data-battlefield] .tank-arena { width: 100%; }
+  .tank[data-battlefield] canvas { width: 100%; height: auto; max-height: none; aspect-ratio: 1; object-fit: contain; }
+  .tank[data-battlefield] .tank-touch { align-self: end; }
 }
 @media (orientation: portrait) and (max-height: 620px) {
-  .tank[data-playing] .tank-game { grid-template-rows: auto minmax(0,1fr) auto auto; }
-  .tank[data-playing] canvas { width: 100%; height: 100%; max-height: none; object-fit: contain; }
+  .tank[data-battlefield] .tank-game { grid-template-rows: auto minmax(0,1fr) auto auto; }
+  .tank[data-battlefield] canvas { width: 100%; height: 100%; max-height: none; object-fit: contain; }
 }
 @media (orientation: landscape) and (any-pointer: coarse), (orientation: landscape) and (max-width: 900px) and (max-height: 500px) {
-  .tank[data-playing] .tank-game { grid-template-rows: auto minmax(0,1fr) auto; grid-template-areas: "hud hud hud" "joy arena fire" "replay replay replay"; }
-  .tank[data-playing][data-left-handed] .tank-game { grid-template-areas: "hud hud hud" "fire arena joy" "replay replay replay"; }
-  .tank[data-playing] .tank-hud .tank-stats { grid-area: auto; }
-  .tank[data-playing] .tank-joystick,.tank[data-playing] .tank-fire-well { max-width: 100%; }
-  .tank[data-playing] .tank-joystick { width: min(100%,7.5rem); }
-  .tank[data-playing] .tank-fire-well { width: min(100%,6rem); }
+  .tank[data-battlefield] .tank-game { grid-template-rows: auto minmax(0,1fr); grid-template-areas: "hud hud hud" "dpad arena fire"; }
+  .tank[data-battlefield][data-left-handed] .tank-game { grid-template-areas: "hud hud hud" "fire arena dpad"; }
+  .tank[data-battlefield] .tank-hud .tank-stats { grid-area: auto; }
+  .tank[data-battlefield] .tank-dpad,.tank[data-battlefield] .tank-fire-well { max-width: 100%; }
+  .tank[data-battlefield] .tank-dpad { width: min(100%,9rem); }
+  .tank[data-battlefield] .tank-fire-well { width: min(100%,6rem); }
 }
 
 .tank-net-stats { position: absolute; z-index: 2; top: 0; left: 0; margin: 0; padding: .25rem; background: #111b16db; color: #bde3bd; font: .65rem/1.3 monospace; pointer-events: none; white-space: pre-wrap; max-width: 100%; }
@@ -184,4 +185,24 @@
 .tank[data-playing]:not([data-menu-open]),
 .tank[data-playing]:not([data-menu-open]) .tank-game {
   touch-action: none;
+}
+
+/* Keep the arena visible after defeat; the result panel owns replay. */
+.tank-game-over {
+  position: absolute; z-index: 3; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  box-sizing: border-box; width: min(90%,24rem); max-height: 100%; overflow: auto;
+  background: #101715f2; border: 1px solid #95815a; padding: .85rem;
+  text-align: center; color: #f5e2a8; box-shadow: 0 5px 18px #0008;
+}
+.tank-game-over h2 { font-size: clamp(1.25rem,5vw,2rem); letter-spacing: .08em; margin: 0 0 .5rem; }
+.tank-game-over p { margin: .4rem 0; font-size: .78rem; }
+.tank-game-over .tank-actions { justify-content: center; }
+.tank-game-over button { min-height: 2.75rem; font-size: .8rem; }
+.tank .tank-game-over [data-replay] { background: #ad493b; border-color: #e58a73; color: #fff0dc; font-weight: 700; box-shadow: 0 3px 0 #61271e; }
+.tank[data-game-over] .tank-settings-home { display: none; }
+@media (any-pointer: coarse), (max-width: 650px), (orientation: landscape) and (max-width: 900px) and (max-height: 500px) {
+  .tank[data-battlefield][data-game-over] .tank-game { grid-template: auto minmax(0,1fr) / minmax(0,1fr); grid-template-areas: "hud" "arena"; }
+  .tank[data-game-over] .tank-hud { grid-area: hud; }
+  .tank[data-game-over] .tank-arena { grid-area: arena; }
+  .tank[data-game-over] canvas { width: 100%; height: 100%; max-height: none; object-fit: contain; }
 }
