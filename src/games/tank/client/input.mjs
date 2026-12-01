@@ -5,7 +5,7 @@ const directions = [
 const moveKeys = directions.flat();
 const neutral = () => ({ dir: -1, fire: false });
 
-// Analog gamepad stick only. Touch uses the digital cross below.
+// Analog gamepad stick only. Touch uses the digital inverted T below.
 export function joystickDirection(rect, x, y, previous = -1) {
   if (!rect.width || !rect.height) return -1;
   const dx = (x - rect.left) / rect.width * 2 - 1;
@@ -17,15 +17,15 @@ export function joystickDirection(rect, x, y, previous = -1) {
   return ax > ay ? horizontal : vertical;
 }
 
-// Match the 3×3 visual cross. Center, corners and outside are neutral.
-// Pointer capture lets a thumb roll across the cross without a new press.
+// Match the 3-column, 2-row inverted T. Empty top corners and outside are neutral.
+// Pointer capture lets a thumb roll between keys without a new press.
 export function dpadDirection(rect, x, y) {
   if (!(rect.width > 0 && rect.height > 0)) return -1;
   const col = Math.floor((x - rect.left) / rect.width * 3);
-  const row = Math.floor((y - rect.top) / rect.height * 3);
+  const row = Math.floor((y - rect.top) / rect.height * 2);
   if (row === 0 && col === 1) return 0;
   if (row === 1 && col === 2) return 1;
-  if (row === 2 && col === 1) return 2;
+  if (row === 1 && col === 1) return 2;
   if (row === 1 && col === 0) return 3;
   return -1;
 }

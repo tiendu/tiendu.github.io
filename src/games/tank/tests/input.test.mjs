@@ -81,12 +81,19 @@ test('gesture guard blocks browser zoom and editing only during active gameplay'
 });
 
 
-test('digital cross maps only the four arms, with no analog drift',()=>{
- const r={left:10,top:20,width:120,height:120};
- for(const [x,y,dir] of [[70,40,0],[110,80,1],[70,120,2],[30,80,3],[70,80,-1],[30,40,-1],[110,40,-1],[30,120,-1],[110,120,-1],[9,80,-1],[130,80,-1],[70,140,-1]]) assert.equal(dpadDirection(r,x,y),dir);
+test('inverted T maps four keys, with empty top corners and outside neutral',()=>{
+ const r={left:10,top:20,width:120,height:80};
+ for(const [x,y,dir] of [[70,40,0],[110,80,1],[70,80,2],[30,80,3],[30,40,-1],[110,40,-1],[9,80,-1],[130,80,-1],[70,100,-1],[70,19,-1]]) assert.equal(dpadDirection(r,x,y),dir);
  assert.equal(dpadDirection({...r,width:0},70,80),-1);
+ assert.equal(dpadDirection({...r,height:0},70,80),-1);
 });
-test('captured thumb can roll across arms and center without retaining stale direction',()=>{
- const r={left:0,top:0,width:90,height:90};
- assert.deepEqual([[45,15],[45,45],[75,45],[75,75],[45,75],[45,95]].map(([x,y])=>dpadDirection(r,x,y)),[0,-1,1,-1,2,-1]);
+test('captured thumb can roll across the inverted T without retaining stale direction',()=>{
+ const r={left:0,top:0,width:90,height:60};
+ assert.deepEqual([[45,15],[45,45],[75,45],[75,15],[45,15],[15,45],[45,45],[45,61]].map(([x,y])=>dpadDirection(r,x,y)),[0,2,1,-1,0,3,2,-1]);
+});
+test('inverted T seams are deterministic and hit zones follow scaled bounds',()=>{
+ for(const scale of [.5,1,2]){
+  const r={left:11,top:17,width:90*scale,height:60*scale};
+  for(const [x,y,dir] of [[30,0,0],[60,0,-1],[30,30,2],[60,30,1],[0,30,3],[90,30,-1],[45,60,-1]]) assert.equal(dpadDirection(r,r.left+x*scale,r.top+y*scale),dir);
+ }
 });
