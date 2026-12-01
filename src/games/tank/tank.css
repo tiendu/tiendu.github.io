@@ -186,6 +186,14 @@
 .tank[data-playing]:not([data-menu-open]) .tank-game {
   touch-action: none;
 }
+/* Prevent Safari text selection and long-press editing/link callouts on
+   gameplay chrome as well as the controls. Menus remain selectable. */
+.tank[data-playing]:not([data-menu-open]),
+.tank[data-playing]:not([data-menu-open]) * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 
 /* Keep the arena visible after defeat; the result panel owns replay. */
 .tank-game-over {

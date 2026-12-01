@@ -36,15 +36,23 @@ export function shouldSendInput(input,previous,age){
   return age>=65 || (age>=35 && (!previous || input.dir!==previous.dir || input.fire!==previous.fire));
 }
 
-// Safari's non-standard gesture events provide a fallback to touch-action.
-// Do not cancel ordinary pointer or touch events: movement and FIRE must
-// continue to support two independent fingers.
+// Suppress browser editing/zoom gestures on the live game surface only.
+// iOS may still handle system-level three-finger gestures outside the DOM.
 export function installGestureGuard(root) {
+  const active = () => root.hasAttribute('data-playing') && !root.hasAttribute('data-menu-open');
   const guard = event => {
-    if (root.hasAttribute('data-playing') && !root.hasAttribute('data-menu-open') && event.cancelable) event.preventDefault();
+    if (active() && event.cancelable) event.preventDefault();
   };
-  for (const type of ['gesturestart', 'gesturechange']) {
-    root.addEventListener(type, guard, { capture: true, passive: false });
+  const options = { capture: true, passive: false };
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'selectstart', 'contextmenu', 'dragstart', 'copy', 'cut', 'paste']) {
+    root.addEventListener(type, guard, options);
+  }
+  // Never cancel normal two-thumb movement + FIRE. Only intercept additional
+  // contacts delivered to the game by the browser; pointer handlers stay intact.
+  for (const type of ['touchstart', 'touchmove']) {
+    root.addEventListener(type, event => {
+      if (event.touches?.length >= 3) guard(event);
+    }, options);
   }
 }
 

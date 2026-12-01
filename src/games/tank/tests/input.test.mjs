@@ -49,24 +49,35 @@ test('online control changes are sent before the heartbeat, with a rate limit',(
 });
 
 
-test('gesture guard cancels Safari zoom only during active gameplay', () => {
+test('gesture guard blocks browser zoom and editing only during active gameplay', () => {
  const root = new EventTarget();
  const attrs = new Set();
  root.hasAttribute = name => attrs.has(name);
  installGestureGuard(root);
- const cancelled = type => !root.dispatchEvent(new Event(type, { cancelable: true }));
- assert.equal(cancelled('gesturestart'), false);
+ const blocked = ['gesturestart','gesturechange','gestureend','selectstart','contextmenu','dragstart','copy','cut','paste'];
+ const cancelled = (type, count=0, cancelable=true) => {
+  const event = new Event(type, { cancelable });
+  Object.defineProperty(event, 'touches', { value: { length: count } });
+  return !root.dispatchEvent(event);
+ };
+ for (const type of blocked) assert.equal(cancelled(type), false, type);
  attrs.add('data-playing');
- assert.equal(cancelled('gesturestart'), true);
- assert.equal(cancelled('gesturechange'), true);
- // Ordinary multitouch and pointer events must still reach the controls.
- for (const type of ['touchstart', 'touchmove', 'pointerdown', 'pointermove', 'click']) assert.equal(cancelled(type), false);
+ for (const type of blocked) {
+  assert.equal(cancelled(type), true, type);
+  assert.equal(cancelled(type,0,false), false, type);
+ }
+ for (const type of ['pointerdown','pointermove','pointerup','click','touchend']) assert.equal(cancelled(type,3), false, type);
+ for (const type of ['touchstart','touchmove']) {
+  for (const count of [0,1,2]) assert.equal(cancelled(type,count), false, type);
+  for (const count of [3,4]) assert.equal(cancelled(type,count), true, type);
+ }
  attrs.add('data-menu-open');
- assert.equal(cancelled('gesturestart'), false);
- assert.equal(cancelled('gesturechange'), false);
+ for (const type of blocked) assert.equal(cancelled(type), false, type);
+ assert.equal(cancelled('touchstart',3), false);
  attrs.delete('data-menu-open');
  attrs.delete('data-playing');
- assert.equal(cancelled('gesturestart'), false);
+ for (const type of blocked) assert.equal(cancelled(type), false, type);
+ assert.equal(cancelled('touchmove',3), false);
 });
 
 
