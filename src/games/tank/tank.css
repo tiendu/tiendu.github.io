@@ -119,7 +119,22 @@
 .tank-hud-nav [data-games-link]:hover,.tank-hud-nav [data-games-link]:focus-visible { text-decoration: underline; }
 .tank-hud-nav [data-stage] { grid-column: 2; white-space: nowrap; }
 .tank-hud-nav [data-pause] { grid-column: 3; justify-self: end; min-height: 2.5rem; padding: .2rem .45rem; font-size: .7rem; }
-.tank-hud-extra:not(:has(> :not([hidden]))) { display: none; }
+/* Reserve the status band for the entire match, including when every label
+   is hidden. Timers and pressure must not resize the arena or touch targets. */
+.tank-hud-extra {
+  display: grid; grid-template-columns: minmax(0,1fr) auto;
+  grid-template-rows: repeat(2,1.25em); gap: 0 .5rem;
+  align-items: center; line-height: 1.25;
+}
+.tank-hud-extra > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tank-hud-extra [data-buffs] { grid-area: 1 / 1; }
+.tank-hud-extra [data-pressure] { grid-area: 2 / 1; }
+.tank-hud-extra [data-connection] { grid-area: 1 / 2 / 3 / 3; justify-self: end; }
+@media (min-width: 600px) {
+  .tank-hud-extra { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; grid-template-rows: 1.25em; }
+  .tank-hud-extra [data-pressure] { grid-area: 1 / 2; }
+  .tank-hud-extra [data-connection] { grid-area: 1 / 3; }
+}
 .tank-hud .tank-stats { justify-content: flex-start; }
 .tank-pause-panel { box-sizing: border-box; max-height: 100%; overflow: auto; overscroll-behavior: contain; z-index: 3; }
 .tank-pause-panel .tank-actions,.tank-pause-panel .tank-preferences { justify-content: center; }
