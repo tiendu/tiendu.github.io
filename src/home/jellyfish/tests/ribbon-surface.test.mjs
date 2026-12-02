@@ -109,7 +109,7 @@ test("elastic strip couples to the spatial Verlet chain through current reversal
   initRibbon(item);
   for (let n = 0; n < 600; n++) {
     const dt = 1 / 60, flow = { x: 12 * Math.sin(n / 65), y: -1, z: 2 * Math.cos(n / 70) };
-    chain.step(dt, Math.sin(n / 100) * 3, 0, (x, y, t) => {
+    chain.step(dt, Math.sin(n / 100) * 3, 0, (_x, _y, t) => {
       const drag = ribbonDragScale(item, t, flow, dt);
       return { x: flow.x * drag, y: flow.y * drag, z: flow.z * t };
     }, 6, 3);

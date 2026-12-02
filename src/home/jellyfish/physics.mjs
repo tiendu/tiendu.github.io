@@ -63,9 +63,10 @@ export class VerletChain {
   // Opt-in depth: standalone planar chains retain their original API.
   enableDepth(z = 0) {
     this.anchorZ = z;
-    for (const key of ["z", "pz", "beforeZ", "repairZ"]) {
-      this[key] = new Float32Array(this.count).fill(z);
-    }
+    this.z = new Float32Array(this.count).fill(z);
+    this.pz = new Float32Array(this.count).fill(z);
+    this.beforeZ = new Float32Array(this.count).fill(z);
+    this.repairZ = new Float32Array(this.count).fill(z);
   }
 
   setAnchor(x, y, z = this.anchorZ ?? 0) {

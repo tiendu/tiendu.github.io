@@ -53,7 +53,7 @@ export function bellCenterShift(v, phase, halfW) {
 
 // The bell gets its own denser text lattice. Ribbons and tentacles stay on the
 // normal scene grid so extra detail is spent only on the translucent membrane.
-export function bellGridScaleFor(compact = false) {
+export function bellGridScaleFor(_compact = false) {
   return { x: 0.62, y: 0.66 };
 }
 

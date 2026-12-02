@@ -85,7 +85,7 @@ function stress(stabilizeMotion) {
   const initial = c.x[45];
   for (let i = 0; i < 900; i++) {
     const t = i * dt, x = 4 * Math.sin(t * 1.2), y = -3 * Math.sin(t * 1.4), z = -12 + 3 * Math.sin(t * 0.9);
-    c.step(dt, x, y, (px, py, along) => ({
+    c.step(dt, x, y, (_px, _py, along) => ({
       x: 18 * Math.sin(t * 0.9) * along + (i < 150 ? 35 * Math.cos(along * 72 * Math.PI) : 0),
       y: 2 * Math.cos(t) * along, z: 6 * Math.sin(t * 0.8 + along) * along,
     }), 10, z);

@@ -45,7 +45,7 @@ test("full bell keeps warm porous tissue inside the shared rim at multiple sizes
     for (const pulse of [0, 0.5, 1]) {
       for (const phase of [0, 1.2, 3.7]) {
         for (const tilt of [-0.12, 0.12]) {
-          const { marks, jelly, frame } = captureBell(size, pulse, phase, compact, tilt);
+          const { marks, jelly } = captureBell(size, pulse, phase, compact, tilt);
           const membrane = marks.filter(mark => mark.shadow === rgba(JELLY_PALETTE.rim, 0.18));
           const margin = membrane.filter(mark => {
             const local = rotate(mark.x - jelly.x, mark.y - jelly.y, -tilt);
