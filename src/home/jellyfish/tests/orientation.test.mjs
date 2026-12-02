@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { JellyWorld } from "../world.mjs";
 import { AsciiRenderer } from "../renderer.mjs";
-import { bellOcclusionContour, skirtRimAt, visibleAttachmentFor } from "../geometry.mjs";
+import { bellPoint, skirtRimAt, visibleAttachmentFor } from "../geometry.mjs";
+import { MARGIN_RADIUS, MOUTH_RADIUS, marginPointAt, mouthLipAt } from "../radial-anatomy.mjs";
 import { rotate } from "../math.mjs";
 import {
   keepTrailDirection, MAX_VISUAL_TILT, stepVisualTilt, tiltTargetAt,
@@ -166,20 +167,9 @@ test("extra lean rotates the root with the skirt but preserves the entire trail 
   }
 });
 
-// Ray casting is independent of the Canvas implementation used by the renderer.
-function insideContour(point, contour) {
-  let inside = false;
-  for (let i = 0, j = contour.length - 1; i < contour.length; j = i++) {
-    const a = contour[i], b = contour[j];
-    if ((a.y > point.y) !== (b.y > point.y)
-      && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) {
-      inside = !inside;
-    }
-  }
-  return inside;
-}
-
-test("visible tentacle origins stay tucked inside the scalloped skirt and oral arms stay central", () => {
+test("visible roots follow the radial margin and central mouth during pulse and tilt", () => {
+  const near = (actual, expected, label) => assert.ok(
+    Math.abs(actual - expected) < 1e-9, `${label}: ${actual} vs ${expected}`);
   for (const [width, height] of [[960, 620], [390, 720]]) {
     for (const seed of [1234, 991, 52]) {
       const world = new JellyWorld(width, height, seed);
@@ -188,22 +178,31 @@ test("visible tentacle origins stay tucked inside the scalloped skirt and oral a
         jelly.pulse = pulse;
         jelly.tilt = physicalTilt;
         const before = snapshot(world);
-        const contour = bellOcclusionContour(jelly, time);
         for (const item of jelly.chains) {
           const root = visibleAttachmentFor(jelly, item, time);
+          const label = `seed ${seed}, pulse ${pulse}, azimuth ${item.azimuth}`;
+          const expected = item.arm
+            ? mouthLipAt(item.azimuth, pulse)
+            : marginPointAt(item.azimuth, jelly.radialPhase, pulse);
+          const point = bellPoint(jelly, expected.u, expected.v);
           const local = rotate(root.rootX - jelly.x, root.rootY - jelly.y, -jelly.tilt);
           const v = local.y / jelly.bellHeight();
-          assert.ok(Math.abs(v - root.v) < 1e-9);
-          assert.ok(Math.abs(root.u) <= (item.arm ? 0.29 : 0.70) + 1e-9);
-          assert.ok(Math.abs(item.chain.x[0] + root.x - root.rootX) < 1e-9);
-          assert.ok(Math.abs(item.chain.y[0] + root.y - root.rootY) < 1e-9);
-          const rim = skirtRimAt(jelly, root.u, time);
+          near(v, root.v, label);
+          near(root.u, expected.u, label);
+          near(root.v, expected.v, label);
+          near(root.rootX, point.x, label);
+          near(root.rootY, point.y, label);
+          near(item.chain.x[0] + root.x, root.rootX, label);
+          near(item.chain.y[0] + root.y, root.rootY, label);
           if (item.arm) {
-            assert.ok(Math.abs(v - rim - 0.035) < 1e-9);
+            assert.ok(Math.abs(root.u) <= MOUTH_RADIUS * (1 - 0.08 * pulse) + 1e-9, label);
           } else {
-            const inset = rim - v;
-            assert.ok(inset >= 0.010 - 1e-9 && inset <= 0.080 + 1e-9);
-            assert.ok(insideContour({ x: root.rootX, y: root.rootY }, contour), `seed ${seed} u ${root.u} v ${v}`);
+            assert.ok(Math.abs(root.u) <= MARGIN_RADIUS + 1e-9, label);
+            const rim = skirtRimAt(jelly, root.u, time);
+            // Near-side clefts sit on the projected rim, not inside the old
+            // artificial inset. Rear roots project above the near-side rim.
+            if (expected.z >= 0) near(v, rim, label);
+            else assert.ok(v <= rim + 1e-9, label);
           }
         }
         assert.deepEqual(snapshot(world), before);

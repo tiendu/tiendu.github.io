@@ -1,26 +1,23 @@
 ---
-title: "The Platypus Problem: Behavior First, Behavior Only"
+title: "The Platypus Problem: Thinking in Behaviors"
 date: 2026-03-08
-updatedDate: 2026-11-29
-description: "Categories cannot reliably predict capability. Extensible software grows by composing behavioral contracts instead of freezing incomplete knowledge into inheritance hierarchies."
-topic: "Engineering"
+updatedDate: 2026-12-02
+description: "An exploration of behavioral contracts, composition and structural typing, using the platypus to illustrate where inheritance can become awkward."
+topic: "Engineering Notes"
 keywords:
-  - "behavior-first design"
-  - "capability-oriented design"
+  - "software design"
+  - "behavioral contracts"
   - "inheritance"
-  - "protocols"
+  - "composition"
   - "structural typing"
-  - "software architecture"
-  - "object-oriented programming"
+  - "Python"
 urlSlug: "the-platypus-problem"
 ---
 The platypus is a mammal. It also lays eggs. It secretes milk through patches of skin, hunts underwater using electroreceptors in its bill, and the male carries venomous ankle spurs.
 
 None of this makes the platypus broken. It only makes the platypus a problem for a model that assumed the category *mammal* completely determined behavior.
 
-Software makes this mistake constantly.
-
-We observe several familiar objects, extract what they appear to have in common, place those operations on a parent class, and treat that incomplete observation as a permanent contract.
+A similar problem can arise in software. We may observe several familiar objects, extract what they appear to have in common, and put those operations on a parent class before we understand which assumptions will hold across the domain.
 
 ```python
 class Mammal:
@@ -41,11 +38,11 @@ That is the platypus problem:
 
 > We design a model from what we know today, then reality reveals behavior the model never predicted.
 
-The lesson is not that we should have predicted the platypus. We could not have. The lesson is that incomplete knowledge should never have been frozen into a family-wide behavioral contract.
+What interests me is not whether the original designer could have predicted the platypus, but whether the contract could have been narrower. A classification can be useful even when the members do not share every capability.
 
 ## The Original Model Looked Reasonable
 
-Bad abstractions rarely begin as obviously bad abstractions. They begin with examples that appear consistent.
+The original abstraction can look quite reasonable when the examples available at the time are consistent.
 
 Suppose every mammal known to the original system gives birth to live young. The model looks natural:
 
@@ -91,9 +88,9 @@ Mammal
 
 The hierarchy is no longer modelling a stable family. It is chasing independent behaviors by inventing new identities. Egg-laying, venom delivery, swimming, and electroreception are not levels in one tree.
 
-They are separate capabilities. The hierarchy fails because it has only one main way to express difference: ancestry. Reality does not share that limitation.
+These are separate capabilities. In this example, representing them through a single ancestry makes the model harder to extend than representing the capabilities independently.
 
-## Categories Cannot Predict Capability
+## When categories do not guarantee capabilities
 
 A category answers:
 
@@ -109,7 +106,7 @@ What can I safely ask this thing to do?
 
 Those questions are not equivalent.
 
-Inheritance hides the difference:
+Inheritance can obscure the difference if a base class combines classification with behavioral guarantees:
 
 ```python
 class Platypus(Mammal):
@@ -120,9 +117,9 @@ This says that `Platypus` belongs to the `Mammal` family.
 
 In software, it also says that a `Platypus` can be used anywhere a `Mammal` is expected and can keep every promise made by `Mammal`.
 
-That second claim is much stronger. A caller does not need a family name. It needs a guarantee.
+That second claim is stronger. For an operation that uses a particular capability, the guarantee may matter more than the family name.
 
-If an operation needs something that can swim, it should ask for a swimmer:
+For example, an operation that only needs swimming can depend on a swimmer:
 
 ```python
 from typing import Protocol
@@ -147,9 +144,9 @@ This thing can swim.
 
 That is behavior-first design.
 
-## The Consumer Defines the Promise
+## Defining a contract around the consumer
 
-A behavior should be named where it becomes useful.
+I find it helpful to name a behavior when a consumer actually needs it.
 
 The river-crossing workflow defines `Swimmer` because swimming is what the workflow requires:
 
@@ -192,11 +189,7 @@ The old `Swimmer` contract does not change. The old `cross_river()` workflow doe
 
 New knowledge produced a new contract, not a new ancestry.
 
-That is the safe extension rule:
-
-> When new behavior becomes relevant, define the smallest contract that needs it and implement that behavior only where it is real.
-
-Do not widen an old parent class. Do not give every existing object a new obligation. Leave old promises alone.
+One way to extend this model is to define a small new contract for the behavior and implement it where it is supported. If the old consumer does not need the new capability, its contract can remain unchanged.
 
 ## Behavior Forms a Graph, Not a Tree
 
@@ -230,13 +223,11 @@ The submarine matters.
 
 It has no meaningful place in the animal hierarchy, yet it can participate in operations that require swimming or electrical detection.
 
-Categories separate things that can perform the same operation. Behavior connects them through the promise that actually matters.
-
-A taxonomy is a tree. Capabilities form a graph. Software systems are graphs of dependencies, workflows, and effects. Behavior fits that shape naturally.
+Different categories can contain things with the same capability. A capability-oriented model can represent those overlaps without requiring a common ancestor. I find that useful for thinking about software dependencies, which often form a graph rather than a single hierarchy.
 
 ## From One Object to an Entire Architecture
 
-The platypus argument does not stop at class design. Apply the same rule recursively.
+I also find this way of thinking useful beyond individual classes, particularly when defining the boundaries of workflows.
 
 A checkout workflow does not need to know the complete identity of every component. It needs a set of behaviors:
 
@@ -298,9 +289,7 @@ def complete_checkout(
     notifier.notify(f"Payment completed: {receipt}")
 ```
 
-The workflow depends only on the behaviors it invokes. Nothing else is architecturally relevant to it.
-
-This scales because the same rule works at every level:
+The workflow can express its direct dependencies through the behaviors it invokes. Other concerns, such as state, lifecycle and security, may still constrain the overall design. The same idea can be applied at several levels:
 
 ```text
 object -> capability
@@ -310,11 +299,11 @@ workflow -> required effects
 system -> composition of behaviors
 ```
 
-The whole architecture can therefore be built from behavioral boundaries rather than identity hierarchies.
+Behavioral boundaries can be one useful way to organize the architecture alongside domain models and other constraints.
 
-## What “Behavior Only” Means
+## Where behavior fits in the design
 
-Behavior only does **not** mean that data, state, identity, or concrete objects disappear. It means they do not define the dependency structure.
+Focusing on behavior does not mean that data, state, identity, or concrete objects disappear. It means callers can depend on the capabilities they need without necessarily depending on the whole domain model.
 
 - Data is consumed and produced by behavior.
 - State is changed through behavior.
@@ -352,7 +341,7 @@ class Withdrawable(Protocol):
 
 The account remains a concrete object. Its identity still exists. Its state still matters. Its invariants still hold. None of that requires callers to depend on a taxonomic hierarchy.
 
-Nouns may describe the domain. Verbs can structure the architecture.
+Domain objects and behavioral interfaces can coexist; they answer different design questions.
 
 In Python, these choices are independent. A dataclass can describe a value, a plain class can manage state, and a protocol can describe the part of either object that a consumer needs. For example:
 
@@ -455,7 +444,7 @@ No ancestry is invented merely to connect them.
 
 ## A Little Duplication Is Often Safer
 
-Inheritance is often introduced only to avoid repeating a few lines. That is a weak reason to create a permanent relationship.
+Sometimes I am tempted to introduce inheritance just to avoid repeating a few lines. I try to distinguish code reuse from a genuine shared contract before doing that.
 
 A small amount of local duplication may be more honest than making one implementation inherit another implementation's assumptions.
 
@@ -475,9 +464,9 @@ class Platypus:
         self._motion.swim()
 ```
 
-Reuse the behavior. Do not manufacture a family tree merely to reuse code.
+Composition is one way to share the implementation without introducing a new inheritance relationship.
 
-## Behavior First, Behavior Only
+## What I take away from the platypus
 
 The platypus did not expose a defective animal.
 
@@ -493,13 +482,9 @@ A venom study needs something `Venomous`. A checkout needs something `Chargeable
 
 A pipeline needs something `Readable`, `Writable`, and `Observable`. None of these consumers needs a complete ancestry. They need promises.
 
-The platypus is therefore more than an awkward exception to a poorly designed class hierarchy. It demonstrates why inheritance is the wrong primitive for modelling an open world.
+For me, the platypus is a useful reminder of the limitations of inheritance when capabilities vary independently or the domain is still poorly understood. Inheritance remains useful when a shared contract is stable and substitutability really holds. Small interfaces and composition are alternatives when that is not the case.
 
-Real things combine capabilities that no category can completely predict. New knowledge arrives continuously. A stable architecture cannot depend on having already discovered the final taxonomy.
-
-It can depend on behavior.
-
-When a new capability becomes relevant:
+When a new capability becomes relevant, this is the approach I tend to try:
 
 1. name the behavior
 2. define the smallest useful contract
@@ -507,16 +492,4 @@ When a new capability becomes relevant:
 4. adapt existing code when necessary
 5. leave unrelated contracts and consumers unchanged
 
-Repeat this rule at every level and the architecture becomes a graph of behavioral contracts, state transitions, and workflows.
-
-Domain objects, identity, and state can remain. They just do not need to define the dependency structure.
-
-> A system may contain nouns, but its architecture needs only promises, transitions, and compositions of behavior.
-
-We cannot know every future capability. We can only avoid turning present ignorance into a permanent parent class.
-
-> Do not rebuild the family tree every time reality surprises you.
->
-> Model the behavior when it becomes relevant.
->
-> **Behavior first. Behavior only.**
+This is not a recipe for every architecture. Too many small interfaces can also make a system difficult to follow, and a well-understood hierarchy may be the simplest model. I like to start with the smallest contract that is useful, then revisit it as I learn more about the domain.

@@ -1,14 +1,15 @@
 ---
 title: "That Strange Feeling That Something Is Missing"
 date: 2026-06-07
-description: "A personal essay about endless wanting, algorithmic distraction, imagined completeness, and the persistent feeling that the next thing will finally be enough."
-topic: "Essays"
+updatedDate: 2026-12-02
+description: "A reflection on late-night scrolling, wanting the next thing, and the feeling that something in everyday life is still missing."
+topic: "Reflections"
 keywords:
-  - "personal essay"
-  - "consumerism"
-  - "meaning"
   - "attention"
-  - "life"
+  - "consumerism"
+  - "contentment"
+  - "meaning"
+  - "ordinary life"
 urlSlug: "something-is-missing"
 ---
 
@@ -34,13 +35,13 @@ Almost enough meaning.
 
 And maybe that's why so many people seem tired in a way that sleep doesn't fix.
 
-The strange part is that objectively speaking, this should be one of the best times in history to be alive. Most of us carry devices in our pockets that contain more information than entire civilizations once possessed. Food is abundant. Entertainment is abundant. Convenience is abundant. If somebody from a thousand years ago could see how we live, they would probably think we had solved existence.
+The strange part, at least in my own life, is how much convenience I already have. I can look up almost anything on the phone in my pocket, find something to eat and entertain myself at any hour. I know these comforts are not universal. I am still surprised by how often I feel that something is missing despite having them.
 
 Yet something about the atmosphere feels different.
 
-You can see it in people's faces sometimes. Not misery. Just exhaustion. A low-level fatigue that sits behind everything. Like everyone is carrying around a question they can't quite articulate.
+Sometimes I think I recognize a similar tiredness in other people. I cannot really know what is on their minds; I may simply be seeing a little of myself in them.
 
-I think part of it starts with the fact that nobody really teaches you how to exist.
+Part of my own difficulty, I think, is that I learned how to work toward goals without quite learning how to spend time when there was no goal.
 
 They teach you how to perform. They teach you how to achieve, compete, earn, optimize, improve, and succeed. They teach you how to build a career and how to manage your finances and how to become employable. All of that is useful. None of it answers the deeper question.
 
@@ -156,7 +157,7 @@ A person can receive hundreds of notifications and still feel invisible. A perso
 
 Something about modern life is incredibly good at generating proximity without intimacy.
 
-We're connected to everyone and anchored to almost no one.
+I can reach more people than I used to, though I don't necessarily feel closer to them.
 
 And perhaps that explains why comparison has become such a powerful force.
 
@@ -168,11 +169,7 @@ No nervous system evolved for that.
 
 The result is predictable.
 
-Everyone feels behind.
-
-Even people who are objectively doing well.
-
-Especially people who are objectively doing well.
+I sometimes feel behind even when, by the standards I once set for myself, I am doing fairly well.
 
 Because comparison has no finish line.
 

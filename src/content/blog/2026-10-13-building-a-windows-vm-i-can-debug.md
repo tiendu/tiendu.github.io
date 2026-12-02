@@ -1,13 +1,17 @@
 ---
 title: "Building a Windows VM I Can Debug"
 date: 2026-10-13
-description: "Notes from automating Windows setup: boot prompts, early drivers, large uploads, and returning to the desktop for debugging."
-topic: "Engineering"
+updatedDate: 2026-12-02
+description: "Notes from automating Windows VM installation and provisioning, including boot prompts, drivers, file transfers and debugging."
+topic: "Engineering Notes"
 keywords:
   - "Windows"
   - "QEMU"
   - "PowerShell"
+  - "virtualization"
   - "unattended installation"
+  - "troubleshooting"
+  - "build automation"
 urlSlug: "building-a-windows-vm-i-can-debug"
 pinned: false
 ---
@@ -15,7 +19,7 @@ I wanted a Windows VM that I could rebuild without clicking through the installe
 
 ## The base image and the workload
 
-A base image holds Windows and common tools. A separate script runs the workload. Changing the workload does not need another Windows installation. Changing a system dependency may need a new base image.
+I used a base image for Windows and common tools, with a separate script for the workload. This let me change the workload without reinstalling Windows, although changes to system dependencies could still require a new base image.
 
 The ISO, firmware, drivers, and answer file need to fit the guest architecture. I kept that separate from the application work.
 
@@ -82,7 +86,7 @@ The monitor socket can be ready before the boot prompt appears. Those are separa
 
 When Setup looks stuck, the display is worth checking for a confirmation dialog. The answer file may not be the problem.
 
-The EFI shell adds another detail: a filesystem mapping such as `fs0:` is not a permanent name for the installation media. A boot helper should find the expected files instead of relying on one mapping.
+The EFI shell adds another detail: a filesystem mapping such as `fs0:` is not a permanent name for the installation media. I found it more reliable to locate the expected files than to rely on one mapping.
 
 After installation, the boot order needs to allow Windows to start from its installed disk. A visible VM window is useful while getting this part working. It shows whether the firmware, boot media, or installer is waiting.
 

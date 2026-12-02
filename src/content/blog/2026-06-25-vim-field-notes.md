@@ -1,22 +1,22 @@
 ---
-title: "Vim, But Only the Useful Stuff"
+title: "Vim: Field Notes"
 date: 2026-06-25
-updatedDate: 2026-11-27
-description: "A practical guide to everyday Vim editing: navigating text, composing commands, repeating changes, working with multiple files, and using the shell."
+updatedDate: 2026-12-02
+description: "My everyday Vim reference: motions, text objects, repeated edits, registers, multiple files and working with the shell."
 topic: "Field Notes"
 keywords:
   - "Vim"
-  - "text editor"
-  - "developer tools"
-  - "keyboard workflow"
+  - "text editing"
   - "command line"
-urlSlug: "vim-crucial-keystrokes"
+  - "developer tools"
+  - "shell scripting"
+urlSlug: "vim-field-notes"
 ---
-A good chef needs a good knife. A good mechanic needs a good toolbox. A developer needs a good editor.
+These are the Vim commands I tend to reach for in everyday work.
 
 I use Vim because I can edit a shell script on my laptop or a configuration file on a remote Linux machine without changing how I work. I do not need a collection of plugins or a complicated configuration to do that.
 
-Learning Vim is not about memorizing hundreds of shortcuts. It is about learning how a few commands work together. This guide covers the sequences that are useful in everyday editing.
+What helped me learn Vim was understanding how a few commands work together rather than trying to memorize hundreds of shortcuts. These notes cover the sequences I use most often.
 
 In the examples below, `<Esc>` means Escape, `<Enter>` means Enter, and `Ctrl-r` means holding Control while pressing `r`. Other keys are pressed in sequence. Commands start in Normal mode unless stated otherwise.
 

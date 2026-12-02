@@ -1,15 +1,16 @@
 ---
 title: "A Quiet Farewell to Bioinformatics"
 date: 2026-06-17
-description: "A personal career reflection on bioinformatics, compensation, meaning, stability, engineering work, and choosing the kind of life a profession can support."
-topic: "Essays"
+updatedDate: 2026-12-02
+description: "Looking back on my time in bioinformatics and the practical and personal reasons I found myself moving toward systems engineering."
+topic: "Reflections"
 keywords:
-  - "bioinformatics career"
+  - "bioinformatics"
   - "career change"
   - "work"
-  - "personal essay"
-  - "engineering"
-urlSlug: "farewell-to-bioinfo"
+  - "systems engineering"
+  - "ambition"
+urlSlug: "farewell-to-bioinformatics"
 ---
 
 I saw a Reddit post recently about a biostatistician comparing pharma and tech compensation.
@@ -62,7 +63,7 @@ I left academic bioinformatics in 2023. I left Korea and came back to Vietnam, n
 
 Vietnam looked different from how it did in 2019. The field was still small, but it was no longer imaginary.
 
-There were more companies than there used to be. Not many. Depending on how strictly you define bioinformatics, there are probably only five or six that most people in the field would recognize.
+There were more companies than there used to be, though the number of employers I was familiar with in Vietnam was still fairly small. My view is limited to the part of the industry I encountered.
 
 That may not sound small until you spend a few years in it.
 
@@ -86,7 +87,7 @@ Clinical data is sensitive. Human genomics data is sensitive. Hospital data is s
 
 And if the data does not move, the jobs do not move as freely either.
 
-You can spend years learning global tools and global skills, only to discover that your opportunities are still shaped by a surprisingly small local ecosystem.
+I spent years learning tools used internationally, but my options in Vietnam were still shaped by the local ecosystem.
 
 Global in knowledge.
 
@@ -142,11 +143,11 @@ I would ask where they want to live, whether they are willing to move, whether t
 
 I would also ask whether they understand how much the field may ask from them.
 
-Because bioinformatics has a habit of quietly expanding. You start by learning biology, then statistics, programming, Linux, workflow systems, cloud platforms, data management, debugging, and eventually all the things nobody mentioned when you started.
+My own work in bioinformatics expanded into areas I had not anticipated when I started: statistics, programming, Linux, workflow systems, cloud platforms, data management and debugging.
 
 Maybe that is why the field is often misunderstood.
 
-People only see the part closest to them: the biology, the statistics, the software, or the infrastructure.
+Depending on the role, the biology, statistics, software or infrastructure may be more visible than the other parts.
 
 Very few people see the whole thing.
 
@@ -154,9 +155,9 @@ Later, I ended up working on the platform side of the industry. Not doing biolog
 
 That experience changed my view of the field more than anything else.
 
-Researchers would arrive frustrated because the platform was difficult. Many were new to cloud computing. Many had never managed infrastructure. Some principal investigators delegated everything to students and were shocked when costs exceeded expectations. Some workflows failed after days of runtime. Some analyses worked until a dependency changed. Some environments became impossible to reproduce.
+I worked with researchers who were frustrated by a platform they were still learning to use. For some, cloud computing and infrastructure were unfamiliar; others were dealing with unexpected costs, workflows that failed after days of runtime, changing dependencies or environments that were difficult to reproduce.
 
-Behind every scientific question was a mountain of engineering nobody wanted to think about.
+I began to notice how much engineering could sit between a scientific question and a usable result, often outside the researcher’s main area of expertise.
 
 Modern bioinformatics depends on an enormous amount of hidden machinery: storage systems, permissions, workflow engines, containers, compliance controls, audit trails, cloud infrastructure, and data governance.
 
@@ -240,7 +241,7 @@ I do not think I am leaving because I failed at bioinformatics.
 
 I think I followed it far enough to discover which part I actually care about.
 
-Bioinformatics gave me a career. It gave me difficult problems. It taught me what real scientific computing looks like, how messy data is, how fragile research software can be, and how much invisible engineering sits between a scientific question and a usable result.
+Bioinformatics gave me a career and plenty of difficult problems to learn from. It introduced me to scientific computing, messy data, fragile research software and the engineering involved in turning scientific questions into usable results.
 
 And somewhere along the way, it taught me something else.
 

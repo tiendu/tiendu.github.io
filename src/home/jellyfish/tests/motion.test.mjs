@@ -272,7 +272,7 @@ test("tentacle curvature stays healthy throughout varied ocean conditions", () =
   }
 });
 
-test("ribbon bodies follow a moderate current through reversal without losing their lag", () => {
+test("ribbon bodies follow a moderate current through reversal without losing their lag", t => {
   const world = new JellyWorld(390, 565, 991, 1000);
   let flow = 7;
   world.ocean.sample = (_x, _y, _time, sensitivity = 1) => ({ x: flow * sensitivity, y: 0 });
@@ -284,16 +284,52 @@ test("ribbon bodies follow a moderate current through reversal without losing th
   const advance = seconds => {
     for (let i = 0; i < seconds * 60; i += 1) world.step();
   };
+  const tiers = ["short", "medium", "long", "extra"];
+  const groups = Object.fromEntries(tiers.map(tier =>
+    [tier, strands.filter(item => item.tentacleTier === tier)]));
+  for (const tier of tiers) assert.ok(groups[tier].length > 0, `missing ${tier} tentacles`);
+  const sample = seconds => ({ seconds, strands: displacement(strands),
+    ribbons: displacement(ribbons), ...Object.fromEntries(tiers.map(tier =>
+      [tier, displacement(groups[tier])])) });
   advance(20);
-  assert.ok(displacement(ribbons) > 15, "ribbons follow established current");
+  const established = sample(0);
   flow = -7;
-  advance(6);
-  assert.ok(displacement(strands) < 0, "thin strands lead the reversal");
-  assert.ok(displacement(ribbons) > 0, "ribbons retain their broad delayed bend");
-  advance(6);
-  assert.ok(displacement(ribbons) < -0.5, `ribbons still opposing water: ${displacement(ribbons)}`);
-  advance(8);
-  assert.ok(displacement(ribbons) < -8, "ribbons continue following the new current");
+  const trace = [established];
+  // The longer radial appendages have different response times. Keep the
+  // early checkpoints, but also require sustained reversal of every class.
+  const horizon = 60;
+  for (let seconds = 1; seconds <= horizon; seconds++) {
+    advance(1);
+    trace.push(sample(seconds));
+  }
+  const crossing = key => trace.find(point => point[key] < 0)?.seconds ?? Infinity;
+  const fastCrossing = Math.max(crossing("short"), crossing("medium"));
+  const lateMean = key => trace.slice(-5).reduce((sum, point) => sum + point[key], 0) / 5;
+  const checks = [
+    [established.ribbons > 15, "ribbons follow established current"],
+    ...tiers.map(tier => [established[tier] > 0, `${tier} tentacles follow established current`]),
+    [trace[6].short < 0 && trace[6].medium < 0, "short and medium tentacles lead reversal at 6s"],
+    [trace[6].ribbons > 0, "ribbons retain their broad delayed bend"],
+    [fastCrossing < crossing("ribbons"), "ribbons reverse after short and medium tentacles"],
+    [fastCrossing < crossing("long") && crossing("long") < crossing("extra"),
+      "longer tentacles retain progressively more lag"],
+    [trace[20].long < -0.5, "long tentacles follow the reversed current by 20s"],
+    [trace[20].ribbons < -0.5, "ribbons follow the reversed current by 20s"],
+    [trace[20].extra < established.extra * 0.5, "extra-long tentacles make substantial reversal progress by 20s"],
+    ...tiers.map(tier => [lateMean(tier) < -0.5, `${tier} tentacles sustain reversed displacement near ${horizon}s`]),
+    [lateMean("ribbons") < -8, `ribbons sustain reversed displacement near ${horizon}s`],
+  ];
+  const failures = checks.filter(([ok]) => !ok).map(([, label]) => label);
+  if (failures.length) {
+    t.diagnostic("Reversal trace (root-relative horizontal displacement in CSS px):");
+    for (const point of trace) {
+      t.diagnostic(JSON.stringify(point, (_key, value) =>
+        typeof value === "number" ? Number(value.toFixed(3)) : value));
+    }
+    t.diagnostic(`First negative sample (seconds): ${[...tiers, "ribbons"].map(key =>
+      `${key}=${crossing(key)}`).join(", ")}`);
+  }
+  assert.deepEqual(failures, [], "current-reversal expectations");
 });
 
 test("safety repair preserves tentacle continuity through the previously snapping weather", () => {

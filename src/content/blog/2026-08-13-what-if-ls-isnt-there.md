@@ -1,29 +1,29 @@
 ---
 title: "What If ls Isn't There?"
 date: 2026-08-13
-description: "A small Linux question about what happens when the obvious tool disappears."
-topic: "Engineering"
+updatedDate: 2026-12-02
+description: "A small Linux thought experiment about inspecting a filesystem when the familiar command is missing."
+topic: "Engineering Notes"
 keywords:
   - "Linux"
-  - "problem solving"
-  - "systems engineering"
-  - "troubleshooting"
+  - "shell scripting"
   - "command line"
-  - "Unix"
+  - "troubleshooting"
+  - "filesystem"
 urlSlug: "what-if-ls-isnt-there"
 pinned: false
 ---
-One of my favourite little Linux questions is stupidly simple:
+One of my favourite little Linux questions is simple:
 
 > You're logged into a Linux machine. `ls` isn't installed.
 >
 > How do you find the contents of the current directory and everything below it?
 
-I like questions like this because they're a quick way to get a feel for how someone thinks when the usual tools aren't available.
+I like this question because it makes me think about what I can still do when my usual tools aren't available.
 
 I'm not particularly interested in whether they know five replacements for `ls`. The interesting part is what happens after the obvious answer disappears.
 
-Most people start with:
+One of the first alternatives that comes to mind is:
 
 ```bash
 find .
@@ -79,7 +79,7 @@ What you need is some way to inspect the filesystem. Once you phrase the problem
 
 `find` does it because that's its job. `tree` does it because it needs to draw the directory tree. `tar` does it because it needs to discover files before building an archive. `rsync` does it because it needs to know what can be synchronized. A programming language can ask the filesystem directly. Even shell globbing can get you part of the way there without invoking another program at all.
 
-Different tools, same underlying capability. This is the kind of thinking I care about in troubleshooting. Real systems are full of stupid constraints.
+Different tools, same underlying capability. I find this way of reframing a problem useful when troubleshooting systems with unexpected constraints.
 
 Production machines are weird. Containers are minimal. A package you expect to be there isn't. Permissions are different. The network is half broken. There's no package manager. There's no internet access. The documentation tells you to run some command that simply doesn't exist on the machine in front of you.
 
@@ -93,9 +93,9 @@ But sometimes you're on a production machine because something is already broken
 
 You work with what you have.
 
-That's another reason I think versatility matters. I love my tools, and I've spent years making them comfortable, but I don't want to become dependent on that comfort. I should still be able to sit down in front of a boring shell, a stock editor, and a small set of Unix utilities and get something done.
+That's one reason I value versatility. I love my tools, and I've spent years making them comfortable, but I also want to be able to manage with a stock editor, an unfamiliar shell and a small set of Unix utilities.
 
-You rarely get the nice clean environment from the tutorial, and you definitely don't always get your own workstation.
+The systems I troubleshoot do not always resemble a clean tutorial environment or my own workstation.
 
 After dealing with enough of these situations, you slowly stop asking:
 
@@ -135,14 +135,4 @@ Not because knowing weird Unix tricks makes someone a better engineer.
 
 And definitely not because I expect anyone to memorize all of them. What I want to see is whether someone can still make progress when the environment isn't the one they're comfortable with.
 
-Can you reframe the problem?
-
-Can you figure out what capability you actually need?
-
-Can you use what you still have?
-
-Can you work with an unfamiliar shell, a stock editor, and whatever happens to be installed?
-
-Can you keep moving with limited resources?
-
-To me, that's a big part of being versatile as an engineer. Having favourite tools is great. I certainly have mine. Just don't become useless without them.
+When I find myself stuck in one of those environments, it helps to ask what I am actually trying to do and what is still available. I like my tools, but I also like knowing that I can manage without them.

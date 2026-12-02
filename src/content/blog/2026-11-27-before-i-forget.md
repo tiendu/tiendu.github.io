@@ -1,72 +1,74 @@
 ---
 title: "Before I Forget"
 date: 2026-11-27
-description: "A growing collection of personal reminders about acceptance, work, freedom, kindness, change, memory, and the small things that make a life worth living."
-topic: "Essays"
+updatedDate: 2026-12-02
+description: "Personal reminders about work, acceptance, freedom, kindness, change and the ordinary things I want to remember."
+topic: "Reflections"
 keywords:
   - "personal notes"
-  - "reflection"
   - "acceptance"
-  - "life"
   - "freedom"
+  - "contentment"
   - "aging"
-  - "memory"
+  - "ordinary life"
 urlSlug: "before-i-forget"
 ---
 
-1. Accept life. Not everything needs an explanation, and not everything can be fixed. Acceptance isn't the same as approval or surrender.
+These are things I occasionally need to remind myself of. I haven't necessarily learned to live by them, and some may look different to me in another ten years. I'm writing them down before I forget.
 
-2. Play the cards you're dealt. Don't spend your life blaming the dealer. Make the best decisions you can with what you have.
+1. I'm learning to accept things I cannot explain or fix. Acceptance doesn't have to mean approval or surrender.
 
-3. Do your work with care. The outcome is not always yours to decide. Once you've done what you can, let it be.
+2. I cannot choose all the cards I am dealt. I would rather spend what time I have figuring out how to play them than spend all of it blaming the dealer.
 
-4. If the bread burns, bake another. The burnt loaf won't improve because you keep worrying about it.
+3. I want to do my work with care and remember that the outcome is not entirely mine to decide. I find the second part harder than the first.
 
-5. Get angry if you must. We're human, not saints. Fix what you can; if you can't, be angry for a while and move on. You may get angry again tomorrow. That's fine, too.
+4. If the bread burns, I can bake another. The burnt loaf will not improve while I worry about it.
 
-6. Earn enough to get out. The point isn't to stop doing anything. It's to stop *having* to work for a living, so you can choose what to do with your days.
+5. Sometimes I get angry, and sometimes there is little I can do about what caused it. I hope to get better at fixing what I can and letting the feeling pass, even if it returns tomorrow.
 
-7. Keep a backup. Companies make decisions when the numbers make sense to them. Build skills, savings, and options so that one employer doesn't get to decide your future.
+6. I'd like to earn enough that work becomes a choice. I don't imagine doing nothing; I'd just like to decide how to spend more of my days.
 
-8. Learn what *enough* means to you. Otherwise, every raise, investment, and achievement just moves the finish line.
+7. I try to keep some savings, skills and alternatives. A company's decisions are not necessarily made with my future in mind.
 
-9. Be cunning. You can be friendly and talkative without revealing everything you think. Be kind, but not naive. Be prepared to draw a hard line when necessary, without becoming cruel.
+8. I am still trying to work out what *enough* means to me. It is easy to move the finish line each time I get a little closer.
 
-10. Be honest about your motives. Even generosity can bring us satisfaction. There's no need to pretend we're entirely selfless, and no reason that helping others must become less valuable because it makes us feel good.
+9. I want to be kind without being naive, and friendly without feeling obliged to reveal everything I think. I am still learning when to draw a line without being cruel.
 
-11. People are people before they are their religions, nationalities, or ideologies. Don't let a label do all your thinking for you.
+10. I don't think I need to pretend my generosity is entirely selfless. Helping someone can make me happy, too, and that doesn't diminish the help.
 
-12. Remember what happened, but don't spend the rest of your life carrying a grudge. Understanding the past doesn't mean approving of it.
+11. I would rather get to know a person than decide what they are like from their religion, nationality or ideology. I don't always manage that as well as I'd like.
 
-13. Help when you can. You don't have to save the world. Helping a few families may be enough for a life well lived.
+12. I can remember what happened without wanting to carry the same grudge forever. Understanding the past doesn't require approving of it.
 
-14. Don't turn life into performance metrics. Eat something you enjoy. Read without a target. Take a day off without asking what you accomplished.
+13. I may never do anything that changes the world. If I can help a few families along the way, that seems a worthwhile use of my time.
 
-15. Take your craft seriously, not your schedule. A baker can love baking and still close the bakery for a week—or three.
+14. I am tired of turning everything into a measure of performance. I'd like to eat something I enjoy, read without a target and take a day off without counting what I accomplished.
 
-16. It's okay to forget things you no longer use. What you once knew was useful when you needed it. Forgetting it doesn't erase the life you lived with it.
+15. I hope I can take my craft seriously without taking every working day quite so seriously. A baker can love baking and still close the bakery for a week, or three.
 
-17. Relearn without embarrassment. You are not the same person who learned it the first time. What looks familiar may appear entirely different now.
+16. I've forgotten quite a few things I once knew. They served me when I needed them, and forgetting them doesn't undo that part of my life.
 
-18. Don't be afraid to step into the same river twice. The river has changed, and so have you. Someone you meet again in five years is not quite the person you remember.
+17. When I return to something I used to know, I hope I won't be embarrassed to start again. I am not quite the person who learned it the first time.
 
-19. Use tools that take a burden off your shoulders. A notebook, a calculator, AI—none makes you less capable for using it. Just remember that tools can be wrong.
+18. I like the idea of stepping into the same river twice. The river has changed and so have I. The same may be true of someone I haven't met in five years.
 
-20. Love good things without needing to keep them forever. A handmade mechanical watch is wonderful; a simple Casio can be enough for today.
+19. I am happy to use a notebook, a calculator or AI when it makes a task easier. I still need to understand when the tool might be wrong.
 
-21. Watch the jellyfish. They move with the currents, but they aren't merely helpless. Not every current needs to be fought. Same current, different journey.
+20. I can admire a handmade mechanical watch without needing to own one forever. A simple Casio is enough for me today.
 
-22. Freedom isn't doing nothing. It's being able to decide whether to work, rest, make bread, meet a friend, or simply stay home.
+21. I like watching jellyfish move with the currents. They also move under their own power. I wonder how much of my life I could spend working with the current rather than fighting it.
 
-23. We all change. Don't spend your life trying to remain the person you were at twenty, thirty, or fifty.
+22. When I think about freedom, I picture being able to choose whether to work, rest, make bread, meet a friend or stay home.
 
-24. Eighty years sounds like a long time. Look back on it, and it may feel like a blink of an eye.
+23. I have changed since I was twenty, and I expect to change again. I don't want to spend the rest of my life trying to remain a particular version of myself.
 
-25. No one knows how many sunsets they have left. Don't make that a reason to panic. Make it a reason to notice the next one.
+24. Eighty years sounds like a long time from where I am. I wonder how it will feel looking back, if I get that far.
 
-26. Where did I come from? Where am I going? How long have I got? You can wonder about these things without demanding an answer before you live.
+25. I have no idea how many sunsets I have left. I hope that thought helps me notice the next one rather than worry about the last.
 
-27. Live. Not every day needs a purpose, a lesson, or something to show for it. Sometimes being alive is enough.
+26. Where did I come from? Where am I going? How long have I got? I'm not sure I need answers to those questions before getting on with my life.
 
-28. You cannot live without the current, but you need not surrender yourself to it. Accept the world around you without allowing it to decide everything for you.
+27. Some days I am content just to be alive. I hope I can remember that not every day needs a lesson or something to show for it.
+
+28. I keep returning to the jellyfish. I cannot choose every current I find myself in, but perhaps I have more room to move than I sometimes imagine.
 

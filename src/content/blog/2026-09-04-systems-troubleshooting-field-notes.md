@@ -1,28 +1,24 @@
 ---
-title: "Systems, But Only the Useful Stuff"
+title: "Systems Troubleshooting: Field Notes"
 date: 2026-09-04
-updatedDate: 2026-11-29
-description: "Systems troubleshooting field notes for CPU, memory, storage, processes, services and containers on Linux and Windows, with practical shell and PowerShell 7 diagnostics."
+updatedDate: 2026-12-02
+description: "My systems troubleshooting reference for CPU, memory, storage, processes, services and containers on Linux and Windows."
 topic: "Field Notes"
 keywords:
+  - "systems engineering"
+  - "troubleshooting"
   - "Linux"
   - "Windows"
   - "PowerShell"
-  - "troubleshooting"
   - "CPU"
   - "memory"
-  - "virtual memory"
-  - "paging"
-  - "inodes"
-  - "disk I/O"
+  - "storage"
   - "systemd"
   - "containers"
-  - "reliability"
-  - "cgroups"
-urlSlug: "systems-troubleshooting-useful-stuff"
+urlSlug: "systems-troubleshooting-field-notes"
 pinned: true
 ---
-Systems troubleshooting notes for when something is slow, stuck, or broken. Find the symptom, run a few checks, and follow the evidence.
+These are my reference notes for troubleshooting systems when something is slow, stuck, or broken. The checks below are starting points; which ones are useful depends on the symptom.
 
 Most examples use Linux. For Windows, see the Windows / PowerShell 7 section below. Replace example PIDs (`1234`), paths (`/var/log`), units (`app.service`) and container names (`app`) with your own. Some commands need root privileges or additional packages, especially `sysstat`, `lsof` and `strace`. All sample outputs are illustrative.
 
@@ -372,7 +368,7 @@ Use the actual service protocol, hostname and endpoint; a health endpoint is onl
 | TCP succeeds, request hangs | Workers, locks, upstream dependencies |
 | HTTP error response | Application or proxy logs |
 
-`active (running)` is not a health check. Reproduce the original failed operation. For remote connection failures, use the [networking notes](/2026/07/30/networking-useful-stuff.html).
+`active (running)` is not a health check. Reproduce the original failed operation. For remote connection failures, use the [networking notes](/2026/07/30/networking-field-notes.html).
 
 ### Works manually, fails under systemd
 
@@ -585,4 +581,4 @@ On Windows container hosts with Host Networking Service (HNS) and `hnsdiag` avai
 | Service is active | Application is healthy |
 | Restart helped | Root cause is fixed |
 
-Find the last boundary that worked. Test the next one.
+I find it helpful to locate the last boundary that worked, then choose the next check from what I have learned.

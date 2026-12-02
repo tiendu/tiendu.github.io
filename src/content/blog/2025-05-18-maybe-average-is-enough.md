@@ -1,20 +1,21 @@
 ---
 title: "Maybe Average Is Enough"
 date: 2025-05-18
-description: "A personal reflection on ambition, the fear of being ordinary, and learning to build a life that does not depend on being exceptional."
-topic: "Essays"
+updatedDate: 2026-12-02
+description: "A reflection on growing up afraid of being ordinary, changing careers, and learning to live without needing to prove myself."
+topic: "Reflections"
 keywords:
-  - "personal essay"
   - "ambition"
-  - "career"
   - "self-worth"
-  - "life"
-urlSlug: "being-average"
+  - "ordinary life"
+  - "career change"
+  - "contentment"
+urlSlug: "maybe-average-is-enough"
 ---
 
 I used to be afraid of being average. Not of failing or collapsing, just of being ordinary.
 
-The kind of person who does not stand out, dominate, or become exceptional in any obvious way.
+I was afraid of being someone who simply went about life without being particularly remarkable.
 
 For a long time, that felt like a quiet kind of failure.
 
@@ -80,7 +81,7 @@ Pham Ngoc Thach University of Medicine.
 
 I was the only student from my high school who got into medical school that year.
 
-That should have felt like proof.
+At the time, I wanted it to feel like proof that I was capable of something.
 
 Maybe for a while, it did.
 
@@ -328,11 +329,7 @@ A life with no applause.
 
 A life where you work, pay bills, learn a few things, lose a few things, get older, and no one writes a story about it.
 
-Growing up, I absorbed the idea that everyone had to be special somehow.
-
-Everyone had potential.
-
-Everyone had some hidden thing inside them waiting to expand.
+Growing up, I absorbed the idea that everyone had to be special somehow. I took it quite personally, as if I had some hidden potential that I was obliged to discover.
 
 Standing still meant falling behind.
 
@@ -356,9 +353,7 @@ But over time, I have started to suspect that the real problem was never average
 
 It was the world I was measuring myself against.
 
-We live in an age of exposure.
-
-We do not compare ourselves only to the people in the same room anymore. We compare ourselves to the most visible people on the planet.
+It is now easy for me to compare my life not just with the lives of people around me, but with the most visible people on the internet.
 
 Founders.
 
@@ -412,9 +407,7 @@ And asks why you are not there yet.
 
 No wonder average feels unbearable.
 
-We are drowning in examples of extreme outcomes.
-
-We are also drowning in information.
+I encounter examples of extreme outcomes and far more information than I know what to do with.
 
 Books.
 
@@ -486,11 +479,11 @@ But reliability is civilization.
 
 That sentence sounds too large, but I think it is true.
 
-We publicly worship novelty.
+Much of what I see discussed publicly is new or unusual.
 
 Privately, we depend on stability.
 
-We celebrate disruption, reinvention, breakthroughs, speed, genius, and scale.
+Stories about breakthroughs, reinvention, speed and scale tend to catch my attention.
 
 But the systems we trust most are the ones that behave predictably.
 
@@ -794,10 +787,4 @@ If I let some effort go unpraised.
 
 If I stop treating average as a sentence.
 
-Maybe I can finally live without needing every part of my life to become proof.
-
-Maybe that does not make it exceptional.
-
-Maybe it makes it real.
-
-And maybe real is enough.
+Maybe I can live without needing every part of my life to become proof. I would like to be a little more comfortable with an ordinary life.

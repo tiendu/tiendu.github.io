@@ -1,25 +1,26 @@
 ---
 title: "Where Did the Spark Job Stop?"
 date: 2026-07-10
-description: "Notes from debugging an existing Spark-on-Kubernetes deployment by following the job from driver creation to executor scheduling, registration, task execution, and output."
-topic: "Engineering"
+updatedDate: 2026-12-02
+description: "Notes from troubleshooting Spark on Kubernetes, following a job through driver startup, executor scheduling, task execution and output."
+topic: "Engineering Notes"
 keywords:
   - "Apache Spark"
   - "Kubernetes"
-  - "debugging"
   - "distributed systems"
-  - "SRE"
+  - "troubleshooting"
+  - "observability"
 urlSlug: "where-did-the-spark-job-stop"
 ---
-I recently had to help debug an existing Spark-on-Kubernetes deployment. I did not design or deploy the original platform. To be honest, I would not choose Spark on Kubernetes as the default answer for every data workload either.
+I recently had to help debug an existing Spark-on-Kubernetes deployment. I did not design or deploy the original platform, and I was still learning how its components fit together.
 
 Spark already has a driver, executors, scheduling, retries, shuffle, and its own ideas about how work should move through a cluster. Kubernetes adds Pods, Services, scheduling, nodes, networking, storage, RBAC, and autoscaling underneath it.
 
-That is a lot of machinery.
+For me, that meant several additional layers to understand when a job failed.
 
 But the platform direction was to expose more data processing through Spark. It gave users a common interface and kept them away from much of the infrastructure underneath.
 
-Whether I liked that decision was no longer important. The job was failing, and I had to find out where.
+My immediate task was to understand where the job was failing within that arrangement.
 
 ---
 
@@ -377,7 +378,7 @@ inspect the control plane responsible for that transition
 
 Spark owns stages, tasks, retries, shuffle, and executor use. Kubernetes owns Pod creation, scheduling, startup, placement, and much of the network and storage environment around them.
 
-The failure often sits at the boundary between the two. So when the next Spark job stops, I will not begin by searching every log for an error.
+Failures can occur at the boundary between the two. The next time a Spark job stops, I will probably begin by tracing its progress rather than searching every log at once.
 
 I will start with a simpler question:
 

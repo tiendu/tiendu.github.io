@@ -1,18 +1,18 @@
 ---
-title: "Your CI Is Not Your Build System"
+title: "Keeping Build Logic Outside CI"
 date: 2026-07-05
-updatedDate: 2026-11-29
-description: "Why CI/CD workflows should orchestrate builds and environment selection instead of containing build, test, configuration, packaging, and deployment logic."
-topic: "Engineering"
+updatedDate: 2026-12-02
+description: "Notes on separating reusable build and configuration commands from CI orchestration, and how that can make local debugging easier."
+topic: "Engineering Notes"
 keywords:
   - "CI/CD"
   - "GitHub Actions"
-  - "Makefile"
-  - "shell scripting"
-  - "environment configuration"
   - "build automation"
-  - "DevOps"
-urlSlug: "github-workflow-not-build-system"
+  - "configuration"
+  - "Make"
+  - "shell scripting"
+  - "reproducibility"
+urlSlug: "keeping-build-logic-outside-ci"
 ---
 I recently worked with a project where the only reliable way to build and test the software was to push a commit and wait for GitHub Actions.
 
@@ -33,15 +33,11 @@ flowchart LR
     Logs --> Retry["Try again"] --> Change
 ```
 
-That is a bad way to debug a build. It is an even worse way to debug environment configuration.
-
-The lesson I took from it was simple:
-
-> GitHub Actions should orchestrate the build. It should not be the build system.
+I found this feedback loop frustrating, especially when debugging environment configuration. It made me appreciate having a build interface that could be called independently of GitHub Actions. A small project with a short workflow may not need that separation, but it would have helped here.
 
 The workflow may provide the runner, credentials, permissions, protected network access, and deployment environment.
 
-The repository should still define how the software is installed, checked, tested, configured, packaged, built, and deployed.
+Where practical, I prefer to keep reusable installation, testing, configuration, packaging, build and deployment commands in the repository.
 
 ---
 
@@ -73,15 +69,15 @@ flowchart TD
 
 The project may still have a README and a few shell commands, but the authoritative implementation lives inside `.github/workflows/`.
 
-That creates a useful test:
+This is a question I now find useful:
 
 > Can a developer run the non-privileged build, configuration validation, and test steps without reading the GitHub Actions workflow?
 
-If the answer is no, too much project knowledge probably lives in CI.
+If the answer is no, I look for parts of the workflow that could be made reusable without weakening access controls.
 
 ---
 
-## The problem with putting everything in YAML
+## When a workflow becomes difficult to reproduce
 
 A workflow like this is common:
 
@@ -147,7 +143,7 @@ harder debugging
 harder migration
 ```
 
-YAML is also a poor place for long shell programs.
+I find long shell programs embedded in YAML harder to read and test than standalone scripts.
 
 GitHub expressions, shell variables, quoting, and conditional logic become mixed together:
 
@@ -169,7 +165,7 @@ This can be made to work. It is still difficult to run, test, and debug outside 
 
 ---
 
-## Mutating environment files is not environment management
+## Configuration through file transformations
 
 Environment files are useful as a transport format. The problem begins when a workflow treats them as mutable source code.
 
@@ -202,7 +198,7 @@ A deployment pipeline often ends up doing something like this:
 
 The exact tool does not matter. It could be a shell utility, template engine, configuration editor, custom action, or internal script.
 
-The architectural problem is the same:
+The difficulty I ran into was similar regardless of the tool:
 
 ```text
 read loosely structured input
@@ -240,19 +236,13 @@ In-place mutation also makes the result depend on execution history. A partially
 
 A retry may operate on already-modified content. One environment may require an additional mutation that another environment does not.
 
-Soon, nobody can understand the deployed configuration by reading the original file. They have to mentally execute the workflow.
-
-That is not environment management. It is an implicit transformation pipeline.
+Understanding the deployed configuration may then require tracing the workflow rather than reading the original file. In effect, the workflow contains a transformation pipeline, and it can help to make that pipeline explicit and testable.
 
 ---
 
 ## Build once, configure deliberately
 
-Staging and production obviously need different values.
-
-That does not mean CI should rebuild the application through a different sequence of string replacements for each environment.
-
-The better default is:
+Staging and production often need different values. Where the application supports runtime configuration, I prefer to keep those differences separate from the build. One possible arrangement is:
 
 ```mermaid
 flowchart LR
@@ -264,7 +254,7 @@ flowchart LR
 
 Some applications, particularly statically compiled frontends, may require selected values at build time. Even then, those values should be explicit, validated inputs rather than an undocumented sequence of file mutations.
 
-Environment differences should be represented as data:
+I find environment differences easier to reason about when represented as explicit data:
 
 ```text
 environment name
@@ -275,7 +265,7 @@ deployment parameters
 secret references
 ```
 
-They should not be encoded as a sequence of edits to arbitrary files.
+This can reduce the need for a sequence of edits to existing files.
 
 For example, the workflow can select the GitHub Environment and provide its variables and secrets:
 
@@ -422,7 +412,7 @@ The boundary is:
 | Artifact retention | Configuration validation |
 | Protected infrastructure access | Deployment commands, manifests, and validation |
 
-This is not an absolute law. It is a good default. Use CI for the things only CI can provide. Keep reusable project knowledge in the repository.
+This is a starting point rather than a strict division. Some projects are well served by a few inline CI steps, while others benefit from keeping more of their automation independent of the provider.
 
 ---
 
@@ -447,7 +437,7 @@ COPY --from=builder /workspace/output /app
 
 Only the GitHub Actions environment had permission to pull the builder image. Again, that restriction may have been legitimate.
 
-The failure was not simply that developers lacked access to the image. The failure was that there was no practical development path around it.
+The restriction was not itself the issue I wanted to solve. I was missing a practical way to develop and test the parts that did not need the image.
 
 The workflow knew how to authenticate. The workflow knew how to pull the image. The workflow knew how to run the build. The workflow knew how to rewrite files for each environment.
 
@@ -455,7 +445,7 @@ And the workflow was the only place where all of those pieces came together. Tha
 
 Even failures unrelated to the protected image had to go through CI because the build and configuration logic were coupled to the workflow.
 
-The better design would have separated the privileged boundary from the implementation:
+An arrangement I would consider separates the privileged boundary from the implementation:
 
 ```text
 GitHub Actions
@@ -475,9 +465,9 @@ The restricted resource remains restricted. The build and configuration process 
 
 ---
 
-## The repository should know how to build itself
+## A reusable project interface
 
-The project should expose a small command surface:
+One option is to expose a small command surface:
 
 ```bash
 make install
@@ -549,7 +539,7 @@ docker build \
   .
 ```
 
-Now GitHub Actions can stay boring:
+The GitHub Actions workflow can then be relatively small:
 
 ```yaml
 name: CI
@@ -610,7 +600,7 @@ pipeline {
 
 This assumes a compatible Unix agent with the repository checked out and the required tools installed. Secrets, agent selection, triggers and permissions still need to be configured in the new CI system. Run both providers against the same commits before switching branch protection; deliberately fail a test as well as checking successful runs. Verify artifacts and any deployment paths separately. Only retire the old workflow after the behavior you depend on has survived the migration.
 
-The point is not that Jenkins is better. The point is that changing CI should not require writing the build again.
+What I like about this interface is that it can reduce the amount of build logic that has to be rewritten when moving between CI providers.
 
 ---
 
@@ -643,7 +633,7 @@ actual event payloads
 
 Tools such as `nektos/act` can help with simple workflow debugging, but they are not a replacement for a normal project interface.
 
-The project should not require a local simulation of GitHub Actions just to run its tests or validate its configuration.
+For this project, I would rather be able to run tests and configuration validation without needing a local simulation of GitHub Actions.
 
 ---
 
@@ -690,11 +680,9 @@ These are environment problems. They are easier to solve when the build and conf
 
 ---
 
-## Do not replace YAML sprawl with shell sprawl
+## Keeping the scripts manageable
 
-Moving everything into one 500-line Bash script is not an improvement.
-
-The layers should stay small:
+Moving everything into one large Bash script can reproduce the same maintainability problem. I find smaller layers easier to work with:
 
 ```text
 Makefile
@@ -740,17 +728,17 @@ project/
         └── release.yml
 ```
 
-Each layer has one job. The workflow should not become the only readable specification of the project.
+Each layer can have a fairly narrow responsibility, making the project easier to understand without reading the entire workflow.
 
 ---
 
 ## What I took away from it
 
-The private builder image was not the real architectural problem. Neither was any particular configuration tool. The real problem was that the build and environment model had become inseparable from GitHub Actions.
+What made this project difficult for me was the coupling between its build, environment configuration and GitHub Actions, rather than the existence of a private builder image or the choice of configuration tool.
 
 That created a slow feedback loop, made local debugging difficult, hid production behaviour inside transformation steps, and turned the CI provider into part of the application's build and configuration system.
 
-A better boundary would have been:
+A boundary I would try in a similar project is:
 
 ```text
 CI owns identity, environment selection, and orchestration.
@@ -768,4 +756,4 @@ So the questions I now ask are:
 
 > Can staging and production configuration be validated without deploying them?
 
-If the answer to either question is no, the workflow probably owns too much. GitHub Actions is a good orchestrator. It should not be the only place that knows how the project works.
+If either answer is no, I would look at the cost of that dependency before changing anything. In this case, a reusable project interface would have made my day-to-day work considerably easier.

@@ -1,20 +1,21 @@
 ---
 title: "From HELLOWORLD to Genome Search: How String Indexes Work"
 date: 2026-02-07
-description: "A simple explanation of how indexes, seeds, hash tables, FM-indexes, minimizers, and sketches make repeated string search fast."
-topic: "Engineering"
+updatedDate: 2026-12-02
+description: "An introduction to string search using small examples, from seeds and hash tables to FM-indexes, minimizers and genome search."
+topic: "Engineering Notes"
 keywords:
   - "bioinformatics"
   - "string search"
-  - "genome search"
-  - "sequence search"
-  - "indexing"
+  - "sequence indexing"
   - "k-mers"
   - "FM-index"
+  - "minimizers"
+  - "sketching"
 urlSlug: "genome-search"
 pinned: false
 ---
-Genome search sounds like a specialized biological problem. At its core, it is a string-search problem.
+One way I find useful to understand genome search is to begin with ordinary string search, before introducing the biological details.
 
 A DNA sequence is a very long string written with a four-character alphabet:
 
@@ -233,7 +234,7 @@ There is no universally correct seed length. It depends on the text, the alphabe
 
 Not every search system needs the same result. Some systems must report every exact position. Some only need promising regions for a slower comparison.
 
-Others only need to estimate whether two large strings are broadly similar. The data structure should preserve only the information required by the final question.
+Others only need to estimate whether two large strings are broadly similar. The choice of data structure depends in part on which information the final question requires.
 
 | Goal | Suitable approach |
 |---|---|
@@ -525,4 +526,4 @@ When evaluating a search system, ask:
 7. Is the result exact or approximate?
 8. Do we need exact positions, or only similarity?
 
-Fast search is rarely about one clever comparison. It is about arranging the data so nearly all comparisons can be skipped.
+What I find useful about these approaches is how much work can be avoided by organizing the data before searching. Which comparisons can be skipped depends on the index, the query and the kind of result needed.

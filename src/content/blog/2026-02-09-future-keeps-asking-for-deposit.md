@@ -1,14 +1,15 @@
 ---
 title: "The Future Keeps Asking for a Deposit"
 date: 2026-02-09
-description: "A personal essay about postponing life, paying for imagined futures, and noticing what ambition quietly asks us to sacrifice in the present."
-topic: "Essays"
+updatedDate: 2026-12-02
+description: "Notes on the habit of postponing the present for an imagined future, and what ambition can quietly ask of us."
+topic: "Reflections"
 keywords:
-  - "personal essay"
   - "ambition"
-  - "future"
   - "work"
-  - "life"
+  - "time"
+  - "contentment"
+  - "ordinary life"
 urlSlug: "future-keeps-asking-for-deposit"
 ---
 
@@ -122,7 +123,7 @@ I still want a life with more room in it.
 
 But I am tired of the feeling that the present is never allowed to be enough for even five minutes.
 
-The present is always treated like raw material.
+I keep treating the present like raw material for whatever comes next.
 
 Something to invest.
 
@@ -266,9 +267,7 @@ A simple job looks like failure.
 
 A person who does not visibly chase more can seem suspicious, almost irresponsible.
 
-We look at stillness and call it lack of ambition.
-
-We look at contentment and call it giving up.
+I sometimes mistake my own stillness for a lack of ambition, or contentment for giving up.
 
 But I do not want to romanticize it either.
 
@@ -358,7 +357,7 @@ Some skills are learned out of fear and forgotten out of exhaustion.
 
 Some promises never pay back.
 
-That is the part nobody wants to say too loudly because the whole culture depends on the opposite belief.
+That is the part I find difficult to admit, especially after spending so much time believing that the next sacrifice would pay off.
 
 Endure now.
 
@@ -694,6 +693,4 @@ Not forever.
 
 Just for five minutes.
 
-And maybe five minutes is not freedom.
-
-But it is not nothing either.
+Five minutes may not be much, but for now I would like to have them.

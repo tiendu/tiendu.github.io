@@ -1,15 +1,15 @@
 ---
 title: "Let the Chunk Tell You Where It Belongs"
 date: 2026-08-28
-description: "A small reliability idea for resumable file transfers: encode chunk position in chunk size so surviving bytes remain useful even when progress metadata disappears."
-topic: "Engineering"
+updatedDate: 2026-12-02
+description: "An experiment in encoding a chunk position in its size so downloaded bytes can remain useful when transfer bookkeeping is lost."
+topic: "Engineering Notes"
 keywords:
   - "file transfer"
-  - "chunked download"
-  - "resumable download"
+  - "resumable downloads"
   - "checksums"
-  - "reliability engineering"
   - "recovery"
+  - "reliability engineering"
   - "Python"
 urlSlug: "self-identifying-file-chunks"
 pinned: false
@@ -43,7 +43,7 @@ tmp-a91c
     -> complete
 ```
 
-If the bookkeeping disappears, perfectly good downloaded bytes can become useless. I do not like that failure mode. A resumable transfer should not become unrecoverable just because its bookkeeping disappeared while the bytes survived.
+If the bookkeeping disappears, perfectly good downloaded bytes can become difficult to recover. I wanted to explore whether the chunks could retain enough information to reconstruct their positions without the progress database.
 
 ## Let the chunk tell me
 
@@ -532,9 +532,7 @@ original file size
 
 If the progress database survives, great. If it does not, the downloaded bytes still have something to say about themselves.
 
-The rule I keep coming back to is simple:
-
-> Store the minimum source of truth. Derive the rest.
+What appeals to me here is the possibility of deriving some progress metadata from the files themselves. I would still keep explicit metadata where it makes recovery simpler or more reliable.
 
 I have been calling these self-identifying chunks. I do not know if that is the right name.
 

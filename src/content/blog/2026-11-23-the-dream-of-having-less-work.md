@@ -1,14 +1,16 @@
 ---
 title: "The Dream of Having Less Work"
 date: 2026-11-23
-description: "A personal reflection on AI, layoffs, productivity, and what it means to be useful in a world that may need less human labor."
-topic: "Essays"
+updatedDate: 2026-12-02
+description: "A reflection prompted by layoffs, on what increased productivity might mean for work, free time and the people whose jobs disappear."
+topic: "Reflections"
 keywords:
-  - "artificial intelligence"
-  - "future of work"
+  - "AI"
   - "automation"
+  - "future of work"
   - "employment"
-  - "personal essay"
+  - "work"
+  - "time"
 urlSlug: "the-dream-of-having-less-work"
 ---
 
@@ -26,7 +28,7 @@ I find that question uncomfortable, partly because I still have a job, and partl
 
 It's a strange situation. We seem to have too much work and too many people without work at the same time. Maybe that's always been true to some extent. But lately I've started wondering whether something more fundamental is changing.
 
-For most of human history, people wanted to escape unnecessary labor. We invented tools because doing everything by hand was exhausting. We built machines because human strength was limited. We automated factories because repetitive work was slow, expensive, and sometimes dangerous. Then came computers, software, the internet, and now artificial intelligence.
+One recurring appeal of technology has been its ability to reduce difficult or repetitive labor. Tools, machines, factory automation, computers and now artificial intelligence have each offered ways to do some kinds of work with less human effort.
 
 Each generation inherited tools that would have seemed miraculous to the one before it. My grandparents' generation could hardly have imagined the things I can do with a laptop today. I can communicate with someone on another continent instantly, write software without owning a server, and find information in seconds that might once have taken days to locate. Increasingly, I can even ask a machine to help me think through problems.
 
@@ -36,7 +38,7 @@ Well, not quite.
 
 We still work five days a week, sometimes more. We still worry about bills, housing, retirement, and whether our skills will remain useful in another five years. And when technology makes us more productive, the reward isn't necessarily more free time. Often, it's simply more work.
 
-A task that once took an afternoon can now be finished in an hour. Wonderful. But instead of getting the afternoon back, we move on to the next task. The saved time disappears into somebody else's expectations. I'm not sure when that became normal. Maybe it has always been this way.
+When a task that once took an afternoon can be finished in an hour, it is easy to move straight on to the next task instead of getting the afternoon back. I wonder how much of the time saved through these tools ends up as time people can actually spend as they wish.
 
 What I find interesting is that the promise of technology and the reality of employment seem to be drifting further apart. We want machines to do more so humans can work less. But when a company discovers that fewer people can produce the same output, the people who are no longer needed don't necessarily get to enjoy the benefits of that discovery. They lose their income, the company saves money, and the remaining employees may inherit more responsibilities.
 

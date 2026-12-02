@@ -1,32 +1,25 @@
 ---
-title: "Networking, But Only the Useful Stuff"
+title: "Networking: Field Notes"
 date: 2026-07-30
-updatedDate: 2026-11-29
-description: "Networking field notes: diagnose DNS, routing, TCP, TLS, NAT, firewalls and cloud connectivity with practical commands, packet captures and Windows / PowerShell 7 diagnostics."
+updatedDate: 2026-12-02
+description: "My networking reference for diagnosing DNS, routes, TCP, TLS, firewalls and cloud connectivity on Linux, macOS and Windows."
 topic: "Field Notes"
 keywords:
   - "networking"
-  - "IP"
-  - "subnet"
-  - "CIDR"
-  - "routing"
-  - "NAT"
-  - "VPC"
-  - "cloud"
-  - "AWS"
-  - "Azure"
-  - "TCP"
-  - "UDP"
   - "DNS"
+  - "TCP/IP"
+  - "routing"
+  - "CIDR"
   - "TLS"
-  - "Linux"
+  - "NAT"
   - "troubleshooting"
-  - "PowerShell"
+  - "Linux"
   - "Windows"
-urlSlug: "networking-useful-stuff"
+  - "PowerShell"
+urlSlug: "networking-field-notes"
 pinned: true
 ---
-Networking notes for when a connection fails, a route looks wrong, or a service cannot reach another machine. Start from the failing client and find the last thing that worked.
+These are the networking checks I like to have nearby when a connection fails, a route looks wrong, or a service cannot reach another machine. I usually start at the failing client and work outward.
 
 Most examples use Linux. For Windows, see the Windows / PowerShell 7 section below; the final command reference also covers macOS. Replace the example addresses, interfaces, ports and names with your own. `example.com` and the public-looking IPs in `192.0.2.0/24`, `198.51.100.0/24` and `203.0.113.0/24` are documentation examples, not test endpoints. All sample outputs and packet captures are illustrative. Some tools need installation or elevated privileges.
 
@@ -666,7 +659,7 @@ Replace `nat` and `app` with the actual network and container. `hnsdiag` and the
 | Host reaches a service but container cannot | Container DNS, source address, endpoint policy and routes |
 | Published port is unreachable | Listener, port mapping, HNS policy and host/cloud firewall |
 
-Do not delete HNS networks or restart HNS as a first diagnostic step; these can disrupt other workloads. See [Windows container networking](https://learn.microsoft.com/en-us/virtualization/windowscontainers/container-networking/architecture) for the underlying model. For CPU, memory, services and event logs, see the companion [systems notes](/2026/09/04/systems-troubleshooting-useful-stuff.html).
+Do not delete HNS networks or restart HNS as a first diagnostic step; these can disrupt other workloads. See [Windows container networking](https://learn.microsoft.com/en-us/virtualization/windowscontainers/container-networking/architecture) for the underlying model. For CPU, memory, services and event logs, see the companion [systems notes](/2026/09/04/systems-troubleshooting-field-notes.html).
 
 ## Linux, macOS and Windows quick reference
 
@@ -688,6 +681,4 @@ Replace `IP`, `HOST`, `PORT` and `URL` with real values. Command options vary by
 
 ---
 
-DNS resolution is not connectivity. A route is not delivery. A listening port is not remote access. TCP is not TLS, and TLS is not application health.
-
-Find the last boundary that worked. Test the next one. Change only what the evidence points to.
+Each successful check narrows the search: DNS resolution, routing, remote TCP access, TLS and application health are separate things to verify. I try to find the last boundary that worked before changing anything.

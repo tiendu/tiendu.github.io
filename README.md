@@ -85,10 +85,10 @@ unfinished drafts, and original versions of merged articles in the root
 `archived/` directory, outside Astro's content collection. Archived files remain
 in the public Git repository but are not part of the built website.
 
-Use one of three public topics: `Engineering`, `Field Notes`, or `Essays`.
-Keep existing article URLs when revising titles. For merged articles, a static
-HTML redirect in `public/` can preserve the old URL without adding an article
-back to the collection.
+Use one of three public topics: `Engineering Notes`, `Field Notes`, or `Reflections`.
+Keep article URLs stable for routine edits. If a slug changes or articles are
+merged, preserve the old URL with a static HTML redirect in `public/` and
+update existing redirects and internal links to point directly to the new URL.
 
 Use descriptive source filenames and this frontmatter format:
 
@@ -110,9 +110,9 @@ pinned: false
 Each post has exactly one public `topic`. Use `keywords` only for related-post
 matching and search metadata; they do not create public archive pages.
 
-`urlSlug` controls the public URL independently of the Markdown filename. This
-allows source files to be renamed without breaking indexed pages or backlinks.
-For existing posts, do not change `urlSlug` casually.
+`urlSlug` controls the public URL independently of the Markdown filename. Name
+new source files `YYYY-MM-DD-url-slug.md`; keep the original publication date.
+If changing an existing slug, add a static redirect for the old URL.
 
 Post URLs retain the legacy format:
 

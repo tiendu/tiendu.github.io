@@ -1,28 +1,24 @@
 ---
 title: "I Built an IPAM Proxy for Docker on Windows. Then I Found HNS."
 date: 2026-11-19
-updatedDate: 2026-11-27
-description: "I built an IPAM proxy for Windows containers, discovered native HNS allocation, and brought the proxy back when multiple prefixes exposed an address reservation problem. The eventual fix was two HNS flags."
-topic: "Engineering"
+updatedDate: 2026-12-02
+description: "How I went from a Docker API proxy to native HNS address allocation, including what I learned about multiple prefixes and reserved addresses."
+topic: "Engineering Notes"
 keywords:
   - "Windows"
   - "Docker"
-  - "HNS"
-  - "HCS"
-  - "l2bridge"
-  - "IPAM"
-  - "IP subnets"
-  - "prefix delegation"
-  - "named pipes"
-  - "PowerShell"
   - "container networking"
-urlSlug: "an-ipam-proxy-for-docker-on-windows"
+  - "IPAM"
+  - "HNS"
+  - "prefix delegation"
+  - "PowerShell"
+urlSlug: "windows-container-ipam-and-hns"
 pinned: false
 ---
 
 I spent time figuring out how to build an IP allocator around Docker. Then I found that Windows already had one. When I started working with multiple address blocks, I brought the allocator back. Eventually, two flags were enough: HNS could avoid the problematic addresses and automatically allocate from the next block without the proxy.
 
-The problem was simple enough. I wanted to run several Windows containers, give each one an IP address from an allowed private range, and let another machine reach each service directly. I didn't want to publish a different host port for every container, and I didn't want the application creating a container to choose its IP address manually.
+The requirement sounded fairly simple at first. I wanted to run several Windows containers, give each one an IP address from an allowed private range, and let another machine reach each service directly. I didn't want to publish a different host port for every container, or have the application creating a container choose its IP address manually.
 
 My first solution was a proxy in front of the Docker Engine API. It would choose an unused address and add it to the container creation request. There was a lot more to maintain than I expected.
 

@@ -1,15 +1,16 @@
 ---
 title: "The Quiet Road Home"
 date: 2026-05-31
-description: "A personal essay about driving home late on a Sunday night, observing other lives in passing, and confronting loneliness, time, and ordinary existence."
-topic: "Essays"
+updatedDate: 2026-12-02
+description: "Notes from a quiet Sunday night drive home, with thoughts about loneliness, friendship, aging and ordinary life."
+topic: "Reflections"
 keywords:
-  - "personal essay"
+  - "ordinary life"
   - "loneliness"
-  - "reflection"
-  - "life"
+  - "friendship"
   - "time"
-urlSlug: "the-quiet-road-home"
+  - "solitude"
+urlSlug: "quiet-road-home"
 ---
 
 It was around 11 PM when I was driving home.
@@ -58,7 +59,7 @@ Or maybe not unfair.
 
 Maybe just complicated.
 
-Because comfort does not automatically cancel loneliness. It only changes the shape of it.
+At least for me, comfort and loneliness can exist at the same time.
 
 As I got closer to the building, I drove past the small playground near the entrance.
 
@@ -206,7 +207,7 @@ Not empty exactly. Just quiet in that familiar way.
 
 The inner circle gets smaller every year.
 
-That is something nobody really explains when you are younger. You imagine adulthood as expansion. More people. More places. More stories. More everything. And in some ways, yes, life does expand. But quietly, in the background, it also narrows.
+When I was younger, I imagined adulthood as a life with more people, more places and more stories. In some ways that has happened, but other parts of my life have quietly narrowed.
 
 People get married.
 

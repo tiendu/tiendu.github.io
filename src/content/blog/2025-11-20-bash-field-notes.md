@@ -1,21 +1,19 @@
 ---
-title: "Bash, But Only the Useful Stuff"
+title: "Bash: Field Notes"
 date: 2025-11-20
-updatedDate: 2026-11-29
-description: "Bash field notes: practical parameter expansion, quoting, arrays, pattern matching, redirection, error handling, and debugging recipes using native shell features."
+updatedDate: 2026-12-02
+description: "My reference notes for Bash scripting, including quoting, parameter expansion, arrays, redirection, error handling and debugging."
 topic: "Field Notes"
 keywords:
   - "Bash"
-  - "Linux"
   - "shell scripting"
+  - "Linux"
   - "command line"
-  - "automation"
   - "quoting"
-  - "history"
-  - "debugging"
   - "parameter expansion"
-  - "file descriptors"
-urlSlug: "bash-useful-stuff"
+  - "redirection"
+  - "debugging"
+urlSlug: "bash-field-notes"
 pinned: true
 ---
 Bash recipes for everyday scripting and debugging. Find the operation you need, copy the relevant pattern, and adapt it. Use builtins for small shell tasks; reach for external tools when they do the job better.
@@ -86,7 +84,7 @@ for file in ./*.fastq.gz; do
 done
 ```
 
-**Gotcha:** `${path%/*}` is not a complete replacement for `dirname`. A slashless name stays unchanged, `/file` yields an empty string, and trailing slashes affect basename-like expansion. `${path%/}` removes only one slash, including the slash in `/`. Use the real tools when you need their full path semantics.
+**Gotcha:** `${path%/*}` is not a complete replacement for `dirname`. A slashless name stays unchanged, `/file` yields an empty string, and trailing slashes affect basename-like expansion. `${path%/}` removes only one slash, including the slash in `/`. Use `dirname` and `basename` when you need their full path semantics.
 
 ### Replace, delete, slice and change case
 
@@ -656,7 +654,7 @@ The last example expects whitespace-separated keys and numeric values. `awk` doe
 
 ## When not to use Bash
 
-Use parameter expansion, arrays and builtins for small in-memory operations. Use `awk` for streaming large text datasets, `grep` or `rg` for searching, `find` for filesystem traversal, `jq` for JSON, and a proper language/library for complex parsing, numerical work or substantial data structures. External programs are not a failure of shell programming.
+I tend to use parameter expansion, arrays and builtins for small in-memory operations; `awk` for streaming large text datasets; `grep` or `rg` for searching; `find` for filesystem traversal; and `jq` for JSON. For complex parsing, numerical work or substantial data structures, a language with suitable libraries is often easier to maintain. There is no need to keep everything inside Bash.
 
 For exact semantics and more examples, use `help read`, `help printf`, `help trap`, `help set`, `help shopt` and the [Bash reference manual](https://www.gnu.org/software/bash/manual/).
 
