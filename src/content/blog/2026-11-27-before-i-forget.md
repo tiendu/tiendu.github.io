@@ -72,3 +72,6 @@ These are things I occasionally need to remind myself of. I haven't necessarily 
 
 28. I keep returning to the jellyfish. I cannot choose every current I find myself in, but perhaps I have more room to move than I sometimes imagine.
 
+29. I don’t need a review or someone else’s approval before trying something new. An unfamiliar roadside stall might serve a disappointing meal, or it might become my favourite. Some things I can only discover for myself.
+
+30. I can prepare carefully and still take a chance. Moving somewhere unfamiliar or starting something nobody seems interested in might not work out. I’d like to remember that uncertainty alone isn’t a reason not to try.
