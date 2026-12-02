@@ -34,3 +34,52 @@
   .six-round-meter::after { transition:none; }
   .six-transfer-animate .six-transfer-track b { animation:none; }
 }
+
+/* Keep the board anchored across waiting, rolling, ordinary and theft events.
+   These are reserved slots, not minimum heights that grow with the content. */
+.six.is-active-match .six-turn-wait,
+.six.is-active-match .six-turn-wait:empty {
+  display:block;
+  block-size:1.2rem;
+  line-height:1.2rem;
+  overflow:hidden;
+}
+.six.is-active-match .six-result {
+  box-sizing:border-box;
+  display:grid;
+  grid-template-rows:repeat(2,minmax(0,1fr));
+  align-items:center;
+  gap:4px;
+  inline-size:100%;
+  block-size:7rem;
+  min-block-size:0;
+  max-block-size:7rem;
+}
+.six.is-active-match .six-result > p,
+.six.is-active-match .six-result > .six-theft {
+  min-block-size:0;
+  max-block-size:100%;
+  overflow:auto;
+}
+.six.is-active-match .six-result:not(.theft) > p { grid-row:1 / -1; }
+.six.is-active-match .six-result.theft > p { grid-row:1; }
+.six.is-active-match .six-result > .six-theft { grid-row:2; }
+@media (min-width:561px) {
+  .six.is-active-match .six-turn-row { block-size:5rem; min-block-size:0; }
+  .six.is-active-match .six-turn-row > div { min-inline-size:0; max-block-size:100%; overflow:auto; }
+  .six.is-active-match .six-dice-context {
+    block-size:7rem;
+    min-block-size:0;
+    overflow:auto;
+    justify-content:safe center;
+  }
+}
+@media (max-width:560px) {
+  .six.is-active-match .six-mobile-scorebar {
+    block-size:64px;
+    grid-template-rows:minmax(0,1fr);
+  }
+  .six.is-active-match .six-mobile-scorebar > * { min-block-size:0; max-block-size:100%; overflow:auto; }
+  .six.is-active-match .six-dice-context { block-size:1.2rem; justify-content:center; }
+  .six.is-active-match .six-result { block-size:5.5rem; max-block-size:5.5rem; }
+}
