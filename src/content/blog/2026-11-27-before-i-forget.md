@@ -4,6 +4,7 @@ date: 2026-11-27
 updatedDate: 2026-12-02
 description: "Personal reminders about work, acceptance, freedom, kindness, change and the ordinary things I want to remember."
 topic: "Reflections"
+pinned: true
 keywords:
   - "personal notes"
   - "acceptance"
@@ -75,3 +76,7 @@ These are things I occasionally need to remind myself of. I haven't necessarily 
 29. I don’t need a review or someone else’s approval before trying something new. An unfamiliar roadside stall might serve a disappointing meal, or it might become my favourite. Some things I can only discover for myself.
 
 30. I can prepare carefully and still take a chance. Moving somewhere unfamiliar or starting something nobody seems interested in might not work out. I’d like to remember that uncertainty alone isn’t a reason not to try.
+
+31. I’d like to live in such a way that I don’t have to remember different versions of myself for different people. Perhaps honesty and integrity are worth practising simply because they make life less complicated.
+
+32. When I find myself wanting more, I hope I remember to ask what it will cost me in return. Some opportunities may be worth the trouble, but I don’t want to spend the peace I already have acquiring things I may not even need.
