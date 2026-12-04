@@ -4,7 +4,6 @@ date: 2026-11-27
 updatedDate: 2026-12-02
 description: "Personal reminders about work, acceptance, freedom, kindness, change and the ordinary things I want to remember."
 topic: "Reflections"
-pinned: true
 keywords:
   - "personal notes"
   - "acceptance"
@@ -13,6 +12,7 @@ keywords:
   - "aging"
   - "ordinary life"
 urlSlug: "before-i-forget"
+pinned: true
 ---
 
 These are things I occasionally need to remind myself of. I haven't necessarily learned to live by them, and some may look different to me in another ten years. I'm writing them down before I forget.
