@@ -1,7 +1,7 @@
 ---
 title: "Before I Forget"
 date: 2026-11-27
-updatedDate: 2026-12-02
+updatedDate: 2026-12-05
 description: "Personal reminders about work, acceptance, freedom, kindness, change and the ordinary things I want to remember."
 topic: "Reflections"
 keywords:
@@ -84,3 +84,7 @@ These are things I occasionally need to remind myself of. I haven't necessarily 
 33. I’d like to complain less and explain less. Sometimes it is enough to say what is wrong, ask for it to be addressed, and leave it there. I don’t need every disagreement to end with someone understanding my point of view. There are better things to spend my time and energy on.
 
 34. Sometimes I overestimate my importance to other people and spend too much time explaining myself. When I realise that a relationship matters more to me than it does to the other party, I hope I can adjust my expectations without resentment. I don’t need to persuade anyone to value me.
+
+35. I’d like to spend more time in my own company without feeling the need to fill the silence. There are things about myself I may never discover while I am busy pleasing others or distracting myself.
+
+36. When there is nobody to impress, nobody to please and nothing to prove, I wonder how differently I would choose to live. Perhaps that is something worth finding out.
