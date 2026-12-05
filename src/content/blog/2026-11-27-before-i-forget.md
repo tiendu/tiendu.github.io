@@ -80,3 +80,7 @@ These are things I occasionally need to remind myself of. I haven't necessarily 
 31. I’d like to live in such a way that I don’t have to remember different versions of myself for different people. Perhaps honesty and integrity are worth practising simply because they make life less complicated.
 
 32. When I find myself wanting more, I hope I remember to ask what it will cost me in return. Some opportunities may be worth the trouble, but I don’t want to spend the peace I already have acquiring things I may not even need.
+
+33. I’d like to complain less and explain less. Sometimes it is enough to say what is wrong, ask for it to be addressed, and leave it there. I don’t need every disagreement to end with someone understanding my point of view. There are better things to spend my time and energy on.
+
+34. Sometimes I overestimate my importance to other people and spend too much time explaining myself. When I realise that a relationship matters more to me than it does to the other party, I hope I can adjust my expectations without resentment. I don’t need to persuade anyone to value me.
