@@ -1,0 +1,7 @@
+event,count
+Missing amount,300
+Missing latency,50
+Amount > 10k,20
+Country IS,20
+Unknown status,10
+Batch + failed + slow,20
