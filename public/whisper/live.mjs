@@ -15,10 +15,10 @@ export class LiveReceiver {
       const offset=Math.max(0,this.length-Math.ceil(this.rate*2.5));
       const h=probeFrame(this.buffer.subarray(offset,this.length),this.rate);
       if(h){
-        const start=offset+Math.floor(h.startSample*this.rate/RATE),end=offset+Math.ceil(h.endSample*this.rate/RATE)+Math.ceil(this.rate*.08);
+        const start=offset+Math.floor(h.startSample*this.rate/RATE),end=offset+Math.ceil(h.endSample*this.rate/RATE)+Math.ceil(this.rate*.08+Math.max(0,h.endSample-h.bodyStart)*this.rate/RATE*.004);
         this.pending={offset:Math.max(0,start-Math.ceil(this.rate*.08)),end};
         if(this.length>=end)return this.push(new Float32Array(0));
-        return {type:'header',bytes:h.bytes,profile:h.profile};
+        return {type:'header',bytes:h.bytes,profile:h.profile,syncScore:h.syncScore};
       }
     }
     return null;
