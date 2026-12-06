@@ -1,9 +1,9 @@
 ---
-title: "How Long Will My Job Take? A Practical Introduction to CQR"
+title: "How Long Will My Job Take? A Practical Introduction to Conformalized Quantile Regression (CQR)"
 date: 2026-02-12
 updatedDate: 2026-12-06
 description: "A small reproducible experiment on workload runtimes, standard deviation, standard error, quantile regression and conformal prediction intervals."
-topic: "Statistics & Machine Learning"
+topic: "Engineering Notes"
 keywords:
   - "conformal prediction"
   - "quantile regression"
@@ -199,9 +199,9 @@ The calibrated prediction interval is then:
 
 If the raw intervals systematically under-cover, the correction may be positive and expand them. If they are too conservative, it may be negative and shrink them. The learned variation in the interval shape comes from quantile regression; the usual CQR correction is a single scalar, not a separate local correction for every job.
 
-![Animation showing the actual conformal correction applied to fitted quantile intervals for a fixed workload profile, zoomed into small input sizes.](/assets/images/cqr_workload_calibration.gif)
+![Animation showing the actual conformal correction across small workloads and a magnified comparison of the raw and corrected bounds for one 5 GB workload.](/assets/images/cqr_workload_calibration.gif)
 
-In the experiment below, the correction is about +1.22 minutes. It is applied to each boundary of the raw interval. The intermediate animation frames are only a visual explanation, not separate calibrated models.
+In the experiment below, the correction is about +1.22 minutes. It is applied to each boundary of the raw interval. The top panel shows how the interval changes across small workloads; the bottom panel zooms in on one 5 GB workload with the same CPU, memory, storage throughput and workflow type as the top panel. Both panels use fitted predictions and the actual calibration correction. The intermediate frames are only a visual explanation, not separate calibrated models.
 
 ### What is the guarantee?
 
@@ -359,6 +359,24 @@ CQR also needs enough representative calibration data, and useful quantile model
 In a real platform, observations may be correlated by project, user, machine, or time. An honest evaluation would respect those dependencies, hold out relevant groups or later time periods, and investigate whether the exchangeability assumption remains plausible. I would also account for censored jobs: dropping timed-out or failed jobs from historical data can bias the runtime estimates precisely where they matter most.
 
 I would start with a simpler method and monitor coverage, width, and interval scores for the workload groups that matter operationally. If adaptive bounds solve a measured problem, CQR becomes a reasonable candidate. Otherwise I would keep the simpler method.
+
+## Which method would I start with?
+
+I find it helpful to decide what question I am asking before deciding which statistical method to use.
+
+| If I want to... | I would consider... |
+| --- | --- |
+| Describe how much observed runtimes vary | Standard deviation |
+| Estimate the mean runtime of comparable jobs | Standard error and a confidence interval |
+| Estimate a range for the next job | A prediction interval with appropriate assumptions |
+| Learn how the range changes with the input | Quantile regression or conditional variance modeling |
+| Calibrate a simple, fixed-width interval | Residual-based split conformal prediction |
+| Calibrate an adaptive interval | Conformalized quantile regression |
+| Choose an upper runtime allowance at a target miss rate | A one-sided conformal prediction bound |
+
+These are starting points, not rules. For example, a well-specified log-runtime model might be adequate for asymmetric runtimes. And if I only care about timeouts, I may not need a two-sided interval at all.
+
+I would check the assumptions, evaluate on unseen workloads, and only add complexity if it improves the decision I need to make. Calibration gives us a useful marginal guarantee under exchangeability, not a promise that a particular job will finish on time.
 
 ## Reproduce the experiment
 

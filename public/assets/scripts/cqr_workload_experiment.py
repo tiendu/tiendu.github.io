@@ -236,27 +236,54 @@ def run(out, seed=42, n=12000, gifs=True):
 
         # Actual correction on a fixed profile; frames interpolate only for illustration.
         lo, hi = ordered_bounds(low, high, profile)
-        fig, ax = plt.subplots(figsize=(7.6, 4.2))
-        fig.subplots_adjust(left=.12, right=.96, bottom=.14, top=.84)
-        fig.suptitle('Quantile regression → conformal calibration', y=.96)
-        detail = fig.text(.5, .88, '', ha='center', fontsize=10)
+        # Use one exact 5 GB input, keeping every other feature fixed.
+        example = np.array([[5., 8., 32., 300., 1.]])
+        raw_a, raw_b = ordered_bounds(low, high, example)
+        raw_a, raw_b = float(raw_a[0]), float(raw_b[0])
+        before_a, before_b = physical_interval(raw_a, raw_b)
+        after_a, after_b = physical_interval(raw_a-qhat, raw_b+qhat)
+        left, right = min(before_a, after_a), max(before_b, after_b)
+        pad = max((right-left)*.22, .75)
+        fig, (ax, zoom) = plt.subplots(2, 1, figsize=(8, 6.4),
+                                      gridspec_kw={'height_ratios': [2, 1]})
+        fig.subplots_adjust(left=.15, right=.96, bottom=.10, top=.86, hspace=.48)
+        fig.suptitle('Quantile regression → conformal calibration', y=.97)
+        detail = fig.text(.5, .91, '', ha='center', fontsize=10)
         mu = mean.predict(profile)
         final_lo, final_hi = prof_bands[3]
-        # Zoom into the smaller-job region, where the correction is visible.
         region = grid <= 40
         ymax = max(hi[region].max(), final_hi[region].max(), mu[region].max())*1.18
+
         def calibrate(frame):
-            fraction = np.clip((frame-5)/22, 0, 1)
+            fraction = np.clip((frame-7)/22, 0, 1)
+            delta = fraction*qhat
             ax.clear()
-            a, b = physical_interval(lo-fraction*qhat, hi+fraction*qhat)
+            a, b = physical_interval(lo-delta, hi+delta)
             ax.fill_between(grid, a, b, color=COLORS[3], alpha=.28, label='Current interval')
             ax.plot(grid, np.maximum(lo, 0), '--', color=COLORS[1], lw=1, label='Raw quantiles')
             ax.plot(grid, np.maximum(hi, 0), '--', color=COLORS[1], lw=1)
             ax.plot(grid, mu, color='#344052', lw=1.2, label='Mean model')
+            ax.axvline(5, color='#344052', ls=':', lw=1.2, label='5 GB example')
             ax.set(xscale='log', xlim=(1, 40), ylim=(0, ymax), xlabel='Input size (GB)', ylabel='Runtime (minutes)')
-            ax.legend(frameon=False, loc='upper left', fontsize=9)
-            detail.set_text(f'Correction applied: {fraction*qhat:+.2f} min of {qhat:+.2f} min (zoomed view)')
-        FuncAnimation(fig, calibrate, frames=37, interval=150).save(
+            ax.legend(frameon=False, loc='upper left', fontsize=8, ncol=2)
+            zoom.clear()
+            c, d = physical_interval(raw_a-delta, raw_b+delta)
+            for y_pos, start, end, color in [(1, before_a, before_b, COLORS[1]),
+                                              (0, c, d, COLORS[3])]:
+                zoom.hlines(y_pos, start, end, lw=6, color=color, alpha=.8)
+                zoom.plot([start, end], [y_pos, y_pos], '|', color=color, ms=15, mew=2)
+                zoom.text(start, y_pos+.19, f'{start:.2f}', ha='center', fontsize=9)
+                zoom.text(end, y_pos+.19, f'{end:.2f}', ha='center', fontsize=9)
+            for x in (before_a, before_b):
+                zoom.axvline(x, color=COLORS[1], ls=':', alpha=.55)
+            zoom.set(xlim=(left-pad, right+pad), ylim=(-.45, 1.6), yticks=[0, 1],
+                     yticklabels=['Current', 'Raw'], xlabel='Runtime (minutes)',
+                     title='Zoom: one 5 GB memory-intensive job, same resources')
+            zoom.grid(axis='y', visible=False)
+            stage = 'Raw quantiles' if fraction == 0 else ('Calibrated interval' if fraction == 1 else 'Applying correction')
+            detail.set_text(f'{stage} | correction: {delta:+.2f} of {qhat:+.2f} min per boundary')
+
+        FuncAnimation(fig, calibrate, frames=42, interval=150).save(
             out / 'cqr_workload_calibration.gif', writer=PillowWriter(fps=7), dpi=100)
         plt.close(fig)
     return rows, timeout_rows
