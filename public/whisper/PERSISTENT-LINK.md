@@ -1,5 +1,7 @@
 # Whisper 0.6.1 — persistent acoustic link
 
+> For v0.7 band negotiation, gain policy and hardware testing, see [QUIET-LINK.md](QUIET-LINK.md). This document describes the original compatible-band design.
+
 Patch base: `8051529953858dbf3ccc3726fa0b5379803f57aa` (v0.6.0).
 
 **Experimental plaintext, no authentication. Device IDs are routing hints,

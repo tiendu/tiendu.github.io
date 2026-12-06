@@ -1,5 +1,7 @@
 # Whisper 0.6.0 — adaptive acoustic link
 
+> For v0.7 band negotiation, gain policy and hardware testing, see [QUIET-LINK.md](QUIET-LINK.md). This document describes the original compatible-band design.
+
 Base repository: `tiendu/tiendu.github.io`, commit
 `bd23efa0752d5d3330f1f68b0379a34226cc02f9`.
 

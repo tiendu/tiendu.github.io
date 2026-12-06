@@ -1,11 +1,12 @@
-import {RATE,encode,encodeAdaptive} from './modem.mjs';
+import {RATE} from './modem.mjs';
+import {bandModem,BAND_GAIN,validBand} from './bands.mjs';
 import {CONTROL_PROFILE} from './control.mjs';
 const abortError=()=>Error('Link stopped');
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 // Continuous mic capture, but only forward PCM during receive slots. Never
 // play microphone audio to the speaker. A fresh worker bounds each RX buffer.
 export class AcousticIO {
-  constructor(){this.closed=false;this.rx=null;this.tx=null;this.captureMode='';this.turnaround=500;this.lastPCM=0;}
+  constructor(){this.closed=false;this.rx=null;this.tx=null;this.captureMode='';this.turnaround=500;this.lastPCM=0;this.rxStats={};}
   async open(){
     if(!navigator.mediaDevices?.getUserMedia)throw Error('Microphone needs HTTPS or localhost');
     const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('Web Audio unavailable');
@@ -24,23 +25,24 @@ export class AcousticIO {
       stream.getTracks().forEach(t=>t.addEventListener('ended',()=>this.close()));
     }catch(e){this.close();throw e;}
   }
-  receive(ms){
+  receive(ms,bands=['compatible']){
     if(this.closed)return Promise.reject(abortError());if(this.rx||this.tx)return Promise.reject(Error('audio link busy'));
     return new Promise((resolve,reject)=>{
-      const worker=new Worker('./decoder-worker.mjs',{type:'module'});const r={worker,resolve,reject,timer:null};this.rx=r;
+      const worker=new Worker('./decoder-worker.mjs',{type:'module'});this.rxStats={};const r={worker,resolve,reject,timer:null};this.rx=r;
       const finish=(result,error)=>{if(this.rx!==r)return;this.rx=null;clearTimeout(r.timer);clearTimeout(r.watchdog);worker.terminate();error?reject(error):resolve(result);};
-      r.finish=finish;worker.onmessage=({data})=>{if(data.type==='packet')finish(data.result);else if(data.type==='error')finish(null,Error(data.error));};worker.onerror=e=>finish(null,Error(e.message||'Decoder worker failed'));
-      worker.postMessage({type:'start',rate:this.rate});r.timer=setTimeout(()=>finish(null),ms);r.watchdog=setTimeout(()=>{if(Date.now()-this.lastPCM>4500)finish(null,Error('Microphone granted but no PCM received'));},5000);
+      r.finish=finish;worker.onmessage=({data})=>{const band=data.band??data.result?.band;if(band&&data.scanWindows!==undefined)this.rxStats[band]={scanWindows:data.scanWindows,bestSyncScore:data.bestSyncScore,detected:data.detected,failed:data.failed,lastStage:data.lastStage};if(data.type==='packet')finish(data.result);else if(data.type==='error')finish(null,Error(data.error));};worker.onerror=e=>finish(null,Error(e.message||'Decoder worker failed'));
+      worker.postMessage({type:'start',rate:this.rate,bands});r.timer=setTimeout(()=>finish(null),ms);r.watchdog=setTimeout(()=>{if(Date.now()-this.lastPCM>4500)finish(null,Error('Microphone granted but no PCM received'));},5000);
     });
   }
-  async send(bytes,config){
+  async send(bytes,config,band='compatible'){
     if(this.closed)throw abortError();if(this.rx||this.tx)throw Error('audio link busy');
     // Wait for peer's trailing audio and RX->TX turnaround before responding.
     await delay(this.turnaround);if(this.closed)throw abortError();
-    const x=config?encodeAdaptive(bytes,config):encode(bytes,CONTROL_PROFILE),buffer=this.ctx.createBuffer(1,x.length,RATE);buffer.copyToChannel(x,0);
+    if(!validBand(band)||(band==='quiet'&&this.rate<43000))throw Error('Unsupported acoustic band');
+    const modem=bandModem(band),x=config?modem.encodeAdaptive(bytes,config):modem.encode(bytes,CONTROL_PROFILE),buffer=this.ctx.createBuffer(1,x.length,RATE);buffer.copyToChannel(x,0);
     await new Promise((resolve,reject)=>{
-      const source=this.ctx.createBufferSource();source.buffer=buffer;source.connect(this.ctx.destination);const t={source,reject,timer:null};this.tx=t;
-      const done=error=>{if(this.tx!==t)return;this.tx=null;clearTimeout(t.timer);source.onended=null;try{source.disconnect();}catch{}error?reject(error):resolve();};
+      const source=this.ctx.createBufferSource();source.buffer=buffer;const gain=this.ctx.createGain();gain.gain.value=BAND_GAIN[band];source.connect(gain).connect(this.ctx.destination);const t={source,reject,timer:null};this.tx=t;
+      const done=error=>{if(this.tx!==t)return;this.tx=null;clearTimeout(t.timer);source.onended=null;try{source.disconnect();gain.disconnect();}catch{}error?reject(error):resolve();};
       t.done=done;source.onended=()=>done();t.timer=setTimeout(()=>{try{source.stop();}catch{}done(Error('Audio playback timed out'));},buffer.duration*1000+5000);
       try{source.start();}catch(e){done(e);}
     });
