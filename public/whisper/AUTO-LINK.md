@@ -95,3 +95,5 @@ The 500 ms turnaround and timeout budgets are initial hypotheses. iOS may
 change playback routing or capture gain when microphone is active. A working
 one-way modem does not imply a working bidirectional channel. No hardware
 success-rate or throughput claims are made. Python CLI is unchanged.
+
+For v0.6.1 and the current Auto protocol, see [PERSISTENT-LINK.md](PERSISTENT-LINK.md). The v0.6.0 description above is historical.

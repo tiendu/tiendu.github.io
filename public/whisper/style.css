@@ -5,3 +5,5 @@
 .sweep-results{font:12px/1.55 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);padding:10px;border-radius:8px;white-space:pre;overflow:auto}input[type=file]{max-width:100%;color:var(--muted)}
 
 #test-note{display:block;width:100%;padding:11px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:16px}
+
+.link-summary{margin-top:12px}.link-summary p{margin:6px 0;overflow-wrap:anywhere}
