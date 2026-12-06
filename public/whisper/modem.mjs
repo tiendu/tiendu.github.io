@@ -22,6 +22,25 @@ const headerProfile=p=>p.wireVersion===1?TRAIN_HEADER:P[0];
 const symbolCount=(n,p)=>Math.ceil(n*(p.fec?2:1)*8/p.bits);
 export function frameSamples(bytes,profile){const p=PROFILES[profile];if(!p||!Number.isInteger(bytes)||bytes<0||bytes>MAX_PAYLOAD)throw Error('invalid frame size/profile');const hp=headerProfile(p);return LEAD+SYNC_N+GUARD+(p.wireVersion===1?TRAIN_N:0)+symbolCount(10,hp)*hp.samples+symbolCount(bytes+4,p)*p.samples+TRAIL;}
 const activeSamples=p=>p.active??p.samples;
+export const TONE_POOL=Object.freeze(Array.from({length:8},(_,i)=>1000+500*i));
+export const TIMINGS=Object.freeze([[4,2],[4,4],[4,8],[8,8]].map(Object.freeze));
+const dynamicProfiles=new Map();
+export function adaptiveProfile(config){
+  const {mask,timing}=config??{};
+  if(!Number.isInteger(mask)||mask<1||mask>255||!Number.isInteger(timing)||!TIMINGS[timing])throw Error('invalid adaptive configuration');
+  const tones=TONE_POOL.filter((_,i)=>mask&(1<<i));
+  if(![2,4,8].includes(tones.length))throw Error('invalid adaptive tone count');
+  const key=mask*4+timing;
+  if(!dynamicProfiles.has(key)){
+    const [active,guard]=TIMINGS[timing];const p={id:10+key,tones,active:active*48,samples:(active+guard)*48,bits:Math.log2(tones.length),fec:true,wireVersion:2,mask,timing};
+    p.bank=makeBank(p);p.det=makeDet(p);
+    if(dynamicProfiles.size>=24)dynamicProfiles.delete(dynamicProfiles.keys().next().value);
+    dynamicProfiles.set(key,p);
+  }
+  return dynamicProfiles.get(key);
+}
+export function adaptiveFrameSamples(bytes,config){const p=adaptiveProfile(config);if(!Number.isInteger(bytes)||bytes<0||bytes>MAX_PAYLOAD)throw Error('invalid frame size');return LEAD+SYNC_N+GUARD+TRAIN_N+symbolCount(10,TRAIN_HEADER)*TRAIN_HEADER.samples+symbolCount(bytes+4,p)*p.samples+TRAIL;}
+
 const CRC_TABLE=Uint32Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++) c=(c>>>1)^((c&1)?0xedb88320:0);return c;});
 export function crc32(data){let c=0xffffffff;for(const b of data)c=(c>>>8)^CRC_TABLE[(c^b)&255];return (c^0xffffffff)>>>0;}
 const crcBytes=data=>{const out=new Uint8Array(4);new DataView(out.buffer).setUint32(0,crc32(data));return out;};
@@ -33,15 +52,24 @@ export function fecEncode(data){const codes=new Uint8Array(data.length*2);data.f
 export function fecDecode(data){if(data.length%2)throw Error('odd FEC length');const out=new Uint8Array(data.length/2);let corrected=0;for(let k=0;k<data.length;k+=8){const m=Math.min(8,data.length-k);for(let j=0;j<m;j++){let c=0;for(let i=0;i<8;i++){const bit=i*m+j;c=(c<<1)|((data[k+(bit>>3)]>>(7-(bit&7)))&1);}const [n,fix]=hamDecode(c);corrected+=fix;const pos=k+j;out[pos>>1]|=n<<(pos%2?0:4);}}return {data:out,corrected};}
 function taper(i,n,edge){const k=Math.min(i,n-1-i);return k<edge?0.5-0.5*Math.cos(Math.PI*k/edge):1;}
 const SYNC=Float32Array.from({length:SYNC_N},(_,i)=>{const t=i/RATE;return .65*Math.sin(2*Math.PI*(1200*t+3800*t*t/(2*SYNC_N/RATE)))*taper(i,SYNC_N,240);});
-const BANK=PHY.map(p=>p.tones.map(f=>Float32Array.from({length:p.samples},(_,i)=>i<activeSamples(p)?.65*Math.sin(2*Math.PI*f*i/RATE)*taper(i,activeSamples(p),activeSamples(p)>>4):0)));
-const DET=PHY.map(p=>p.tones.map(f=>[Float64Array.from({length:activeSamples(p)},(_,i)=>Math.cos(2*Math.PI*f*i/RATE)),Float64Array.from({length:activeSamples(p)},(_,i)=>Math.sin(2*Math.PI*f*i/RATE))]));
+const makeBank=p=>p.tones.map(f=>Float32Array.from({length:p.samples},(_,i)=>i<activeSamples(p)?.65*Math.sin(2*Math.PI*f*i/RATE)*taper(i,activeSamples(p),activeSamples(p)>>4):0));
+const BANK=PHY.map(makeBank);
+const makeDet=p=>p.tones.map(f=>[Float64Array.from({length:activeSamples(p)},(_,i)=>Math.cos(2*Math.PI*f*i/RATE)),Float64Array.from({length:activeSamples(p)},(_,i)=>Math.sin(2*Math.PI*f*i/RATE))]);
+const DET=PHY.map(makeDet);
 function modulate(data,p){
   if(p.fec)data=fecEncode(data);
   const count=Math.ceil(data.length*8/p.bits),out=new Float32Array(count*p.samples);
-  for(let j=0;j<count;j++){let tone=0;for(let k=0;k<p.bits;k++){const bit=j*p.bits+k;tone=(tone<<1)|((data[bit>>3]||0)>>(7-(bit&7))&1);}out.set(BANK[p.id][tone],j*p.samples);}return out;
+  for(let j=0;j<count;j++){let tone=0;for(let k=0;k<p.bits;k++){const bit=j*p.bits+k;tone=(tone<<1)|((data[bit>>3]||0)>>(7-(bit&7))&1);}out.set((p.bank??BANK[p.id])[tone],j*p.samples);}return out;
 }
 const TRAIN=Float32Array.from({length:TRAIN_N},(_,i)=>{const k=i%TRAIN_SLOT,f=TRAIN_TONES[Math.floor(i/TRAIN_SLOT)];return k<TRAIN_ACTIVE?.65*Math.sin(2*Math.PI*f*k/RATE)*taper(k,TRAIN_ACTIVE,96):0;});
 export function encode(payload,profile='fast'){payload=new Uint8Array(payload);if(payload.length>MAX_PAYLOAD)throw Error('payload exceeds 1024 bytes');const p=PROFILES[profile];if(!p)throw Error('unknown profile');const prefix=Uint8Array.of(87,72,p.wireVersion??0,p.id,payload.length>>8,payload.length&255);return concat(new Float32Array(LEAD),SYNC,new Float32Array(GUARD),p.wireVersion===1?TRAIN:new Float32Array(0),modulate(concat(prefix,crcBytes(prefix)),headerProfile(p)),modulate(concat(payload,crcBytes(payload)),p),new Float32Array(TRAIL));}
+// Wire v2: keep the trained header waveform; byte 3 is a tone bitmask,
+// byte 4 packs timing in the top five bits and length in the low three.
+export function encodeAdaptive(payload,config){
+  payload=new Uint8Array(payload);if(payload.length>MAX_PAYLOAD)throw Error('payload exceeds 1024 bytes');
+  const p=adaptiveProfile(config),prefix=Uint8Array.of(87,72,2,p.mask,(p.timing<<3)|(payload.length>>8),payload.length&255);
+  return concat(new Float32Array(LEAD),SYNC,new Float32Array(GUARD),TRAIN,modulate(concat(prefix,crcBytes(prefix)),TRAIN_HEADER),modulate(concat(payload,crcBytes(payload)),p),new Float32Array(TRAIL));
+}
 // A bounded, zero-phase receive filter. The encoder/wire format is unchanged.
 function biquad(x,f,high){const w=2*Math.PI*f/RATE,c=Math.cos(w),alpha=Math.sin(w)/Math.SQRT2,a0=1+alpha;
   const b0=(high?(1+c):(1-c))/(2*a0),b1=(high?-2:2)*b0,b2=b0,a1=-2*c/a0,a2=(1-alpha)/a0;
@@ -54,7 +82,7 @@ function demod(x,start,n,p,{scale=1,gains=null,windowed=false}={}){
   const data=new Uint8Array(wire),segment=new Float64Array(activeSamples(p));let confidence=0,weak=0;
   for(let j=0;j<symbols;j++){let best=-1,second=-1,chosen=0;const offset=start+j*p.samples*scale;
     for(let k=0;k<segment.length;k++){const t=offset+k*scale,i=Math.floor(t),f=t-i;segment[k]=((x[i]||0)*(1-f)+(x[i+1]||0)*f)*(windowed?taper(k,segment.length,segment.length>>2):1);}
-    for(let t=0;t<p.tones.length;t++){const [cos,sin]=DET[p.id][t];let a=0,b=0;for(let k=0;k<segment.length;k++){const v=segment[k];a+=v*cos[k];b+=v*sin[k];}const e=(a*a+b*b)*(gains?.[t]??1);if(e>best){second=best;best=e;chosen=t;}else if(e>second)second=e;}
+    for(let t=0;t<p.tones.length;t++){const [cos,sin]=(p.det??DET[p.id])[t];let a=0,b=0;for(let k=0;k<segment.length;k++){const v=segment[k];a+=v*cos[k];b+=v*sin[k];}const e=(a*a+b*b)*(gains?.[t]??1);if(e>best){second=best;best=e;chosen=t;}else if(e>second)second=e;}
     const margin=Math.max(0,(best-second)/Math.max(best,1e-20));confidence+=margin;if(margin<.25)weak++;
     for(let k=0;k<p.bits;k++){const bit=j*p.bits+k;if(bit<wire*8)data[bit>>3]|=((chosen>>(p.bits-1-k))&1)<<(7-(bit&7));}}
   const result=p.fec?fecDecode(data):{data,corrected:0};return {...result,end,meanConfidence:confidence/Math.max(1,symbols),weakSymbols:weak,symbols};
@@ -69,7 +97,9 @@ function trainChannel(x,start,scale,shift){
   if(base<0||Math.ceil(base+TRAIN_N*scale)>x.length)throw Error('training incomplete');
   const measure=(at,n,f)=>{let a=0,b=0,e=0;for(let k=0;k<n;k++){const t=at+k*scale,i=Math.floor(t),u=t-i,v=(x[i]||0)*(1-u)+(x[i+1]||0)*u,w=2*Math.PI*f*k/RATE;a+=v*Math.cos(w);b+=v*Math.sin(w);e+=v*v;}return {tone:2*(a*a+b*b)/(n*n),total:e/n};};
   const tones=TRAIN_TONES.map((f,j)=>{const at=base+j*TRAIN_SLOT*scale,m=measure(at+192*scale,576,f),q=measure(at+1152*scale,192,f);return {frequencyHz:f,power:m.tone,purity:m.tone/Math.max(m.total,1e-20),residualPower:q.total};});
-  if(tones.filter(t=>t.purity>.30&&t.power>1e-12).length<9)throw Error('training pattern not found');
+  // Do not reject a narrow channel just because unused payload tones fade.
+  const usable=t=>t.purity>.30&&t.power>1e-12;
+  if(tones.slice(0,4).filter(usable).length<3||tones.slice(4).filter(usable).length<2)throw Error('training pattern not found');
   function gains(group){const sorted=group.map(t=>t.power).sort((a,b)=>a-b),median=sorted[Math.floor(sorted.length/2)];return group.map(t=>Math.max(.125,Math.min(8,median/Math.max(t.power,1e-12))));}
   return {headerGains:gains(tones.slice(0,4)),bodyGains:gains(tones.slice(4)),tones:tones.map(t=>({frequencyHz:t.frequencyHz,toneDbfs:10*Math.log10(Math.max(t.power,1e-12)),residualDbfs:10*Math.log10(Math.max(t.residualPower,1e-12)),purity:Math.min(1,t.purity)}))};
 }
@@ -83,10 +113,11 @@ function readHeader(x,start,score,scale=1,shift=0,version=0,calibrated=true){
   const training=version===1?trainChannel(x,start,scale,shift):null;
   const hp=version===1?TRAIN_HEADER:P[0];
   const h=demod(x,start+(SYNC_N+GUARD+(version===1?TRAIN_N:0))*scale+shift,10,hp,{scale,gains:calibrated?training?.headerGains:null}),a=h.data;
-  if(a[0]!==87||a[1]!==72||a[2]!==version||!validCRC(a))throw Error('header CRC/magic/version mismatch');
-  const p=P[a[3]],len=a[4]*256+a[5];
-  if(!p||len>MAX_PAYLOAD||(p.wireVersion??0)!==version)throw Error('invalid profile or payload length');
-  return {startSample:start,bodyStart:h.end,endSample:h.end+symbolCount(len+4,p)*p.samples*scale,bytes:len,profile:Object.keys(PROFILES)[p.id],wireVersion:version,syncScore:score,correctedCodewords:h.corrected,scale,shift,training,calibrated};
+  if(a[0]!==87||a[1]!==72||!(a[2]===version||(version===1&&a[2]===2))||!validCRC(a))throw Error('header CRC/magic/version mismatch');
+  const dynamic=a[2]===2,config=dynamic?{mask:a[3],timing:a[4]>>3}:null;
+  const p=dynamic?adaptiveProfile(config):P[a[3]],len=(dynamic?(a[4]&7):a[4])*256+a[5];
+  if(!p||len>MAX_PAYLOAD||(p.wireVersion??0)!==a[2])throw Error('invalid profile or payload length');
+  return {startSample:start,bodyStart:h.end,endSample:h.end+symbolCount(len+4,p)*p.samples*scale,bytes:len,profile:dynamic?'adaptive':Object.keys(PROFILES)[p.id],config,wireVersion:a[2],syncScore:score,correctedCodewords:h.corrected,scale,shift,training,calibrated};
 }
 const SCALES=[1,1.0005,.9995,1.001,.999,1.002,.998];
 const SHIFTS=[0,-12,12,-24,24];
@@ -107,9 +138,11 @@ export function probeFrame(samples,rate=RATE,diagnostics=null){
   return null;
 }
 function decodeBody(x,h,enhanced,attempts){
-  const p=PROFILES[h.profile],d=demod(x,h.bodyStart,h.bytes+4,p,{scale:h.scale,gains:h.training?(enhanced?null:h.training.bodyGains):enhanced?toneGains(x,h.startSample,p):null,windowed:enhanced});
+  const p=h.config?adaptiveProfile(h.config):PROFILES[h.profile];
+  const gains=h.training?(h.config?p.tones.map(f=>h.training.bodyGains[TONE_POOL.indexOf(f)]):h.training.bodyGains):null;
+  const d=demod(x,h.bodyStart,h.bytes+4,p,{scale:h.scale,gains:h.training?(enhanced?null:gains):enhanced?toneGains(x,h.startSample,p):null,windowed:enhanced});
   if(!validCRC(d.data))throw Error('payload CRC mismatch');
-  return {payload:d.data.slice(0,-4),profile:h.profile,wireVersion:h.wireVersion??0,training:h.training?.tones??null,syncScore:h.syncScore,correctedCodewords:h.correctedCodewords+d.corrected,startSample:h.startSample,meanConfidence:d.meanConfidence,weakSymbols:d.weakSymbols,symbols:d.symbols,clockPpm:Math.round((h.scale-1)*1e6),timingShift:h.shift,recovery:h.training?(enhanced?'trained fallback':'trained equalization'):enhanced?'equalized':h.scale!==1||h.shift!==0?'timing search':'nominal',attempts};
+  return {payload:d.data.slice(0,-4),profile:h.profile,config:h.config??null,wireVersion:h.wireVersion??0,training:h.training?.tones??null,syncScore:h.syncScore,correctedCodewords:h.correctedCodewords+d.corrected,startSample:h.startSample,meanConfidence:d.meanConfidence,weakSymbols:d.weakSymbols,symbols:d.symbols,clockPpm:Math.round((h.scale-1)*1e6),timingShift:h.shift,recovery:h.training?(enhanced?'trained fallback':'trained equalization'):enhanced?'equalized':h.scale!==1||h.shift!==0?'timing search':'nominal',attempts};
 }
 function checkedInput(samples,rate){if(!Number.isFinite(rate)||rate<=0||samples.length>MAX_SECONDS*rate||!samples.every(Number.isFinite))throw Error('invalid audio or recording exceeds 90 seconds');return filterReceive(resample(samples,rate));}
 // header is a CRC-validated hypothesis produced by probeFrame on the SAME
@@ -121,7 +154,7 @@ export function decode(samples,rate=RATE,header=null){
   for(const [score,start] of syncCandidates(x)){
     if(!bodyFailed)last='sync found; header CRC/magic/version mismatch';let first=null;
     for(const h of headers(x,start,score)){
-      if(first&&(h.profile!==first.profile||h.bytes!==first.bytes||h.wireVersion!==first.wireVersion))continue;
+      if(first&&(h.profile!==first.profile||h.bytes!==first.bytes||h.wireVersion!==first.wireVersion||h.config?.mask!==first.config?.mask||h.config?.timing!==first.config?.timing))continue;
       first??=h;
       for(const enhanced of (h===first?[false,true]:[false]))try{
         if(header&&h.startSample===header.startSample&&h.scale===header.scale&&h.shift===header.shift)continue;
