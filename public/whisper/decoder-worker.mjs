@@ -12,7 +12,7 @@ self.onmessage=({data})=>{
     if(data.type==='finish'){packet(receiver.finish(),receiver.stats());return;}
     if(data.type==='samples'){
       const event=receiver.push(data.samples);
-      if(event?.type==='packet')packet(event.result,{detected:event.detected,failed:event.failed});else if(event)self.postMessage(event);
+      if(event?.type==='packet')packet(event.result,receiver.stats());else if(event)self.postMessage(event);
     }
   }catch(e){self.postMessage({type:'error',error:e.message,...(receiver?.stats()||{})});}
 };
