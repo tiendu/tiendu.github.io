@@ -13,6 +13,21 @@ Each standalone game's UI and logic live under `src/games/<name>/`. The Astro
 routes under `src/pages/games/` are intentionally thin. Shared logic belongs
 under `src/games/shared/` only when several games use it.
 
+## Multiplayer boundaries
+
+Share hosting and transport utilities, not game engines. The shared server
+modules own room admission, lease duration, display-name normalization,
+Cloudflare socket presence, duplicate connection replacement, message budgets,
+and public roster projection. The shared client room URL helper handles the
+existing root and game-prefixed WebSocket routes.
+
+Each game owns its wire protocol, authentication policy, host and seat rules,
+reconnect timing, persistence, private state projection, and game rules.
+Number retains its portable room service for Node and Cloudflare. Tank retains
+its real-time loop and delta snapshots. Do not unify these with event-driven
+turn-based games merely to reduce file counts. New card games must project
+private hands and deck state on the server; never broadcast the raw room state.
+
 ## Mines
 
 Dig and flag along the shared sides of the revealed area. Clues count all eight

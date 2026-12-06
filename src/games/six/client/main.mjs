@@ -2,6 +2,7 @@ import { createGame, guess, botChoice, currentPlayer, rollDie, DEFAULT_ROUNDS, v
 import { dieSvg } from './dice.mjs';
 import { mountGameSound } from '../../shared/game-sound.ts';
 import { recordWin } from '../core/series.mjs';
+import { roomSocketURL } from '../../shared/client/rooms.mjs';
 
 // The presentation copy stays unchanged until the dice settles. Neither the new
 // score nor the server's final roll appears during the animation.
@@ -585,10 +586,7 @@ export function mountSix() {
     reset({ leave: false, clearUrl: false });
     mode = 'online';
     roomCode = code;
-    const url = new URL(backend);
-    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-    url.pathname = url.pathname.replace(/\/$/, '') + '/six/rooms/' + code;
-    const socket = new WebSocket(url);
+    const socket = new WebSocket(roomSocketURL(backend, code, 'six'));
     ws = socket;
     socket.onopen = () => {
       let key = '';

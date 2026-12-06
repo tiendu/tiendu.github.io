@@ -1,4 +1,5 @@
-export const TTL = 60 * 60 * 1000;
+import { ROOM_TTL as TTL } from '../../shared/server/constants.mjs';
+export { TTL };
 export const GRACE = 30_000;
 export const MAX_PLAYERS = 20;
 export function secretNumber() {

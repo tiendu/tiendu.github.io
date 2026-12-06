@@ -3,6 +3,7 @@ import { WORLD_VERSION } from '../core/maps.mjs';
 import { DurableObject } from 'cloudflare:workers';
 import { roomRouter, roomLobbyClass } from '../../shared/server/cloudflare-rooms.mjs';
 import { cleanName } from '../../shared/server/name.mjs';
+import { onlineSockets, replacePlayerSocket, countMessage } from '../../shared/server/connections.mjs';
 import { newRoom, joinRoom, reconcileHost, startRoom, acceptInput, advanceRoom, snapshot, restoreRoom, refreshSeats, HZ } from './session.mjs';
 export default roomRouter('/tank');
 export class TankLobby extends roomLobbyClass(DurableObject,'tank') {}
@@ -19,7 +20,7 @@ export class TankRoom extends DurableObject {
   });
  }
  online(){return new Set(this.peers().map(ws=>ws.deserializeAttachment().id));}
- peers(){return this.ctx.getWebSockets().filter(ws=>ws.readyState===1&&ws.deserializeAttachment()?.id);}
+ peers(){return onlineSockets(this.ctx.getWebSockets());}
  send(ws,msg){try{if(ws.readyState===1)ws.send(JSON.stringify(msg));}catch{try{ws.close(1011,'Send failed');}catch{}}}
  broadcast(force=true){
   if(!this.room)return;
@@ -64,10 +65,10 @@ export class TankRoom extends DurableObject {
   return new Response(null,{status:101,webSocket:client});
  }
  async webSocketMessage(ws,raw){
-  const now=Date.now(),peer=ws.deserializeAttachment();
+  const now=Date.now();
   if(!this.room||this.room.expires<=now)return ws.close(1001,'Room expired');
-  if(now-peer.at>=1000){peer.at=now;peer.count=0;}peer.count++;ws.serializeAttachment(peer);
-  if(typeof raw!=='string'||raw.length>512||peer.count>40)return ws.close(1008,'Input limit');
+  const peer=countMessage(ws,raw,40,now);
+  if(!peer)return ws.close(1008,'Input limit');
   try{
    const msg=JSON.parse(raw);if(!msg||typeof msg!=='object')throw Error('Invalid message.');
    if(!peer.id){
@@ -75,7 +76,7 @@ export class TankRoom extends DurableObject {
     if(msg.geometry!==WORLD_VERSION){this.send(ws,{type:'error',error:'Game updated. Reload to rejoin.'});return ws.close(1008,'Game updated. Reload to rejoin.');}
     refreshSeats(this.room,this.online(),now);
     const p=joinRoom(this.room,{...msg,name:cleanName(msg.name)},()=>crypto.randomUUID());
-    for(const old of this.peers())if(old!==ws&&old.deserializeAttachment().id===p.id)old.close(1000,'Reconnected elsewhere');
+    replacePlayerSocket(this.peers(),ws,p.id);
     this.inputs.delete(p.id);delete this.acks[p.id];peer.id=p.id;peer.geometry=WORLD_VERSION;peer.network=msg.network===NET_VERSION?NET_VERSION:0;ws.serializeAttachment(peer);
 
     // Preserve a reserved host seat until its creator arrives.

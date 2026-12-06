@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { roomRouter, roomLobbyClass } from '../../shared/server/cloudflare-rooms.mjs';
 import { cleanName } from '../../shared/server/name.mjs';
+import { onlineSockets, replacePlayerSocket, countMessage, publicRoster } from '../../shared/server/connections.mjs';
 import { createGame, guess, rollDie, MAX_PLAYERS, DEFAULT_ROUNDS, DEFAULT_SIDES } from '../core/rules.mjs';
 import { roomRounds, roomDieSides, setRoomSettings } from './settings.mjs';
 import { recordWin } from '../core/series.mjs';
@@ -25,19 +26,17 @@ export class SixRoom extends DurableObject {
     server.serializeAttachment({at:Date.now(),count:0});
     return new Response(null,{status:101,webSocket:client});
   }
-  online() {return this.ctx.getWebSockets().filter(ws=>ws.readyState===1 && ws.deserializeAttachment()?.id);}
+  online() {return onlineSockets(this.ctx.getWebSockets());}
   async broadcast(room) {
     const online = new Set(this.online().map(ws=>ws.deserializeAttachment().id));
-    const message = JSON.stringify({type:'state',players:room.players.map(({id,name})=>({id,name,online:online.has(id)})),host:room.host,round:room.round,rounds:roomRounds(room),dieSides:roomDieSides(room),game:room.game,wins:room.wins ?? {}});
+    const message = JSON.stringify({type:'state',players:publicRoster(room.players,online),host:room.host,round:room.round,rounds:roomRounds(room),dieSides:roomDieSides(room),game:room.game,wins:room.wins ?? {}});
     for(const ws of this.online()) ws.send(message);
   }
   async webSocketMessage(ws,raw) {
     return this.ctx.blockConcurrencyWhile(async()=>{
       try {
-        const peer = ws.deserializeAttachment(),now=Date.now();
-        if(now-peer.at>=1000){peer.at=now;peer.count=0;}
-        peer.count++;ws.serializeAttachment(peer);
-        if(typeof raw!=='string'||raw.length>512||peer.count>16) return ws.close(1008,'Input limit');
+        const now=Date.now(),peer=countMessage(ws,raw,16,now);
+        if(!peer) return ws.close(1008,'Input limit');
         const msg=JSON.parse(raw),room=await this.ctx.storage.get('room');
         if(!room||room.expires<=now)return ws.close(1001,'Room expired');
         if(!peer.id){
@@ -49,7 +48,7 @@ export class SixRoom extends DurableObject {
             player={id:crypto.randomUUID(),key:crypto.randomUUID(),name};room.players.push(player);
             if(msg.token===room.token && !room.host)room.host=player.id;
           }
-          for(const old of this.online())if(old.deserializeAttachment().id===player.id)old.close(1000,'Reconnected elsewhere');
+          replacePlayerSocket(this.online(),ws,player.id);
           if(!room.host)room.host=player.id;
           peer.id=player.id;ws.serializeAttachment(peer);
           ws.send(JSON.stringify({type:'identity',you:player.id,key:player.key}));

@@ -19,7 +19,7 @@
     "deploy:number": "wrangler deploy --config wrangler.number.jsonc",
     "check": "npm run check:number",
     "check:number": "node --check src/index.mjs && npm test && wrangler deploy --config wrangler.number.jsonc --dry-run",
-    "test": "node --test ../src/games/number/tests/rules.test.mjs ../src/games/number/tests/room.test.mjs",
+    "test": "node --test ../src/games/shared/tests/*.test.mjs ../src/games/number/tests/rules.test.mjs ../src/games/number/tests/room.test.mjs",
     "test:integration": "node --test ../src/games/number/tests/integration.test.mjs",
     "start": "node src/node-server.mjs",
     "test:node": "NUMBER_TEST_BACKEND=node node --test ../src/games/number/tests/integration.test.mjs ../src/games/number/tests/node.test.mjs",

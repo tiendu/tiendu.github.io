@@ -1,7 +1,7 @@
 // Transport helpers deliberately own no game or DOM state.
+import { roomSocketURL as sharedRoomSocketURL } from '../../shared/client/rooms.mjs';
 export function roomSocketURL(backend,room){
- const url=new URL(backend);url.protocol=url.protocol==='https:'?'wss:':'ws:';
- url.pathname=url.pathname.replace(/\/$/,'')+'/tank/rooms/'+room;return url;
+ return sharedRoomSocketURL(backend,room,'tank');
 }
 export function sendRoomMessage(socket,message){
  if(socket?.readyState!==1||socket.bufferedAmount>=8192)return false;

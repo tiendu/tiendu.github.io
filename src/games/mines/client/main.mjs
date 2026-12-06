@@ -1,5 +1,6 @@
 import { renderMineExit, renderMineVictory, isFlawlessEscape } from './mines-elevator.mjs';
 import { renderMinerHats } from "./mines-hats.mjs";
+import { roomSocketURL } from "../../shared/client/rooms.mjs";
 import {
   createSoloBoard,
   frontier,
@@ -65,9 +66,7 @@ export function mountMines() {
   function connect() {
     leaving = false;
     status("Connecting…");
-    const ws = new WebSocket(
-      base.replace(/^http/, "ws") + "/mines/rooms/" + room,
-    );
+    const ws = new WebSocket(roomSocketURL(base, room, "mines"));
     socket = ws;
     ws.onopen = () =>
       ws.send(

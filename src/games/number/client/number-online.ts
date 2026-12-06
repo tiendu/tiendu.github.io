@@ -1,4 +1,5 @@
 import { updateNumberCounter } from "./number-counter";
+import { roomSocketURL } from "../../shared/client/rooms.mjs";
 
 export interface OnlineState {
   type: "state"; player: string; host: string; phase: "lobby" | "playing" | "over";
@@ -133,9 +134,7 @@ export function mountNumberOnline(root: HTMLElement, hooks: Hooks) {
     notify(false);
     pending = false;
     info.textContent = retry ? "Reconnecting…" : "Connecting…";
-    const url = new URL(`/rooms/${room}`, endpoint);
-    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(url);
+    const ws = new WebSocket(roomSocketURL(endpoint.origin, room));
     socket = ws;
     ws.onopen = () => {
       if (socket !== ws) return;

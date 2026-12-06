@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { roomRouter, roomLobbyClass } from "../../shared/server/cloudflare-rooms.mjs";
 import { cleanName } from "../../shared/server/name.mjs";
+import { onlineSockets, replacePlayerSocket, countMessage, publicRoster } from "../../shared/server/connections.mjs";
 import { createBoard, play } from "../core/board.mjs";
 
 export default roomRouter("/mines");
@@ -42,9 +43,7 @@ export class MinesRoom extends DurableObject {
   }
 
   online() {
-    return this.ctx
-      .getWebSockets()
-      .filter((ws) => ws.readyState === 1 && ws.deserializeAttachment()?.id);
+    return onlineSockets(this.ctx.getWebSockets());
   }
 
   advance(room, online) {
@@ -80,11 +79,7 @@ export class MinesRoom extends DurableObject {
   broadcast(room, ping) {
     const sockets = this.online();
     const online = new Set(sockets.map((ws) => ws.deserializeAttachment().id));
-    const players = room.players.map(({ id, name }) => ({
-      id,
-      name,
-      online: online.has(id),
-    }));
+    const players = publicRoster(room.players, online);
     const board = room.board && { ...room.board, clues: undefined };
     const message = JSON.stringify({
       players,
@@ -101,15 +96,8 @@ export class MinesRoom extends DurableObject {
   async webSocketMessage(ws, data) {
     return this.ctx.blockConcurrencyWhile(async () => {
       try {
-        const peer = ws.deserializeAttachment();
-        if (Date.now() - peer.at >= 1000) {
-          peer.at = Date.now();
-          peer.count = 0;
-        }
-        peer.count++;
-        ws.serializeAttachment(peer);
-        if (typeof data !== "string" || data.length > 512 || peer.count > 16)
-          return ws.close(1008, "Input limit");
+        const peer = countMessage(ws, data, 16);
+        if (!peer) return ws.close(1008, "Input limit");
         const msg = JSON.parse(data);
         const room = await this.ctx.storage.get("room");
         if (!room || room.expires <= Date.now())
@@ -127,9 +115,7 @@ export class MinesRoom extends DurableObject {
             room.players.push(p);
             if (msg.token === room.token) room.host = p.id;
           }
-          for (const old of this.online())
-            if (old.deserializeAttachment().id === p.id)
-              old.close(1000, "Reconnected elsewhere");
+          replacePlayerSocket(this.online(), ws, p.id);
           if (room.host && !online.includes(room.host)) room.host = p.id;
           peer.id = p.id;
           ws.serializeAttachment(peer);

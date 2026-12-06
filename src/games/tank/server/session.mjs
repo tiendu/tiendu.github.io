@@ -1,4 +1,5 @@
 import { compatibleWorld, WORLD_VERSION } from '../core/maps.mjs';
+import { publicRoster } from '../../shared/server/connections.mjs';
 import { createWorld, step, HZ, validInput, NEUTRAL } from '../core/world.mjs';
 export const INPUT_TTL=350, LOBBY_SEAT_TTL=60000;
 // Only offline lobby seats expire; active match identities remain reconnectable.
@@ -58,5 +59,5 @@ export function advanceRoom(room,online,inputs,now,acks){
  if(acks&&room.world.status==='playing')for(const [id,m] of Object.entries(commands))if(Number.isSafeInteger(m.seq)&&acks[id]?.seq!==m.seq)acks[id]={seq:m.seq,tick:room.world.tick+1};
  step(room.world,commands);return true;
 }
-export function snapshot(room,online){return {type:'state',geometry:WORLD_VERSION,round:room.round,host:room.host,players:room.players.map(({id,name})=>({id,name,online:online.has(id)})),world:room.world};}
+export function snapshot(room,online){return {type:'state',geometry:WORLD_VERSION,round:room.round,host:room.host,players:publicRoster(room.players,online),world:room.world};}
 export { HZ };

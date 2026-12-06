@@ -1,4 +1,4 @@
-import {TTL} from '../../number/server/rules.mjs';
+import { ROOM_TTL as TTL } from './constants.mjs';
 export function pruneLeases(leases,now=Date.now()) {
   for(const [code,lease] of Object.entries(leases)) if(lease.expires<=now) delete leases[code];
 }
