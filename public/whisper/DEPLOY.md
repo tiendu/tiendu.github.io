@@ -30,7 +30,7 @@ provided by GitHub. Choose a software license before public distribution.
 - If automatic reception fails, Stop & decode; save the WAV recording to debug.
 - Digital self-test does not test the actual speaker/microphone path.
 
-All data is plaintext in v0.2.0. Anyone recording the sound can decode it. Use
+All data is plaintext in v0.2.1. Anyone recording the sound can decode it. Use
 only dummy data. No real SSH keys, tokens or passwords. Real phone/laptop and
 browser integration tests have not been performed by the developer environment.
 
