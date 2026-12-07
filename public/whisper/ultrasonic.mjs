@@ -10,14 +10,14 @@ export function researchBands(rate){return RESEARCH_BANDS.filter(f=>rate>=44100&
 function validate(center,rate){if(!Number.isFinite(rate)||rate>96000||!researchBands(rate).includes(center))throw Error('Band unavailable at this sample rate');}
 const envelope=(t,d,edge=.0015)=>t<0||t>=d?0:.5-.5*Math.cos(Math.PI*clamp(Math.min(t,d-t)/edge,0,1));
 function chirp(t,d,bit){return (bit? -1:1)*tau*(-350*t+700*t*t/(2*d));}
-function code(t,bit){const at=t/ACTIVE*CHIPS,j=Math.floor(at),f=at-j,a=CODES[bit][j]??0,b=CODES[bit][j-1]??a;return f<.38?b+(a-b)*(.5-.5*Math.cos(Math.PI*f/.38)):a;}
-function shape(t,mode,bit,d){const w=envelope(t,d);if(mode==='dsss')return [w*code(t,bit),0];const p=chirp(t,d,bit);return [w*Math.cos(p),w*Math.sin(p)];}
+function code(t,bit,d=ACTIVE){const at=t/d*CHIPS,j=Math.floor(at),f=at-j,a=CODES[bit][j]??0,b=CODES[bit][j-1]??a;return f<.38?b+(a-b)*(.5-.5*Math.cos(Math.PI*f/.38)):a;}
+function shape(t,mode,bit,d){const w=envelope(t,d);if(mode==='dsss')return [w*code(t,bit,d),0];const p=chirp(t,d,bit);return [w*Math.cos(p),w*Math.sin(p)];}
 function crc32(bytes){let c=-1;for(const b of bytes){c^=b;for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^-1)>>>0;}
-function crc(payload,center,mode){return crc32(Uint8Array.of(RESEARCH_BANDS.indexOf(center),RESEARCH_MODES.indexOf(mode),...payload));}
+function crc(payload,center,mode,profile=0){return crc32(Uint8Array.of(RESEARCH_BANDS.indexOf(center),RESEARCH_MODES.indexOf(mode),...(profile?[profile]:[]),...payload));}
 function word(n){const a=n>>3&1,b=n>>2&1,c=n>>1&1,d=n&1,x=[a^b^d,a^c^d,a,b^c^d,b,c,d];x.push(x.reduce((p,q)=>p^q,0));return x;}
 function unword(x){const a=x.slice();let s=0;for(let i=0;i<7;i++)if(a[i])s^=i+1;const odd=a.reduce((p,q)=>p^q,0);if(s&&!odd)return null;if(odd)a[s?s-1:7]^=1;return {n:a[2]*8+a[4]*4+a[5]*2+a[6],fixed:odd};}
-function encodeBits(payload,center,mode){const n=crc(payload,center,mode),bytes=Uint8Array.of(...payload,n>>>24,n>>>16&255,n>>>8&255,n&255),words=Array.from(bytes).flatMap(b=>[word(b>>>4),word(b&15)]),bits=[];for(let k=0;k<words.length;k+=8)for(let j=0;j<8;j++)for(const w of words.slice(k,k+8))bits.push(w[j]);return bits;}
-function decodeBits(bits,center,mode){const bytes=new Uint8Array(12);let corrected=0,wi=0;for(let k=0;k<bits.length;k+=64)for(let j=0;j<8;j++){const w=unword(Array.from({length:8},(_,i)=>bits[k+i*8+j]));if(!w)return null;bytes[wi>>1]|=w.n<<(wi%2?0:4);wi++;corrected+=w.fixed;}const payload=bytes.slice(0,8);return new DataView(bytes.buffer).getUint32(8)===crc(payload,center,mode)?{payload:Array.from(payload),corrected}:null;}
+function encodeBits(payload,center,mode,profile=0){const n=crc(payload,center,mode,profile),bytes=Uint8Array.of(...payload,n>>>24,n>>>16&255,n>>>8&255,n&255),words=Array.from(bytes).flatMap(b=>[word(b>>>4),word(b&15)]),bits=[];for(let k=0;k<words.length;k+=8)for(let j=0;j<8;j++)for(const w of words.slice(k,k+8))bits.push(w[j]);return bits;}
+function decodeBits(bits,center,mode,profile=0){const bytes=new Uint8Array(12);let corrected=0,wi=0;for(let k=0;k<bits.length;k+=64)for(let j=0;j<8;j++){const w=unword(Array.from({length:8},(_,i)=>bits[k+i*8+j]));if(!w)return null;bytes[wi>>1]|=w.n<<(wi%2?0:4);wi++;corrected+=w.fixed;}const payload=bytes.slice(0,8);return new DataView(bytes.buffer).getUint32(8)===crc(payload,center,mode,profile)?{payload:Array.from(payload),corrected}:null;}
 const count=PROBE_BYTES*16+64;
 export const probeSeconds=2*PAD+2*SYNC_SLOT+count*SLOT;
 export function makeResearchProbe(payload,center,mode,rate=48000){validate(center,rate);if(!RESEARCH_MODES.includes(mode)||!(payload instanceof Uint8Array)||payload.length!==PROBE_BYTES)throw Error('Expected 8-byte research probe and known modulation');const x=new Float32Array(Math.ceil(probeSeconds*rate));
@@ -48,3 +48,6 @@ export function makeResearchBatch(payload,mode,rate=48000,centers=researchBands(
   if(!centers.length||centers.length>4||new Set(centers).size!==centers.length)throw Error('Invalid probe batch');
   const frames=centers.map(f=>makeResearchProbe(payload,f,mode,rate)),gap=Math.round(.35*rate),length=frames.reduce((s,x)=>s+x.length,0)+gap*(frames.length-1),out=new Float32Array(length);let at=0;for(const f of frames){out.set(f,at);at+=f.length+gap;}return out;
 }
+
+// Shared primitives for the opt-in 0.7.3 comparison lab; legacy API stays unchanged.
+export const researchInternals=Object.freeze({ACTIVE,SLOT,SYNC_ACTIVE,SYNC_SLOT,PAD,count,validate,shape,encodeBits,decodeBits,word,crc,baseband,template,correlation,sync,energy,checkSamples});
