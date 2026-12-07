@@ -10,20 +10,21 @@ export const isLinkKind=k=>LINK_KINDS.includes(k);
 export const isReliabilityKind=k=>RELIABILITY_KINDS.includes(k)||isLinkKind(k);
 const profiles={reliability:28,'reliability-fast':14,'reliability-robust':56,'link-primary':28,'link-fast':14,'link-fallback':28};
 function modem(kind){
-if(!isReliabilityKind(kind))throw Error('Unknown reliability timing');
-const symbolMs=profiles[kind],factor=symbolMs/28;
+const live=kind==='live-link';
+if(!live&&!isReliabilityKind(kind))throw Error('Unknown reliability timing');
+const symbolMs=live?28:profiles[kind],factor=symbolMs/28;
 const center=18500,slot=.028*factor,active=.0225*factor,pad=.16,gap=.35,bootAt=pad,bootSlot=.08,bootActive=.056,bootLead=.012;
 const boot=Object.freeze([1,0,1,1,0,0,1,0,1,1,0,1]);
 const guardSeconds=isLinkKind(kind)?1.5:0;
-const modes=isLinkKind(kind)?(kind==='link-fallback'?['alternate-1','alternate-2','alternate-3']:['quad-1','quad-2','quad-3','quad-4']):symbolMs===56?['alternate-1','quad-1']:['alternate-1','quad-1','quad-2','alternate-2'];
+const modes=live?['quad-1']:isLinkKind(kind)?(kind==='link-fallback'?['alternate-1','alternate-2','alternate-3']:['quad-1','quad-2','quad-3','quad-4']):symbolMs===56?['alternate-1','quad-1']:['alternate-1','quad-1','quad-2','alternate-2'];
 const modeOf=m=>m.split('-')[0],tones=Object.fromEntries(modes.map(m=>[m,modeOf(m)==='quad'?[-500,-250,0,250]:[0,250]])),gray=[0,1,3,2];
-const bps=m=>modeOf(m)==='quad'?2:1,tag=m=>120+[...RELIABILITY_KINDS,...LINK_KINDS].indexOf(kind)*8+modes.indexOf(m);
+const bps=m=>modeOf(m)==='quad'?2:1,tag=m=>live?168:120+[...RELIABILITY_KINDS,...LINK_KINDS].indexOf(kind)*8+modes.indexOf(m);
 const calCount=16,holdCount=24,calAt=bootAt+boot.length*bootSlot+.056,holdAt=calAt+calCount*slot,payloadAt=holdAt+holdCount*slot;
 const seconds=m=>payloadAt+I.count/bps(m)*slot+pad;
 const trial={kind,center,symbolMs,guardSeconds,seconds:guardSeconds+modes.reduce((a,m)=>a+seconds(m),0)+gap*(modes.length-1),bootstrapHz:18000,bootAt,bootSlot,bootActive,bootLead,bootstrapPattern:boot,calAt,holdAt,payloadAt,slot,active,calCount,holdCount,configurations:modes.map(m=>({id:m,mode:modeOf(m),tonesHz:tones[m].map(f=>center+f),bitsPerSymbol:bps(m),seconds:seconds(m)}))};
 // Separate deterministic balanced permutations; no random payload used here.
 function sequence(n,q,seed){const out=Array.from({length:n},(_,i)=>i%q);let state=seed;for(let i=n-1;i>0;i--){state=(Math.imul(state,1664525)+1013904223)>>>0;const j=Math.floor(state/4294967296*(i+1));[out[i],out[j]]=[out[j],out[i]];}return out;}
-const symbols=(m,part)=>sequence(part==='calibration'?calCount:holdCount,tones[m].length,((part==='calibration'?0x7d29aa31:0xc251ef13)+Math.imul(tag(m),0x9e3779b9))>>>0);
+const symbols=(m,part)=>sequence(part==='calibration'?calCount:holdCount,tones[m].length,((part==='calibration'?0x7d29aa31:0xc251ef13)+Math.imul(live?144:tag(m),0x9e3779b9))>>>0);
 const tau=2*Math.PI;
 function envelope(t,d){return .5-.5*Math.cos(Math.PI*Math.max(0,Math.min(1,Math.min(t,d-t)/.0015)));}
 function tone(t,hz,d){const a=envelope(t,d),p=tau*hz*t;return [a*Math.cos(p),a*Math.sin(p)];}
@@ -83,9 +84,46 @@ function compare(x,rate,{expectedToken='',erasures=null}={}){I.checkSamples(x,ra
   }
   const summary=[...new Set(modes.map(modeOf))].sort().map(mode=>{const frames=rows.filter(r=>r.mode===mode),valid=frames.filter(r=>r.crcValid).length,airtime=frames.reduce((a,r)=>a+r.seconds,0);return {mode,symbolMs,expectedFrames:frames.length,alignedFrames:frames.filter(r=>r.alignment==='training-aligned').length,rawCrcFrames:frames.filter(r=>r.raw?.crcValid).length,calibratedCrcFrames:frames.filter(r=>r.calibrated?.crcValid).length,crcValidFrames:valid,deliveryRate:valid/frames.length,rawValidation:aggregateValidation(frames,'rawValidation'),calibratedValidation:aggregateValidation(frames,'calibratedValidation'),grossBitrate:1000/symbolMs*(mode==='quad'?2:1),nominalPayloadBytesPerSecond:8*frames.length/airtime,observedPayloadBytesPerSecond:8*valid/airtime};});
   return {type:'ultrasonic-reliability-trial',kind,symbolMs,sampleRate:rate,durationSeconds:x.length/rate,centerHz:center,expectedToken:expectedToken||null,plannedPlaybackSeconds:trial.seconds,guardSeconds,recordingShorterThanPlayback:x.length/rate<trial.seconds,...I.energy(z),sync,rows,summary,expectedFrames:rows.length,crcValidFrames:complete,deliveryRate:complete/rows.length,observedPayloadBytesPerSecond:8*complete/trial.seconds,conflictingTokens,runStatus:conflictingTokens?'conflicting-tokens':complete?'crc-observed':'no-valid-crc',qualification:'Independent frame acquisition using bootstrap and frame-specific calibration, CRC domain binds frame ID and timing. Compact training differs from v0.7.11. Delivery rate is observed CRC-valid scheduled frames, not a reliability estimate; without expected token, TX is unverified. Conflicting tokens invalidate run-level interpretation. Holdout BER excludes erasures. Per-mode throughput excludes interframe gaps; total includes gaps and initial silence. Repeated payload bytes are not unique application goodput. No chat integration.'};}
-return {trial,make,compare,symbols};
+// Streaming window: complete independent frames only. Reuse measured primary
+// training, timing and tone bank, but use a dedicated CRC domain for link traffic.
+function scanLive(x,rate){
+  if(!live)throw Error('Live PHY only');
+  I.checkSamples(x,rate);I.validate(center,rate);
+  const z=I.baseband(x,rate,center),r=z.r,m=modes[0],scanner=bootstrapScanner(z),candidates=[];
+  for(const seed of scanner.peaks){
+    const predicted=seed.k-Math.round(bootAt*r);let found=null;
+    for(let delta=-Math.round(.06*r);delta<=Math.round(.06*r);delta+=Math.max(1,Math.round(.002*r))){
+      const k=predicted+delta;
+      if(k<0||k+Math.round((seconds(m)-.06)*r)>z.re.length)continue;
+      const f=scanner.score(k+Math.round(bootAt*r)),cal=scanner.calibrationScore(k+Math.round(calAt*r),0),s=f+2*cal;
+      if(f>=.22&&cal>=.20&&(!found||s>found.s))found={k,fsk:f,cal,s};
+    }
+    if(found)candidates.push(found);
+  }
+  const packets=[],used=[];
+  for(const c of candidates.sort((a,b)=>b.s-a.s)){
+    if(used.some(k=>Math.abs(k-c.k)<(seconds(m)-.15)*r))continue;
+    const cal=calibrate(z,c,m);
+    if(cal.score<.28||cal.obs.filter(o=>!o.erased).length<calCount*.75)continue;
+    const raw=decodePayload(z,cal,m,tones[m].map(()=>1),'');
+    const calibrated=!raw.crcValid&&cal.usable?decodePayload(z,cal,m,cal.gains,''):null;
+    const result=raw.crcValid?raw:calibrated;
+    if(!result?.crcValid)continue;
+    used.push(c.k);packets.push({startSeconds:cal.k/r,payload:result.packet.payload,decoder:raw.crcValid?'raw':'calibrated',corrected:result.packet.corrected,attempts:raw.attempts+(calibrated?.attempts??0),bootstrapSync:c.fsk});
+  }
+  return packets.sort((a,b)=>a.startSeconds-b.startSeconds);
+}
+return {trial,make,compare,symbols,scanLive};
 }
 export const reliabilityTrial=kind=>modem(kind).trial;
 export const makeReliabilityTrial=(payload,rate,kind='reliability')=>modem(kind).make(payload,rate);
 export const compareReliabilityTrial=(x,rate,{kind='reliability',...options}={})=>modem(kind).compare(x,rate,options);
 export const reliabilitySymbols=(kind,id,part)=>modem(kind).symbols(id,part);
+
+export const LIVE_FRAME_SECONDS=5.144;
+export const LIVE_GUARD_SECONDS=1.5;
+export function makeLiveFrame(payload,rate,{guard=true}={}){
+  const frame=modem('live-link').make(payload,rate);if(!guard)return frame;
+  const lead=Math.round(LIVE_GUARD_SECONDS*rate),out=new Float32Array(lead+frame.length);out.set(frame,lead);return out;
+}
+export const scanLiveFrames=(x,rate)=>modem('live-link').scanLive(x,rate);
