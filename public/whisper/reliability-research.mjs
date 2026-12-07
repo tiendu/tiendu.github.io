@@ -129,18 +129,20 @@ function makeRoom(payload,rate,guard=.5){
   emit(bitsToSymbols(encodeRoomFec(data)),roomBodyAt);return x;
 }
 function roomMetrics(z,k,at,bytes,ppm,gains,t){return samplesAt(z,k,at,bytes*8,ppm,t).flatMap(o=>{if(o.erased)return [0,0];const p=o.power.map((v,i)=>v*gains[i]),max=Math.max(...p,1e-20);return [1,0].map(bit=>(Math.max(...p.filter((_,i)=>!(gray[i]>>bit&1)))-Math.max(...p.filter((_,i)=>gray[i]>>bit&1)))/max*o.q);});}
-function findRoom(x,rate){
+function findRoom(x,rate,diagnostics){
   I.checkSamples(x,rate);I.validate(center,rate);const z=I.baseband(x,rate,center),r=z.r,scanner=bootstrapScanner(z),candidates=[];
+  if(diagnostics)Object.assign(diagnostics,{peaks:scanner.peaks.length,candidates:0,calibrationRejected:0,headerRejected:0,headers:0});
   for(const seed of scanner.peaks){let found=null;const predicted=Math.round(seed.k-bootAt*r);
     for(let delta=-Math.round(.06*r);delta<=Math.round(.06*r);delta+=Math.max(1,Math.round(.002*r))){const k=predicted+delta;if(k<0||k+Math.round((roomBodyAt+.015)*r)>z.re.length)continue;const f=scanner.score(k+Math.round(bootAt*r)),cal=scanner.calibrationScore(k+Math.round(calAt*r),0),s=f+2*cal;if(f>=.22&&cal>=.20&&(!found||s>found.s))found={k,fsk:f,cal,s};}
     if(found)candidates.push(found);
   }
+  if(diagnostics)diagnostics.candidates=candidates.length;
   const out=[];for(const c of candidates.sort((a,b)=>b.s-a.s).slice(0,8)){
     if(out.some(p=>Math.abs(p.startSeconds-c.k/r)<.25))continue;
-    const cal=calibrate(z,c,'quad-1');if(cal.score<.28||cal.obs.filter(o=>!o.erased).length<12)continue;
+    const cal=calibrate(z,c,'quad-1');if(cal.score<.28||cal.obs.filter(o=>!o.erased).length<12){if(diagnostics)diagnostics.calibrationRejected++;continue;}
     const gainsList=[[1,1,1,1],...(cal.usable?[cal.gains]:[])];let header=null;
     for(const gains of gainsList){const h=decodeRoomFec(roomMetrics(z,cal.k,roomHeaderAt,2,cal.ppm,gains,cal.t),2);if(h&&validRoomLength(h.bytes[0])&&(!compact||h.bytes[0]<=32)&&(h.bytes[0]^h.bytes[1])===255){header=h;break;}}
-    if(header)out.push({startSeconds:cal.k/r,length:header.bytes[0],ppm:cal.ppm,gains:cal.usable?cal.gains:null,bootstrapSync:c.fsk,score:c.s});
+    if(header){out.push({startSeconds:cal.k/r,length:header.bytes[0],ppm:cal.ppm,gains:cal.usable?cal.gains:null,bootstrapSync:c.fsk,score:c.s});if(diagnostics)diagnostics.headers++;}else if(diagnostics)diagnostics.headerRejected++;
   }return out.sort((a,b)=>a.startSeconds-b.startSeconds);
 }
 function decodeRoom(x,rate,c){I.checkSamples(x,rate);I.validate(center,rate);if(!validRoomLength(c.length)||!Number.isFinite(c.startSeconds))return null;const z=I.baseband(x,rate,center),r=z.r,k=Math.round(c.startSeconds*r);let attempts=0;
@@ -165,7 +167,7 @@ export const scanLiveFrames=(x,rate)=>modem('live-link').scanLive(x,rate);
 const roomModem=modem('live-link');
 export const roomFrameSeconds=n=>roomModem.roomSeconds(n);
 export const makeRoomFrame=(bytes,rate,guard=.5)=>roomModem.makeRoom(bytes,rate,guard);
-export const findRoomHeaders=(x,rate)=>roomModem.findRoom(x,rate);
+export const findRoomHeaders=(x,rate,diagnostics)=>roomModem.findRoom(x,rate,diagnostics);
 export const decodeRoomFrame=(x,rate,c)=>roomModem.decodeRoom(x,rate,c);
 
 // Experimental compact control PHY: distinct preamble, calibration and CRC domain.
