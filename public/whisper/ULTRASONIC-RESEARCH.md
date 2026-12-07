@@ -335,3 +335,39 @@ channel cache, automatic negotiation, or chat integration is claimed. Use
 multiple recordings for each timing and both directions before selecting a
 profile. Keep the original candidate test as a baseline if compact training
 fails. Synthetic PCM tests are not a substitute for hardware trials.
+
+### v0.7.13 — passive signal diagnostics
+
+No waveform, gain, FEC, timing or acceptance threshold changes. Use the same
+28 ms reliability selection on both devices or the retained Candidate FSK
+benchmark. RX runs the selected decoder plus the other decoder on the same
+raw PCM; their wire formats and CRC domains differ, so cross-format CRC
+failure is expected. Compare bootstrap evidence rather than CRC counts.
+The selected decoder and existing timeline comparison remain authoritative.
+
+The new `signalDiagnostics` field contains a 17.5–19.5 kHz Hann spectrogram
+(40 ms windows, 80 ms hop), four tone-level time series, and independent
+bootstrap hypotheses at nominal frequency and offsets from −75 to +75 Hz
+in 5 Hz steps. It reports individual ON/OFF burst power and coherence even
+on failure. The diagnostic score penalizes missing ON bursts and OFF leakage;
+it is not the legacy bootstrap score. Neither the best offset nor any score
+is used to accept packets. Spectral levels are uncalibrated digital proxies;
+no physical SPL, clock error, or valid transmission is inferred.
+
+Optional Live spectrum is off by default to avoid additional capture load.
+The recorded spectrogram is always available for adaptive/reliability tests.
+TX JSON includes the actual quantized PCM fingerprint and a canonical 48 kHz
+fixture fingerprint. RX UI and worker compare build/version and canonical
+waveform fingerprints. The fingerprint is a noncryptographic consistency
+check, not a guarantee all modules match or a measurement of acoustic output.
+Reload both devices after a cache update; do not delete recordings to refresh.
+
+Export diagnostic ZIP after analysis: `recording.wav` (original Float32 PCM),
+`rx.json` (results, including spectra), and `capture.json` (analysis options
+and raw chunk positions). TX JSON is exported separately from the transmitter.
+The ZIP is local, uncompressed, and contains potentially private audio;
+inspect it before sharing. No upload or transmission is automatic.
+
+Run `node --test --test-concurrency=1 tests/whisper-v0*.test.mjs`. Synthetic
+fixtures do not establish real-device performance. Collect matching TX JSON
+and RX ZIP for hardware regression fixtures, with consent to retain audio.
