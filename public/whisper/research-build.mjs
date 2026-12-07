@@ -1,6 +1,6 @@
 import {DIAGNOSTIC_BUILD,buildFingerprint} from './diagnostic-research.mjs';
 const EXPECTED_BUILD='0.8.0';
-export const WORKER_URL='./ultrasonic-worker.mjs?build=0800';
+export const WORKER_URL='./ultrasonic-worker.mjs?build=0801';
 // Check before capture and again before analysis. No PCM crosses the boundary.
 export function verifyWorker(worker,kind,timeoutMs=10000){
   return new Promise((resolve,reject)=>{

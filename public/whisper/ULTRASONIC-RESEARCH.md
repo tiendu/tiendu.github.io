@@ -446,3 +446,54 @@ PHY: fixed low digital gain 0.13, 4-FSK, 28 ms, same 18–18.75 kHz tones, 12-sl
 Nominal playback: 6-byte control ~4.97 s; 24-byte DATA message (30-byte envelope) ~10.35 s; 58-byte DATA block (64-byte envelope) ~17.96 s. Add 350 ms turnaround per transmission plus capture/decoder latency. A 24-byte message needs one DATA/ACK pair (~16.02 s minimum) rather than eight pairs (~112 s), before handshake, polling or retries. 512 bytes still needs nine blocks and takes minutes. These are modelled, not hardware-measured. Use dummy messages only; high-frequency sound may be audible. Keep both pages foreground and volume low; stop if anyone or animals are disturbed.
 
 Test first: open `/whisper/` on both devices, create room on host and wait for Ready; enter PIN on member; approve request on host. Send a short dummy message, then one >24 bytes, then queue a reply on member and check from host. Export room diagnostics from Advanced on both. Browser integration and new waveform are not yet validated on actual devices. Existing hardware replay tests validate the old PHY, not the new room PHY.
+
+## v0.8.1 — Nearby rooms (experimental room-v2 envelope)
+
+The landing page and `link.html` now use the nearby room application. The former
+v0.8.0 two-device interface remains available as `room-legacy.html` under
+Advanced. No wire/codec changes to the existing research and room-v1 PHY.
+Both group peers must use the new build. All assets remain local/offline.
+
+- Tap Scan nearby to grant microphone access; thereafter listen passively for
+  BEACON packets. Directory entries identify rooms by public 24-bit ID, alias,
+  count and capacity (four devices **including host**), not PIN. Expire unseen
+  entries after 150 seconds. Discovery is not instantaneous; long transactions
+  may delay advertising and cause entries to temporarily disappear.
+- Host advertises only when discoverable and the five-minute invitation is
+  valid. A beacon opens a 15-second contention window. A selected guest waits
+  for the next eligible beacon, applies randomized delay and transmits JOIN.
+  Host waits for the entire window before selecting at most one valid request,
+  asks for approval, exchanges ACCEPT/READY with a random join nonce, then
+  polls the assigned member. The nonce disambiguates joins; it is not a MAC.
+  Full rooms advertise their full status once and do not open another window.
+  Beacon quiet interval is 30–35 seconds after the contention window; busy
+  rooms can take longer. Five incorrect PIN attempts close the invitation.
+- Addressed polling and acknowledgment, one transmitter at a time within a
+  cooperative room. Unrelated rooms and overlapping JOINs can still collide.
+  Host tracks member-specific uplink sequences and never reuses member IDs
+  during its lifetime. Missed polls can remove a member after three failures.
+- Each group DATA fragment is broadcast once initially, then host sends
+  addressed CHECK grants. Only the addressed member responds GACK/MISS.
+  Retry a missing fragment at most once, suppress duplicates at receivers,
+  and remove a persistently unconfirmed member to avoid corrupt reassembly.
+  Host receives per-member confirmation IDs and counts; an uplink ACK means
+  the host accepted the block, not that all members have received the message.
+  Relayed messages preserve sender nickname; sender suppresses its own echo.
+- Host roster is authoritative. Member counts are refreshed by notices and
+  polls; notices and close/leave messages are best-effort. Leave requests
+  wait for an addressed poll. Stop microphone now closes immediately locally.
+  Polling pauses after three empty rounds, requiring host resume/manual check.
+- 512 UTF-8 byte messages, 32 queued messages, 12/26/55 byte DATA fragments
+  (26 default). Group message metadata consumes additional bytes. Queue and
+  received messages are RAM-only. Diagnostic JSON includes packet type, byte
+  count, estimated playback airtime and worker timing, not PINs, names, text
+  or PCM. Diagnostic counts are not delivery guarantees.
+- Existing 4-FSK 28 ms variable-length modem, fixed gain 0.13, CRC32 and
+  SECDED are unchanged. The new control envelope is eight bytes minimum;
+  e.g. CHECK/GACK each take 4.92 s frame + 0.5 s guard + 0.35 s turnaround.
+  A group broadcast plus three CHECK/GACK exchanges therefore has substantial
+  latency. Dedicated compact-control PHY, piggybacked group ACK scheduling,
+  automatic timing adaptation, host migration, and cryptographic PAKE/AEAD
+  are **not implemented**. This is plaintext admission, not authentication.
+- Foreground only. Keep volume low, stop if anyone or any animal is disturbed.
+  No automatic gain increase. Real three/four-device tests are still needed.

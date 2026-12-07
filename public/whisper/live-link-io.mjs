@@ -1,6 +1,6 @@
 import {makeLiveFrame} from './reliability-research.mjs';
 import {liveFingerprint} from './live-link-stream.mjs';
-const WORKER='./live-link-worker.mjs?build=0800',WORKLET='./capture.mjs?build=0800';
+const WORKER='./live-link-worker.mjs?build=0801',WORKLET='./capture.mjs?build=0801';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // One AudioContext, continuous microphone capture, bounded worker backlog.
 // Local playback is muted at the analysis boundary; render gaps reset scanner.
