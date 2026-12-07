@@ -16,3 +16,42 @@ export class CaptureTimeline {
   report(){const trailing=this.done&&this.endFrame!==null&&Number.isSafeInteger(this.done.lastEndFrame)?Math.max(0,this.done.lastEndFrame-this.endFrame):null;
     return {firstFrame:this.firstFrame,endFrame:this.endFrame,renderSpanFrames:this.firstFrame===null?null:this.endFrame-this.firstFrame,timestampedChunks:this.timestampedChunks,untimestampedChunks:this.untimestampedChunks,gapFrames:this.gapFrames,overlapFrames:this.overlapFrames,sequenceGaps:this.sequenceGaps,reorderedChunks:this.reorderedChunks,doneReceived:!!this.done,trailingFrames:trailing,noInputFrames:this.done?.noInputFrames??null,missingTrailingChunks:this.done?Math.max(0,this.done.nextSequence-this.nextSequence):null,qualification:'Render clock only; callback delay and hardware/OS sample loss outside this clock are not proof of PCM gaps.'};}
 }
+
+// A reconstruction is a hypothesis about Web Audio time, not recovered sound.
+// The input is the exact concatenation of accepted chunks. Never invent a
+// position for an untimestamped, overlapping or reordered chunk.
+export function reconstructPCM(samples,rate,chunks){
+  const rawFrames=samples.length,base={rawFrames,insertedFrames:0,gaps:[],status:'unavailable',reason:'no-timestamps'};
+  if(!Array.isArray(chunks)||!chunks.length)return {report:base};
+  let at=0,end=null,first=null,inserted=0;const gaps=[];
+  const fail=reason=>({report:{...base,reason,gaps,observedGapFrames:inserted}});
+  for(const c of chunks){
+    if(!Number.isSafeInteger(c.startFrame)||c.startFrame<0||!Number.isSafeInteger(c.length)||c.length<=0||!Number.isSafeInteger(c.startFrame+c.length))return fail('invalid-or-mixed-timestamps');
+    if(first===null)first=c.startFrame;
+    if(end!==null){const d=c.startFrame-end;if(d<0)return fail('overlapping-or-reordered-chunks');if(d>0){gaps.push({startFrame:end-first,endFrame:c.startFrame-first,rawOffset:at,frames:d,startSeconds:(end-first)/rate,durationSeconds:d/rate});inserted+=d;}}
+    at+=c.length;end=c.startFrame+c.length;
+    if(at>rawFrames)return fail('chunk-length-mismatch');
+  }
+  if(at!==rawFrames)return fail('chunk-length-mismatch');
+  const report={...base,gaps,observedGapFrames:inserted,renderFrames:rawFrames+inserted};
+  if(!inserted)return {report:{...report,status:'continuous',reason:null}};
+  // Never allocate from an unbounded render clock. Raw analysis remains usable.
+  if(rawFrames+inserted>Math.floor(rate*30))return {report:{...report,reason:'render-span-exceeds-30-seconds'}};
+  const pcm=new Float32Array(rawFrames+inserted);let from=0,to=0;
+  for(const g of gaps){pcm.set(samples.subarray(from,g.rawOffset),to);to+=g.rawOffset-from+g.frames;from=g.rawOffset;}
+  pcm.set(samples.subarray(from),to);
+  return {samples:pcm,erasures:gaps.map(g=>[g.startFrame,g.endFrame]),report:{...report,status:'reconstructed',reason:null,insertedFrames:inserted}};
+}
+
+// Prefix count of baseband samples touched by an erasure (including FIR halo).
+// Any symbol whose correlation window touches this mask has no signed evidence.
+export function erasurePrefix(length,rate,ranges){
+  if(!ranges?.length)return null;
+  const stride=Math.round(rate/3000),half=Math.ceil(rate*.0025),n=Math.ceil(length/stride),delta=new Int32Array(n+1);
+  for(const [a,b] of ranges){
+    if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||a<0||b<=a||b>length)throw Error('Invalid PCM erasure range');
+    const start=Math.max(0,Math.ceil((a-half)/stride)),end=Math.min(n,Math.floor((b-1+half)/stride)+1);
+    delta[start]++;delta[end]--;
+  }
+  const p=new Uint32Array(n+1);let active=0;for(let i=0;i<n;i++){active+=delta[i];p[i+1]=p[i]+Number(active>0);}return p;
+}

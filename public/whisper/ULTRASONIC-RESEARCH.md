@@ -109,3 +109,53 @@ suspension can stop the render clock, and browser/OS loss may be hidden. ScriptP
 fallback has no worklet timestamps. Discontinuities are reported, not repaired;
 analysis still uses the captured PCM, and all successes require CRC. No audio is
 saved or transmitted over the network automatically.
+
+## v0.7.7 — Capture integrity and bounded timing recovery
+
+Quick and Timing benchmark now compare the exact concatenated raw PCM with a
+second fixed-decoder pass on a timestamp-preserving reconstruction when there
+are interior render-frame gaps. No gap means no duplicate fixed decoding.
+`timelineComparison` reports the status, raw and repaired results, inserted
+frame count and individual gap ranges (relative to the first captured frame,
+with the raw sample offset). The raw result remains the top-level baseline.
+Zero placeholders do not recover lost samples; they preserve the hypothesized
+render timing. The reconstruction rejects ambiguous/mixed timestamps, overlaps,
+length mismatches and render spans exceeding 30 seconds. Unknown leading or
+trailing loss is not synthesized. This is a Web Audio clock hypothesis, not
+proof of a physical microphone dropout; clocks can diverge from wall time.
+
+The gap-aware soft and matched decoders assign zero signed reliability to any
+symbol window touching a gap, including the downconversion filter support.
+Hard decoding skips candidates with erased symbols rather than guessing hard
+bits. Sync and channel fitting also exclude affected windows. Repeat combining
+normalizes by the available evidence for each symbol, never voting on known
+missing samples. CRC and optional expected TX token remain mandatory as before.
+The energy of reconstructed PCM includes zero placeholders and should not be
+interpreted as measured sound during the gaps. `corrected` is a codeword-change
+count against hard slicing (including ties); `erasedSymbols` identifies masked
+symbol observations separately.
+
+A separate bounded soft timing fallback tries small local shifts (at most four
+baseband samples relative to the global timing hypothesis, and at most four
+sync candidates per failed profile). It is not a full clock-tracking PLL. Its
+CRC-checked results are reported separately under `timelineComparison.tracking`,
+not counted as additional independent packet deliveries. Timing trial reports
+now include overall in-band energy and per-profile best confidence and eligible
+sync-candidate counts; those candidates are hypotheses, not confirmed slot
+assignments. The baseline fixed decoder still runs its original search.
+
+Live preview is **off by default** in Quick benchmark to isolate capture from
+concurrent decoder load. Advanced settings has one optional checkbox to enable
+it; the preview uses raw PCM only, and does not alter the final offline results.
+Both benchmark modes accept an optional expected TX token in Advanced settings.
+The WAV export remains the original concatenated capture; the JSON contains gap
+ranges for offline reconstruction. An imported ordinary WAV has no timestamps,
+so no timestamp-based repair is attempted. Original probe and sweep retain
+legacy analysis. Chat, waveform, transmit gain and timing profiles are unchanged.
+
+Synthetic regression tests delete 40 ms from within a probe and timing trial,
+confirm raw failure and CRC-valid repaired decoding, and verify recovery from
+complementary erasures across repeats. They also check missing entire payloads,
+invalid timestamps, bounded allocation and wrong tokens. Hardware improvement
+and any correlation between live decoding and render discontinuities still need
+controlled repeat tests. No automatic volume increase is introduced.

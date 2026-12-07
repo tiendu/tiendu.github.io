@@ -1,5 +1,6 @@
 // Experimental comparison only. No change to the chat PHY or output gain.
 import {researchInternals as I,PROBE_GAIN,MAX_RECORD_SECONDS,RESEARCH_MODES,researchBands} from './ultrasonic.mjs';
+import {erasurePrefix} from './research-timeline.mjs';
 export const PROFILES=Object.freeze({fast:.5,standard:1,medium:1.5,robust:2,ultra:4});
 const gap=.35, tau=2*Math.PI;
 function profileFactor(profile){const f=PROFILES[profile];if(![.5,1,1.5,2,4].includes(f))throw Error('Unknown research profile');return f;}
@@ -16,6 +17,12 @@ export function makeRepeatedProbe(payload,center,mode,rate,profile='standard',re
   const step=frame.length+Math.round(gap*rate),out=new Float32Array(step*(repeat-1)+frame.length);for(let i=0;i<repeat;i++)out.set(frame,i*step);return out;
 }
 const words=Array.from({length:16},(_,i)=>I.word(i));
+function researchBaseband(x,rate,center,erasures){const z=I.baseband(x,rate,center);if(erasures?.length)z.erased=erasurePrefix(x.length,rate,erasures);return z;}
+function symbolEvidence(z,k,t){const a=I.correlation(z,k,t[0]),b=I.correlation(z,k,t[1]);const erased=!!(a.erased||b.erased);return {v:erased?0:(a.power-b.power)/Math.max(a.power,b.power,1e-20),quality:Math.max(a.score,b.score),erased};}
+// Small, bounded timing tracking. Use correlation evidence, not decoded bits
+// or CRC, to choose a local timing adjustment. Do not cross symbol boundaries.
+function trackedEvidence(z,k,t,previous){let best=null;for(const shift of [previous,previous-1,previous+1]){if(Math.abs(shift)>4)continue;const e=symbolEvidence(z,k+shift,t);const score=e.erased?-1:e.quality*Math.abs(e.v)-.025*Math.abs(shift-previous);if(!best||score>best.score)best={...e,shift,score};}return best;}
+
 // Maximum weighted agreement among all 16 valid SECDED codewords. CRC remains mandatory.
 export function softDecode(metrics,center,mode,profile='standard'){
   if(metrics.length!==I.count||!metrics.every(Number.isFinite))return null;
@@ -32,7 +39,7 @@ export function softDecode(metrics,center,mode,profile='standard'){
 // Include negative lags to tolerate a sync peak at a reflected arrival.
 function fitChannel(z,k,t){
   const lags=Array.from({length:13},(_,i)=>i-4),n=t.n,hr=new Float64Array(lags.length),hi=new Float64Array(lags.length);
-  if(k<0||k+n>z.re.length)return null;
+  if(k<0||k+n>z.re.length||z.erased&&z.erased[k+n]>z.erased[k])return null;
   const amp=Math.sqrt((z.p[k+n]-z.p[k])/Math.max(t.power,1e-20));if(!Number.isFinite(amp)||amp<1e-8)return null;
   const norm=lags.length*t.power,step=.8/Math.max(norm,1e-12),ridge=.015*t.power;
   for(let iter=0;iter<65;iter++){
@@ -47,26 +54,27 @@ function fitChannel(z,k,t){
   return {lags,hr,hi};
 }
 function matched(t,h){const a=new Float64Array(t.n),b=new Float64Array(t.n);let power=0;for(let j=0;j<t.n;j++){for(let l=0;l<h.lags.length;l++){const i=j-h.lags[l],u=t.a[i]??0,v=t.b[i]??0;a[j]+=h.hr[l]*u-h.hi[l]*v;b[j]+=h.hr[l]*v+h.hi[l]*u;}power+=a[j]**2+b[j]**2;}return {...t,a,b,power:Math.max(power,1e-20)};}
-function attempt(z,c,center,mode,profile,decoder){
+function attempt(z,c,center,mode,profile,decoder,track=false){
   const f=profileFactor(profile),r=z.r,soft=decoder!=='hard';let attempts=0,bestConfidence=0;
   const h=decoder==='matched'?fitChannel(z,c.k,I.template(r,'chirp',0,I.SYNC_ACTIVE)):null;
   if(decoder==='matched'&&!h)return {attempts,bestConfidence,packet:null};
-  for(const ppm of [0,500,-500,1000,-1000,2000,-2000]){
+  for(const ppm of track?[0,500,-500]:[0,500,-500,1000,-1000,2000,-2000]){
     const scale=1+ppm/1e6,offset=center/scale-center;let t=[0,1].map(bit=>I.template(r,mode,bit,I.ACTIVE*f,offset,scale));if(h)t=t.map(v=>matched(v,h));
-    for(const shift of [0,-1,1,-2,2]){
+    for(const shift of track?[0,-1,1]:[0,-1,1,-2,2]){
       const first=c.k+2*I.SYNC_SLOT*r*scale+shift;if(first+(I.count-1)*I.SLOT*f*r*scale+t[0].n>z.re.length)continue;
-      attempts++;const m=[];let sum=0,weak=0;
-      for(let i=0;i<I.count;i++){const k=Math.round(first+i*I.SLOT*f*r*scale),a=I.correlation(z,k,t[0]).power,b=I.correlation(z,k,t[1]).power,v=(a-b)/Math.max(a,b,1e-20);m.push(v);sum+=Math.abs(v);if(Math.abs(v)<.25)weak++;}
+      attempts++;const m=[];let sum=0,weak=0,erasedSymbols=0,localShift=0,timingAdjustments=0;
+      for(let i=0;i<I.count;i++){const k=Math.round(first+i*I.SLOT*f*r*scale);const e=track?trackedEvidence(z,k,t,localShift):symbolEvidence(z,k,t);if(track&&e.shift!==localShift){localShift=e.shift;timingAdjustments++;}const v=e.v;m.push(v);sum+=Math.abs(v);if(Math.abs(v)<.25)weak++;if(e.erased)erasedSymbols++;}
+      if(erasedSymbols&&!soft)continue;
       const meanConfidence=sum/I.count;bestConfidence=Math.max(bestConfidence,meanConfidence);
       const p=soft?softDecode(m,center,mode,profile):I.decodeBits(m.map(v=>Number(v<0)),center,mode,profileTag(f));
-      if(p)return {attempts,bestConfidence,packet:{...p,centerHz:center,mode,profile,decoder,startSeconds:c.k/r,syncScore:c.s,clockPpm:ppm,timingShiftSamples:shift,meanConfidence,weakSymbols:weak,attempts}};
+      if(p)return {attempts,bestConfidence,packet:{...p,centerHz:center,mode,profile,decoder,startSeconds:c.k/r,syncScore:c.s,clockPpm:ppm,timingShiftSamples:shift,meanConfidence,weakSymbols:weak,attempts,...(z.erased?{erasedSymbols}:{}),...(track?{timingTracking:true,timingAdjustments,finalLocalShift:localShift}:{})}};
     }
   }return {attempts,bestConfidence,packet:null};
 }
 // Scan each bounded recording segment independently so multiple identical payloads
 // can be counted by arrival time, not by distinct payload. No guessed successes.
 function candidates(z,seconds){const len=Math.round(seconds*z.r),out=[];let best=0;
-  for(let start=0;start<z.re.length;start+=len){const end=Math.min(z.re.length,start+len+Math.round(.09*z.r)),re=z.re.subarray(start,end),im=z.im.subarray(start,end),p=new Float64Array(re.length+1);for(let i=0;i<re.length;i++)p[i+1]=p[i]+re[i]**2+im[i]**2;const r=I.sync({re,im,p,r:z.r});best=Math.max(best,r.best);for(const c of r.candidates)out.push({k:c.k+start,s:c.s});}
+  for(let start=0;start<z.re.length;start+=len){const end=Math.min(z.re.length,start+len+Math.round(.09*z.r)),re=z.re.subarray(start,end),im=z.im.subarray(start,end),p=new Float64Array(re.length+1);for(let i=0;i<re.length;i++)p[i+1]=p[i]+re[i]**2+im[i]**2;const r=I.sync({re,im,p,r:z.r,erased:z.erased?.subarray(start,end+1)});best=Math.max(best,r.best);for(const c of r.candidates)out.push({k:c.k+start,s:c.s});}
   return {best,list:out.sort((a,b)=>b.s-a.s)};
 }
 // Bounded timing search around the known repeat spacing. Require an actual
@@ -85,9 +93,9 @@ function repeatEvidence(z,c,center,mode,profile){
     const scale=1+ppm/1e6,offset=center/scale-center,t=[0,1].map(bit=>I.template(r,mode,bit,I.ACTIVE*f,offset,scale));
     for(const shift of [0,-1,1,-2,2,-3,3]){
       const first=c.k+2*I.SYNC_SLOT*r*scale+shift;if(first<0||first+(I.count-1)*I.SLOT*f*r*scale+t[0].n>z.re.length)continue;
-      const metrics=[];let score=0;
-      for(let i=0;i<I.count;i++){const k=Math.round(first+i*I.SLOT*f*r*scale),a=I.correlation(z,k,t[0]),b=I.correlation(z,k,t[1]);const v=(a.power-b.power)/Math.max(a.power,b.power,1e-20);const quality=Math.max(a.score,b.score);metrics.push(v*quality);score+=Math.abs(v)*quality;}
-      score/=I.count;if(!best||score>best.score)best={metrics,score,ppm,shift};
+      const metrics=[],missing=[];let score=0;
+      for(let i=0;i<I.count;i++){const k=Math.round(first+i*I.SLOT*f*r*scale),e=symbolEvidence(z,k,t);metrics.push(e.v*e.quality);missing.push(e.erased);score+=Math.abs(e.v)*e.quality;}
+      score/=I.count;if(!best||score>best.score)best={metrics,missing,score,ppm,shift};
     }
   }return best;
 }
@@ -109,18 +117,18 @@ function combineRepeats(z,list,results,{center,mode,profile,repeat,expectedToken
     const score=slots.reduce((sum,c)=>sum+c.s,0);if(slots.length>=2&&(!group||slots.length>group.slots.length||slots.length===group.slots.length&&score>group.score))group={slots,score};
   }
   if(!group)return empty;
-  const metrics=new Float64Array(I.count),slots=[];let weight=0;
-  for(const c of group.slots){const e=repeatEvidence(z,c,center,mode,profile);if(!e||e.score<.08)continue;const w=c.s;weight+=w;for(let i=0;i<metrics.length;i++)metrics[i]+=w*e.metrics[i];slots.push({index:c.index,startSeconds:c.k/z.r,syncScore:c.s,quality:e.score,clockPpm:e.ppm,timingShiftSamples:e.shift});}
+  const metrics=new Float64Array(I.count),weights=new Float64Array(I.count),slots=[];
+  for(const c of group.slots){const e=repeatEvidence(z,c,center,mode,profile);if(!e||e.score<.08)continue;const w=c.s;for(let i=0;i<metrics.length;i++){if(e.missing[i])continue;metrics[i]+=w*e.metrics[i];weights[i]+=w;}slots.push({index:c.index,startSeconds:c.k/z.r,syncScore:c.s,quality:e.score,clockPpm:e.ppm,timingShiftSamples:e.shift,...(z.erased?{erasedSymbols:e.missing.filter(Boolean).length}:{})});}
   if(slots.length<2)return {...empty,slots,reason:'insufficient-evidence'};
-  const p=softDecode(Array.from(metrics,m=>m/weight),center,mode,profile);
+  const p=softDecode(Array.from(metrics,(m,i)=>weights[i]?m/weights[i]:0),center,mode,profile);
   if(!p)return {...empty,slots,reason:'combined-crc-failed'};
   if((expectedToken&&hex(p)!==expectedToken)||(tokens.size&& !tokens.has(hex(p))))return {...empty,slots,reason:'combined-token-mismatch'};
   return {crcValid:true,verified:expectedToken?true:null,packet:p,slots,reason:'combined-crc-valid',recoveredWithoutIndividual:observed.length===0};
 }
-export function compareResearch(x,rate,{center=19500,mode='chirp',profile='standard',repeat=3,expectedToken=''}={}){
+export function compareResearch(x,rate,{center=19500,mode='chirp',profile='standard',repeat=3,expectedToken='',erasures=null}={}){
   I.checkSamples(x,rate);I.validate(center,rate);if(!RESEARCH_MODES.includes(mode)||!Number.isInteger(repeat)||repeat<1||repeat>4||repeat*profileSeconds(profile)+(repeat-1)*gap>MAX_RECORD_SECONDS-1)throw Error('Invalid benchmark selection');
   expectedToken=String(expectedToken).trim().toLowerCase();if(expectedToken&&!/^[0-9a-f]{16}$/.test(expectedToken))throw Error('Expected token must contain 16 hex digits');const tokenHex=p=>p.payload.map(b=>b.toString(16).padStart(2,'0')).join('');
-  const z=I.baseband(x,rate,center),secs=profileSeconds(profile),{best,list}=candidates(z,secs),results={};
+  const z=researchBaseband(x,rate,center,erasures),secs=profileSeconds(profile),{best,list}=candidates(z,secs),results={};
   for(const decoder of ['hard','soft','matched']){const packets=[],observed=[],unexpectedTokens=[];let attempts=0,bestConfidence=0;for(const c of list){if(observed.some(p=>Math.abs(p.startSeconds-c.k/z.r)<secs*.85))continue;if(c.k/z.r+secs-2*I.PAD-.1>x.length/rate)continue;const a=attempt(z,c,center,mode,profile,decoder);attempts+=a.attempts;bestConfidence=Math.max(bestConfidence,a.bestConfidence);if(a.packet){observed.push(a.packet);if(!expectedToken||tokenHex(a.packet)===expectedToken)packets.push(a.packet);else unexpectedTokens.push({startSeconds:a.packet.startSeconds,token:tokenHex(a.packet)});}if(packets.length>=repeat)break;}
     packets.sort((a,b)=>a.startSeconds-b.startSeconds);results[decoder]={attempts,bestConfidence,packets,crcValid:observed.length,verifiedCount:expectedToken?packets.length:null,unexpectedTokens};}
   // Compare only distinct arrivals. CRC-valid tokens must be checked against TX.
@@ -133,14 +141,14 @@ export function measureAmbient(x,rate){I.checkSamples(x,rate);return {type:'ultr
 // Live research preview: one CRC-checked frame in a bounded start interval.
 // Soft is tried for all candidates before the more costly matched fallback.
 // Offline comparison remains independent and runs all baseline decoders.
-function cascade(z,list,{center,mode,profile,expectedToken=''}){
+function cascade(z,list,{center,mode,profile,expectedToken='',track=false}){
   const hex=p=>p.payload.map(b=>b.toString(16).padStart(2,'0')).join('');
-  let attempts=0;const unexpectedTokens=[];
-  for(const decoder of ['soft','matched'])for(const c of list){
-    const a=attempt(z,c,center,mode,profile,decoder);attempts+=a.attempts;
-    if(a.packet){if(!expectedToken||hex(a.packet)===expectedToken)return {packet:a.packet,attempts,unexpectedTokens};unexpectedTokens.push(hex(a.packet));}
+  let attempts=0,bestConfidence=0;const unexpectedTokens=[];
+  for(const decoder of track?['soft']:['soft','matched'])for(const c of list){
+    const a=attempt(z,c,center,mode,profile,decoder,track);attempts+=a.attempts;bestConfidence=Math.max(bestConfidence,a.bestConfidence);
+    if(a.packet){if(!expectedToken||hex(a.packet)===expectedToken)return {packet:a.packet,attempts,bestConfidence,unexpectedTokens};unexpectedTokens.push(hex(a.packet));}
   }
-  return {packet:null,attempts,unexpectedTokens};
+  return {packet:null,attempts,bestConfidence,unexpectedTokens};
 }
 export function scanResearchWindow(x,rate,{center=19500,mode='chirp',profile='standard',expectedToken='',scanSeconds=1.1}={}){
   I.checkSamples(x,rate);I.validate(center,rate);profileFactor(profile);
@@ -158,11 +166,22 @@ export function makeTimingTrial(payload,rate){
   const {center,mode,profiles}=TIMING_TRIAL,frames=profiles.map(p=>makeRepeatedProbe(payload,center,mode,rate,p,1)),g=Math.round(gap*rate),out=new Float32Array(frames.reduce((n,f)=>n+f.length,0)+g*(frames.length-1));
   let at=0;for(const f of frames){out.set(f,at);at+=f.length+g;}return out;
 }
-export function compareTimingTrial(x,rate,{expectedToken=''}={}){
+export function compareTimingTrial(x,rate,{expectedToken='',erasures=null}={}){
   I.checkSamples(x,rate);const {center,mode,profiles}=TIMING_TRIAL;I.validate(center,rate);
   expectedToken=String(expectedToken).trim().toLowerCase();if(expectedToken&&!/^[0-9a-f]{16}$/.test(expectedToken))throw Error('Invalid expected TX token');
-  const z=I.baseband(x,rate,center),{list,best}=candidates(z,profileSeconds('fast')),rows=[];
-  for(const profile of profiles){const seconds=profileSeconds(profile),valid=list.filter(c=>c.k/z.r+seconds-2*I.PAD-.05<=x.length/rate).slice(0,24);const r=cascade(z,valid,{center,mode,profile,expectedToken});rows.push({profile,symbolMs:28*profileFactor(profile),seconds,payloadBytesPerSecond:8/seconds,crcValid:!!r.packet,verified:expectedToken?!!r.packet:null,...r});}
+  const z=researchBaseband(x,rate,center,erasures),{list,best}=candidates(z,profileSeconds('fast')),rows=[];
+  for(const profile of profiles){const seconds=profileSeconds(profile),valid=list.filter(c=>c.k/z.r+seconds-2*I.PAD-.05<=x.length/rate).slice(0,24);const r=cascade(z,valid,{center,mode,profile,expectedToken});rows.push({profile,symbolMs:28*profileFactor(profile),seconds,payloadBytesPerSecond:8/seconds,eligibleSyncCandidates:valid.length,crcValid:!!r.packet,verified:expectedToken?!!r.packet:null,...r});}
   const hex=p=>p.payload.map(b=>b.toString(16).padStart(2,'0')).join(''),tokens=new Set(rows.flatMap(r=>r.packet?[hex(r.packet)]:[])),conflicting=tokens.size>1||rows.some(r=>r.unexpectedTokens.length);
-  return {type:'ultrasonic-timing-trial',sampleRate:rate,durationSeconds:x.length/rate,centerHz:center,mode,expectedToken:expectedToken||null,plannedPlaybackSeconds:profiles.reduce((n,p)=>n+profileSeconds(p),0)+gap*(profiles.length-1),bestSyncScore:best,syncCandidates:list.length,rows,conflictingTokens:conflicting,fastestObservedProfile:conflicting?null:rows.find(r=>r.crcValid)?.profile??null,qualification:'One probe per timing; not a reliability estimate or an automatic chat configuration.'};
+  return {type:'ultrasonic-timing-trial',sampleRate:rate,durationSeconds:x.length/rate,centerHz:center,mode,expectedToken:expectedToken||null,plannedPlaybackSeconds:profiles.reduce((n,p)=>n+profileSeconds(p),0)+gap*(profiles.length-1),...I.energy(z),bestSyncScore:best,syncCandidates:list.length,rows,conflictingTokens:conflicting,fastestObservedProfile:conflicting?null:rows.find(r=>r.crcValid)?.profile??null,qualification:'One probe per timing; not a reliability estimate or an automatic chat configuration.'};
+}
+
+// Independent, bounded local timing fallback; not counted as baseline delivery.
+// Only evaluate profiles without an accepted individual packet in fixed decoding.
+export function trackResearch(x,rate,kind,options,fixed){
+  const center=kind==='timing'?TIMING_TRIAL.center:fixed.centerHz,mode=kind==='timing'?TIMING_TRIAL.mode:fixed.mode;
+  const profiles=kind==='timing'?fixed.rows.filter(v=>!v.crcValid).map(v=>v.profile):Object.values(fixed.decoders).some(v=>v.packets.length)?[]:[fixed.profile];
+  if(!profiles.length)return {rows:[],reason:'individual-crc-already-valid'};
+  const z=researchBaseband(x,rate,center,options?.erasures),{list}=candidates(z,profileSeconds(kind==='timing'?'fast':fixed.profile)),rows=[];
+  for(const profile of profiles){const valid=list.filter(c=>c.k/z.r+profileSeconds(profile)-2*I.PAD-.05<=x.length/rate).slice(0,4);const r=cascade(z,valid,{center,mode,profile,expectedToken:fixed.expectedToken??'',track:true});rows.push({profile,crcValid:!!r.packet,eligibleSyncCandidates:valid.length,...r});}
+  return {rows,qualification:'Bounded +/-4 baseband sample local tracking; separate CRC-checked fallback, not additional independent deliveries.'};
 }
