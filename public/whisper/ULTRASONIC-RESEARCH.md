@@ -159,3 +159,47 @@ complementary erasures across repeats. They also check missing entire payloads,
 invalid timestamps, bounded allocation and wrong tokens. Hardware improvement
 and any correlation between live decoding and render discontinuities still need
 controlled repeat tests. No automatic volume increase is introduced.
+
+## v0.7.8 — modulation benchmark and capture warm-up
+
+Select **Modulation benchmark** on both devices (now the default). Start listening,
+wait until the receiver says **Recording**, then start playback manually. The batch
+uses one random eight-byte token, four probes in fixed order at 19.5 kHz and
+0.13 digital peak gain, with 350 ms between probes. The 28 ms slot and 22.5 ms
+active interval are shared. Chirp and DSSS are bit-for-bit the existing Standard
+waveforms. Noncoherent 2-FSK uses ±350 Hz; Gray-mapped 4-FSK uses −525, −175,
++175, +525 Hz, with two coded bits per symbol. FSK modes have distinct CRC tags.
+The existing Hamming SECDED interleaving and CRC32 are retained. All modes share
+the same two-chirp preamble, so the test isolates payload modulation, not sync.
+
+| Mode | Coded bits per symbol | Probe duration |
+|---|---:|---:|
+| Chirp | 1 | 5.776 s |
+| DSSS | 1 | 5.776 s |
+| 2-FSK | 1 | 5.776 s |
+| 4-FSK | 2 | 3.088 s |
+
+Total nominal playback is 21.466 seconds. The TX report includes per-mode
+payload digital energy per information bit (sum of squared normalized samples
+/ sample rate / 64) and a symbol-average estimate of the central 99% spectral
+bandwidth, weighted by transmitted symbol counts. This excludes the preamble
+and cross-symbol interference; neither metric measures acoustic energy or SPL.
+Equal peak gain is **not** equal energy per bit. 4-FSK has half the payload
+symbol count. Each mode uses the same bounded clock/shift search and soft FEC;
+no channel-trained tone equalizer is used in this trial. The fixed trial order
+and one observation per mode do not establish a reliability ranking. Repeat
+under similar geometry and both directions before choosing a PHY. The optional
+expected TX token still checks identity independently of CRC.
+
+Quick, Timing, and Modulation benchmarks discard startup PCM until at least
+750 ms of contiguous samples and one second of wall time have been observed.
+The user must wait for Recording before transmitting. The five-second timeout
+stops a capture that does not stabilize. ScriptProcessor fallback cannot
+verify frame continuity. Warmup report includes discarded frames, render gaps,
+and qualification; benchmark sequence numbers and no-input counts are rebased.
+This does not prove the physical microphone bandwidth or guarantee uninterrupted
+capture. Later discontinuities retain the raw versus reconstructed comparison.
+The modulation trial uses erasure-aware soft decoding, with no additional
+tracking/combining fallback. Old Quick/Timing comparisons remain available.
+Streaming remains opt-in and is not active during the modulation benchmark.
+No chat protocol, playback amplitude, or automatic transmission changes.

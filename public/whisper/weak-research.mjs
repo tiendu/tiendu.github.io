@@ -24,15 +24,16 @@ function symbolEvidence(z,k,t){const a=I.correlation(z,k,t[0]),b=I.correlation(z
 function trackedEvidence(z,k,t,previous){let best=null;for(const shift of [previous,previous-1,previous+1]){if(Math.abs(shift)>4)continue;const e=symbolEvidence(z,k+shift,t);const score=e.erased?-1:e.quality*Math.abs(e.v)-.025*Math.abs(shift-previous);if(!best||score>best.score)best={...e,shift,score};}return best;}
 
 // Maximum weighted agreement among all 16 valid SECDED codewords. CRC remains mandatory.
-export function softDecode(metrics,center,mode,profile='standard'){
+export function softDecode(metrics,center,mode,profile='standard'){return softDecodeTagged(metrics,center,mode,profileTag(profileFactor(profile)));}
+export function softDecodeTagged(metrics,center,mode,tag){
   if(metrics.length!==I.count||!metrics.every(Number.isFinite))return null;
-  const f=profileFactor(profile),bytes=new Uint8Array(12);let corrected=0,wi=0,margin=0;
+  const bytes=new Uint8Array(12);let corrected=0,wi=0,margin=0;
   for(let k=0;k<metrics.length;k+=64)for(let j=0;j<8;j++){
     const m=Array.from({length:8},(_,i)=>metrics[k+i*8+j]);let best=-Infinity,second=-Infinity,n=0;
     for(let v=0;v<16;v++){const s=words[v].reduce((a,b,i)=>a+(b?-1:1)*m[i],0);if(s>best){second=best;best=s;n=v;}else if(s>second)second=s;}
     if(best-second<1e-9)return null; margin+=best-second; corrected+=Number(words[n].some((b,i)=>b!==Number(m[i]<0)));bytes[wi>>1]|=n<<(wi%2?0:4);wi++;
   }
-  const payload=bytes.slice(0,8);return new DataView(bytes.buffer).getUint32(8)===I.crc(payload,center,mode,profileTag(f))?{payload:Array.from(payload),corrected,meanCodewordMargin:margin/24}:null;
+  const payload=bytes.slice(0,8);return new DataView(bytes.buffer).getUint32(8)===I.crc(payload,center,mode,tag)?{payload:Array.from(payload),corrected,meanCodewordMargin:margin/24}:null;
 }
 // A short complex FIR, estimated from one known preamble chirp. Ridge fit by
 // normalized gradient descent; it is a hypothesis, never a replacement for CRC.

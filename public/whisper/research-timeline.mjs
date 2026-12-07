@@ -55,3 +55,21 @@ export function erasurePrefix(length,rate,ranges){
   }
   const p=new Uint32Array(n+1);let active=0;for(let i=0;i<n;i++){active+=delta[i];p[i+1]=p[i]+Number(active>0);}return p;
 }
+
+// Discard startup chunks until a contiguous PCM interval has been observed.
+// Untimestamped ScriptProcessor fallback can only qualify by sample count/time.
+export class CaptureWarmup {
+  constructor(rate,startedAt){this.rate=rate;this.startedAt=startedAt;this.discardedFrames=0;this.contiguousFrames=0;this.gapFrames=0;this.lastEnd=null;this.lastSequence=null;this.lastNoInput=0;this.timestamped=true;this.readyAt=null;}
+  add(meta,n,now){
+    if(this.readyAt!==null)throw Error('Warmup already completed');
+    const valid=Number.isSafeInteger(meta?.startFrame)&&meta.startFrame>=0&&Number.isSafeInteger(meta?.sequence)&&meta.sequence>=0;
+    if(!valid)this.timestamped=false;
+    if(valid&&this.lastEnd!==null){const d=meta.startFrame-this.lastEnd;if(d>0)this.gapFrames+=d;if(d!==0||meta.sequence!==this.lastSequence+1)this.contiguousFrames=0;}
+    if(valid){this.lastEnd=meta.startFrame+n;this.lastSequence=meta.sequence;this.lastNoInput=meta.noInputFrames??this.lastNoInput;}
+    else{this.lastEnd=null;this.lastSequence=null;}
+    this.discardedFrames+=n;this.contiguousFrames+=n;
+    if(this.contiguousFrames>=this.rate*.75&&now-this.startedAt>=1000){this.readyAt=now;return true;}return false;
+  }
+  normalize(meta){if(!meta||this.lastSequence===null)return meta;const base=this.lastSequence+1;return {...meta,...(Number.isSafeInteger(meta.sequence)?{sequence:meta.sequence-base}:{}),...(Number.isSafeInteger(meta.nextSequence)?{nextSequence:meta.nextSequence-base}:{}),...(Number.isSafeInteger(meta.noInputFrames)?{noInputFrames:Math.max(0,meta.noInputFrames-this.lastNoInput)}:{})};}
+  report(){return {discardedFrames:this.discardedFrames,discardedSeconds:this.discardedFrames/this.rate,contiguousFrames:this.contiguousFrames,gapFrames:this.gapFrames,elapsedSeconds:this.readyAt===null?null:(this.readyAt-this.startedAt)/1000,timestamped:this.timestamped,qualification:'Startup PCM discarded before Ready; render-clock continuity only, ultrasonic bandwidth unverified.'};}
+}
