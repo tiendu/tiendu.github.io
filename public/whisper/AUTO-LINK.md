@@ -99,3 +99,5 @@ one-way modem does not imply a working bidirectional channel. No hardware
 success-rate or throughput claims are made. Python CLI is unchanged.
 
 For v0.6.1 and the current Auto protocol, see [PERSISTENT-LINK.md](PERSISTENT-LINK.md). The v0.6.0 description above is historical.
+
+For the current 0.7.1 Auto interface and Fast ACK protocol, see [PEER-SESSION.md](PEER-SESSION.md). The instructions above describe earlier releases.

@@ -91,3 +91,5 @@ volume. Record no more than 30 seconds; the Lab stops after about 28 seconds.
   resume is planned for 0.7.1. An interrupted page reload loses deduplication.
 - The transport is unauthenticated and unencrypted. CRC is not authentication.
 - The old one-way Lab profiles are still deliberately audible and unchanged.
+
+For the current 0.7.1 Auto interface and Fast ACK protocol, see [PEER-SESSION.md](PEER-SESSION.md). The instructions above describe earlier releases.

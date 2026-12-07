@@ -7,3 +7,4 @@
 #test-note{display:block;width:100%;padding:11px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:16px}
 
 .link-summary{margin-top:12px}.link-summary p{margin:6px 0;overflow-wrap:anywhere}
+.chat-panel{margin-top:12px}#chat{min-height:150px;max-height:45vh;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:6px 0 12px}.chat-row{display:flex;justify-content:flex-start}.chat-row.own{justify-content:flex-end}.chat-bubble{background:#26342e;border:1px solid var(--line);padding:10px 12px;border-radius:12px;max-width:88%;overflow-wrap:anywhere;white-space:pre-wrap}.chat-row.own .chat-bubble{background:#214632}.chat-bubble small{display:block;margin-top:5px;color:var(--green)}.chat-bubble button{min-height:34px;padding:4px 10px;margin-top:6px}#connect{width:auto;margin:0}#clear-chat{min-height:34px;padding:4px 10px;font-size:.78rem}

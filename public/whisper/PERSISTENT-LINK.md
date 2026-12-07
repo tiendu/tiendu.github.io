@@ -90,3 +90,5 @@ and cold/warm exchanges using real synthetic PCM with different gain/echo in
 each direction. Actual Safari/microphone/audio routing and hardware throughput
 remain untested in the creation environment. The 24-hour expiry and retry
 policy are initial heuristics, not a measured channel coherence time.
+
+For the current 0.7.1 Auto interface and Fast ACK protocol, see [PEER-SESSION.md](PEER-SESSION.md). The instructions above describe earlier releases.

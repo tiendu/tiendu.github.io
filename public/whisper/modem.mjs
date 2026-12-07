@@ -188,10 +188,39 @@ function decode(samples,rate=RATE,header=null){
   }
   throw Error(`no valid frame: ${last}`);
 }
+// Dedicated ACK: known length, no generic header/training. The caller must
+// supply the expected transaction token; unrelated frames cannot acknowledge it.
+function fastAckProfile(config){
+  const p=adaptiveProfile(config);
+  if(p.tones.length>4)throw Error('fast ACK requires 2 or 4 tones');
+  return p;
+}
+function fastAckSamples(config){const p=fastAckProfile(config);return LEAD+SYNC_N+GUARD+symbolCount(8,p)*p.samples+TRAIL;}
+function encodeFastAck(token,config){
+  if(!(token instanceof Uint8Array)||token.length!==8)throw Error('invalid ACK token');
+  const p=fastAckProfile(config);
+  return concat(new Float32Array(LEAD),SYNC,new Float32Array(GUARD),modulate(token,p),new Float32Array(TRAIL));
+}
+function matchFastAck(samples,rate,token,config){
+  if(!(token instanceof Uint8Array)||token.length!==8)throw Error('invalid ACK token');
+  const p=fastAckProfile(config),x=checkedInput(samples,rate);
+  const span=SYNC_N+GUARD+symbolCount(8,p)*p.samples;
+  if(x.length<span)return null;
+  for(const [score,start] of syncCandidates(x).slice(0,3)){
+    if(score<.25||start+span>x.length)continue;
+    for(const scale of [1,1.0005,.9995,1.001,.999])for(const shift of [0,12,-12,24,-24]){
+      for(const gains of [null,toneGains(x,start,p)])try{
+        const d=demod(x,start+(SYNC_N+GUARD)*scale+shift,8,p,{scale,gains});
+        if(d.meanConfidence>=.35&&d.data.every((v,i)=>v===token[i]))return {fastAck:true,band:quiet?'quiet':'compatible',syncScore:score,meanConfidence:d.meanConfidence,correctedCodewords:d.corrected};
+      }catch{}
+    }
+  }
+  return null;
+}
 function wav(samples,rate=RATE){const b=new ArrayBuffer(44+samples.length*2),v=new DataView(b);const text=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};text(0,'RIFF');v.setUint32(4,b.byteLength-8,true);text(8,'WAVE');text(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);text(36,'data');v.setUint32(40,samples.length*2,true);samples.forEach((s,i)=>v.setInt16(44+2*i,Math.round(Math.max(-1,Math.min(1,s))*32767),true));return b;}
 
-return {RATE,MAX_PAYLOAD,MAX_SECONDS,PROFILES,frameSamples,TONE_POOL,TIMINGS,adaptiveProfile,adaptiveFrameSamples,crc32,fecEncode,fecDecode,encode,encodeAdaptive,filterReceive,fft,resample,probeFrame,decode,wav};
+return {RATE,MAX_PAYLOAD,MAX_SECONDS,PROFILES,frameSamples,TONE_POOL,TIMINGS,adaptiveProfile,adaptiveFrameSamples,crc32,fecEncode,fecDecode,encode,encodeAdaptive,filterReceive,fft,resample,probeFrame,decode,wav,fastAckSamples,encodeFastAck,matchFastAck};
 }
 const compatible=createModem();
-export const {RATE,MAX_PAYLOAD,MAX_SECONDS,PROFILES,frameSamples,TONE_POOL,TIMINGS,adaptiveProfile,adaptiveFrameSamples,crc32,fecEncode,fecDecode,encode,encodeAdaptive,filterReceive,fft,resample,probeFrame,decode,wav}=compatible;
+export const {RATE,MAX_PAYLOAD,MAX_SECONDS,PROFILES,frameSamples,TONE_POOL,TIMINGS,adaptiveProfile,adaptiveFrameSamples,crc32,fecEncode,fecDecode,encode,encodeAdaptive,filterReceive,fft,resample,probeFrame,decode,wav,fastAckSamples,encodeFastAck,matchFastAck}=compatible;
 export const quietModem=createModem(true);
