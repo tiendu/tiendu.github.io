@@ -2,16 +2,17 @@ import {compareResearch,measureAmbient,scanResearchWindow,compareTimingTrial,tra
 import {analyzeResearchProbe,analyzeResearchSweep} from './ultrasonic.mjs';
 import {compareModulationTrial} from './modulation-research.mjs';
 import {compareTrainingTrial} from './training-research.mjs';
+import {compareDiscoveryTrial} from './discovery-research.mjs';
 import {reconstructPCM} from './research-timeline.mjs';
 
 // Keep the raw result as the primary baseline. The repaired result uses the
 // same fixed decoder with timestamp-based erasures; tracking is separate.
 export function analyzeTimeline(samples,rate,kind,options={},chunkPositions=null){
-  const decode=kind==='compare'?compareResearch:kind==='training'?compareTrainingTrial:kind==='modulation'?compareModulationTrial:compareTimingTrial;
+  const decode=kind==='compare'?compareResearch:kind==='discovery'?compareDiscoveryTrial:kind==='training'?compareTrainingTrial:kind==='modulation'?compareModulationTrial:compareTimingTrial;
   const raw=decode(samples,rate,options),repair=reconstructPCM(samples,rate,chunkPositions);
   const repaired=repair.samples?decode(repair.samples,rate,{...options,erasures:repair.erasures}):null;
   const chosen=repaired??raw;
-  const tracking=['modulation','training'].includes(kind)?null:trackResearch(repair.samples??samples,rate,kind,{...options,erasures:repair.erasures},chosen);
-  return {...raw,timelineComparison:{...repair.report,raw,repaired,tracking,qualification:'Raw baseline and gap-aware fixed decoder use the same captured PCM; inserted zeros are erasures, not recovered sound.'+(['modulation','training'].includes(kind)?' No separate tracking fallback for this trial.':' Tracking is a separate fallback.')}};
+  const tracking=['modulation','training','discovery'].includes(kind)?null:trackResearch(repair.samples??samples,rate,kind,{...options,erasures:repair.erasures},chosen);
+  return {...raw,timelineComparison:{...repair.report,raw,repaired,tracking,qualification:'Raw baseline and gap-aware fixed decoder use the same captured PCM; inserted zeros are erasures, not recovered sound.'+(['modulation','training','discovery'].includes(kind)?' No separate tracking fallback for this trial.':' Tracking is a separate fallback.')}};
 }
-self.onmessage=({data})=>{try{const {samples,rate,kind,options,availableCenters,chunkPositions}=data;if(kind==='stream'){self.postMessage({preview:scanResearchWindow(samples,rate,options),offset:data.offset});return;}if(!['probe','sweep','compare','ambient','timing','modulation','training'].includes(kind))throw Error('Invalid analysis type');self.postMessage({result:kind==='sweep'?analyzeResearchSweep(samples,rate):kind==='ambient'?measureAmbient(samples,rate):['compare','timing','modulation','training'].includes(kind)?analyzeTimeline(samples,rate,kind,options,chunkPositions):analyzeResearchProbe(samples,rate,availableCenters)});}catch(e){self.postMessage({error:e.message});}};
+self.onmessage=({data})=>{try{const {samples,rate,kind,options,availableCenters,chunkPositions}=data;if(kind==='stream'){self.postMessage({preview:scanResearchWindow(samples,rate,options),offset:data.offset});return;}if(!['probe','sweep','compare','ambient','timing','modulation','training','discovery'].includes(kind))throw Error('Invalid analysis type');self.postMessage({result:kind==='sweep'?analyzeResearchSweep(samples,rate):kind==='ambient'?measureAmbient(samples,rate):['compare','timing','modulation','training','discovery'].includes(kind)?analyzeTimeline(samples,rate,kind,options,chunkPositions):analyzeResearchProbe(samples,rate,availableCenters)});}catch(e){self.postMessage({error:e.message});}};

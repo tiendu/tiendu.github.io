@@ -218,3 +218,46 @@ Each of the two scheduled frames (2-FSK, then Gray-coded 4-FSK) contains:
 Acquisition uses a bounded native-tone search and chirp candidates, fixed frame offsets, and calibration sequence evidence. Unaligned/insufficient calibration is not assigned a BER. Per-tone received power is a digital correlation proxy, not calibrated SPL or physical channel gain. Tone gain normalization is bounded to 16x in **receiver power metrics only**; it does not change playback gain. It is not a noise covariance estimate or a full equalizer. Compare held-out BER and coverage before trusting calibration, and use CRC to assess actual random payload delivery. One frame per mode is not a reliability ranking. The reported chirp/native scores are different statistics, and global peaks may include false candidates. Continuous timeline and gap-aware repair remain available; the raw and repaired reports use the same captured PCM.
 
 Synthetic tests cover silence/noise, both sample rates, missing frames, chirp removal, separate known-symbol errors/erasures, tone imbalance with interference, wrong tokens, and timestamp-gap repair. Hardware validation, multiple-carrier selection, and automatic chat adaptation remain future work. Keep playback at low volume; stop if it causes audible disturbance. Do not increase volume to force decoding.
+
+## v0.7.10 — Channel discovery
+
+Default research test on both roles: **Channel discovery**. Start the receiver,
+wait for Recording (after microphone warm-up), then manually run the transmitter.
+Stop after playback completes. Leave device volume low; stop if sound disturbs
+anyone or any animal. No automated playback or gain changes.
+
+The 14.8-second fixed schedule visits 18–22 kHz in 250 Hz increments twice,
+first ascending and then permuted. Each 400 ms slot contains a 240 ms tapered
+single-tone burst at the existing 0.13 peak digital amplitude. Unsupported
+frequencies (less than 500 Hz below Nyquist) remain silent slots; the schedule
+never changes with the sample rate. At 44.1 kHz the supported subset ends at
+21.5 kHz. The receiver also respects the reported effective capture rate.
+There is no chirp/FSK preamble, payload, token, or CRC in this experiment.
+
+The worker uses 40 ms Hann spectra at 20 ms hops, searches nominal frequencies
+within ±90 Hz, and estimates peak offsets using parabolic interpolation. A
+bounded search for the known tone-on/off schedule requires repeated evidence
+at two or more frequencies and rejects competing schedule alignments. This is
+schedule acquisition, not data synchronization. It uses the same measurements
+for detection and characterization, not a held-out reliability estimate.
+Unscheduled peaks and medians remain available even when acquisition fails.
+Stationary interference, different playback, short recordings, and weak
+signals may prevent acquisition; thresholds are experimental, not a guarantee.
+
+Each qualified tone reports per-pass digital peak power, off-slot in-band
+peak power, contrast, local side-bin contrast, frequency offset, within-burst
+frequency spread, and repeat power difference. Off-slot and side-bin contrast
+are noise/interference proxies, **not calibrated SNR or SPL**; an offset may
+reflect clock mismatch, motion or interference and is not a direct ADC clock
+measurement. Zero padding improves spectral interpolation, not the intrinsic
+40 ms resolution. Windows touching reconstructed erasures are excluded.
+
+`alignment.status`, `rows`, `bestPair`, `narrowPair` (250–500 Hz), `widePair`
+(750–1500 Hz) and `topPairs` are the key result fields. Pair ranking favors
+worst repeated contrast (capped at 40 dB) and balanced received levels. Only
+repeatable tones can participate. A pair is an unverified suggestion for a
+future payload test, not a proven modem configuration or permission to increase
+volume. There is no narrow/wide payload comparison or automatic chat adaptation
+in this release. The existing channel training and all older benchmarks remain
+selectable with unchanged waveforms. Raw/reconstructed results remain separate;
+no real samples are recovered by reconstruction.
