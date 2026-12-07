@@ -261,3 +261,21 @@ volume. There is no narrow/wide payload comparison or automatic chat adaptation
 in this release. The existing channel training and all older benchmarks remain
 selectable with unchanged waveforms. Raw/reconstructed results remain separate;
 no real samples are recovered by reconstruction.
+
+### v0.7.11 — Candidate FSK benchmark
+
+The default research test uses the four repeatable tones observed in one v0.7.10 MacBook-to-iPhone discovery recording. This is **not** automatic negotiation or a general-purpose carrier recommendation. Select Channel discovery to survey another acoustic path. The chat PHY and previous test waveforms are unchanged.
+
+Each of three fixed-order frames starts with a 12-slot on/off 18 kHz bootstrap (80 ms slots, 56 ms active tone), followed by 32 balanced calibration symbols, 48 separate held-out validation symbols, then a random eight-byte payload with the existing interleaved SECDED and CRC32 (separate wire tag per configuration). Payload and training use 28 ms slots (22.5 ms active). The three configurations are:
+
+| ID | Tones (Hz) | Bits/symbol | Frame duration |
+|---|---|---:|---:|
+| narrow | 18250, 18500 | 1 | 8.952 s |
+| alternate | 18500, 18750 | 1 | 8.952 s |
+| quad | 18000, 18250, 18500, 18750 | 2 | 6.264 s |
+
+Total playback is 24.868 seconds including two 350 ms gaps. Start receiver capture, wait for **Recording**, promptly start transmitter, and let receiver auto-stop at 30 seconds. Use the same version and test on both devices. Do not raise volume to force a result; these frequencies may be audible. Stop if anyone or any animal is disturbed. The fixed digital peak gain is unchanged (0.13).
+
+The receiver searches for the on/off bootstrap independently of chirp sync, uses calibration only to select scheduled frame alignments and timing hypotheses, then evaluates held-out BER/SER, coverage, confusion matrix, tone power and normalization. Raw and normalized payload metrics are independently CRC-checked. A successful expected-token match requires providing the optional transmitter token. An unaligned or incomplete holdout has no trusted BER; a low BER on a short sequence is not a reliability estimate. The two binary configurations use the same slot length as quad; the latter carries two bits per symbol and is not an equal-energy comparison. One frame per configuration per run is a screening trial only. The acquisition search uses the nominal bootstrap frequency and does not yet estimate large frequency offsets. Timeline repair remains a separate result; zero placeholders are erasures, not recovered audio. No automatic carrier negotiation, caching, timing selection, gain escalation or chat integration is introduced.
+
+`node --test --test-concurrency=1 tests/whisper-v0*.test.mjs` exercises synthetic PCM; real-device reliability still needs measurement.
