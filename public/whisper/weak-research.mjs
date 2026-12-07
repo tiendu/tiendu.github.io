@@ -67,6 +67,54 @@ function candidates(z,seconds){const len=Math.round(seconds*z.r),out=[];let best
   for(let start=0;start<z.re.length;start+=len){const end=Math.min(z.re.length,start+len+Math.round(.09*z.r)),re=z.re.subarray(start,end),im=z.im.subarray(start,end),p=new Float64Array(re.length+1);for(let i=0;i<re.length;i++)p[i+1]=p[i]+re[i]**2+im[i]**2;const r=I.sync({re,im,p,r:z.r});best=Math.max(best,r.best);for(const c of r.candidates)out.push({k:c.k+start,s:c.s});}
   return {best,list:out.sort((a,b)=>b.s-a.s)};
 }
+// Bounded timing search around the known repeat spacing. Require an actual
+// two-chirp correlation in every participating slot; never synthesize samples.
+function repeatCandidate(z,predicted){
+  const a=I.template(z.r,'chirp',0,I.SYNC_ACTIVE),b=I.template(z.r,'chirp',1,I.SYNC_ACTIVE),g=Math.round(I.SYNC_SLOT*z.r),radius=Math.round(.06*z.r);let best=null;
+  for(let k=Math.max(0,Math.round(predicted)-radius);k<=Math.min(z.re.length-g-b.n,Math.round(predicted)+radius);k++){
+    const s=Math.sqrt(I.correlation(z,k,a).score*I.correlation(z,k+g,b).score);if(!best||s>best.s)best={k,s};
+  }return best?.s>=.32?best:null;
+}
+// Retain signed reliability from the most internally consistent timing
+// hypothesis. A small local search is bounded to the existing clock grid.
+function repeatEvidence(z,c,center,mode,profile){
+  const f=profileFactor(profile),r=z.r;let best=null;
+  for(const ppm of [0,500,-500,1000,-1000,2000,-2000]){
+    const scale=1+ppm/1e6,offset=center/scale-center,t=[0,1].map(bit=>I.template(r,mode,bit,I.ACTIVE*f,offset,scale));
+    for(const shift of [0,-1,1,-2,2,-3,3]){
+      const first=c.k+2*I.SYNC_SLOT*r*scale+shift;if(first<0||first+(I.count-1)*I.SLOT*f*r*scale+t[0].n>z.re.length)continue;
+      const metrics=[];let score=0;
+      for(let i=0;i<I.count;i++){const k=Math.round(first+i*I.SLOT*f*r*scale),a=I.correlation(z,k,t[0]),b=I.correlation(z,k,t[1]);const v=(a.power-b.power)/Math.max(a.power,b.power,1e-20);const quality=Math.max(a.score,b.score);metrics.push(v*quality);score+=Math.abs(v)*quality;}
+      score/=I.count;if(!best||score>best.score)best={metrics,score,ppm,shift};
+    }
+  }return best;
+}
+// Only for an explicit identical-payload benchmark. A result counts as one
+// recovered group, never as several independent deliveries. Conflicting CRC
+// tokens disqualify a group. Without a known token, CRC is not TX verification.
+function combineRepeats(z,list,results,{center,mode,profile,repeat,expectedToken}){
+  const empty={crcValid:false,verified:null,packet:null,slots:[],reason:'no-repeat-group'};
+  if(repeat<2)return {...empty,reason:'single-probe'};
+  const hex=p=>p.payload.map(b=>b.toString(16).padStart(2,'0')).join('');
+  const observed=Object.values(results).flatMap(d=>d.packets),tokens=new Set([...observed.map(hex),...Object.values(results).flatMap(d=>d.unexpectedTokens.map(p=>p.token))]);
+  if(tokens.size>1||expectedToken&&[...tokens].some(t=>t!==expectedToken))return {...empty,reason:'conflicting-token'};
+  const anchor=observed.sort((a,b)=>b.syncScore-a.syncScore)[0],step=(profileSeconds(profile)+gap)*z.r;
+  // Prefer a CRC-valid anchor. With no anchor, only try a bounded set of
+  // preamble candidates and choose the strongest repeat lattice.
+  const anchors=anchor?[{k:Math.round(anchor.startSeconds*z.r),s:anchor.syncScore}]:list.slice(0,6);let group=null;
+  for(const a of anchors)for(let offset=0;offset<repeat;offset++){
+    const slots=[];for(let i=0;i<repeat;i++){const predicted=a.k+(i-offset)*step;if(predicted<0||predicted+(profileSeconds(profile)-2*I.PAD-.06)*z.r>z.re.length)continue;const c=repeatCandidate(z,predicted);if(c)slots.push({...c,index:i});}
+    const score=slots.reduce((sum,c)=>sum+c.s,0);if(slots.length>=2&&(!group||slots.length>group.slots.length||slots.length===group.slots.length&&score>group.score))group={slots,score};
+  }
+  if(!group)return empty;
+  const metrics=new Float64Array(I.count),slots=[];let weight=0;
+  for(const c of group.slots){const e=repeatEvidence(z,c,center,mode,profile);if(!e||e.score<.08)continue;const w=c.s;weight+=w;for(let i=0;i<metrics.length;i++)metrics[i]+=w*e.metrics[i];slots.push({index:c.index,startSeconds:c.k/z.r,syncScore:c.s,quality:e.score,clockPpm:e.ppm,timingShiftSamples:e.shift});}
+  if(slots.length<2)return {...empty,slots,reason:'insufficient-evidence'};
+  const p=softDecode(Array.from(metrics,m=>m/weight),center,mode,profile);
+  if(!p)return {...empty,slots,reason:'combined-crc-failed'};
+  if((expectedToken&&hex(p)!==expectedToken)||(tokens.size&& !tokens.has(hex(p))))return {...empty,slots,reason:'combined-token-mismatch'};
+  return {crcValid:true,verified:expectedToken?true:null,packet:p,slots,reason:'combined-crc-valid',recoveredWithoutIndividual:observed.length===0};
+}
 export function compareResearch(x,rate,{center=19500,mode='chirp',profile='standard',repeat=3,expectedToken=''}={}){
   I.checkSamples(x,rate);I.validate(center,rate);if(!RESEARCH_MODES.includes(mode)||!Number.isInteger(repeat)||repeat<1||repeat>4||repeat*profileSeconds(profile)+(repeat-1)*gap>MAX_RECORD_SECONDS-1)throw Error('Invalid benchmark selection');
   expectedToken=String(expectedToken).trim().toLowerCase();if(expectedToken&&!/^[0-9a-f]{16}$/.test(expectedToken))throw Error('Expected token must contain 16 hex digits');const tokenHex=p=>p.payload.map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -74,7 +122,7 @@ export function compareResearch(x,rate,{center=19500,mode='chirp',profile='stand
   for(const decoder of ['hard','soft','matched']){const packets=[],observed=[],unexpectedTokens=[];let attempts=0,bestConfidence=0;for(const c of list){if(observed.some(p=>Math.abs(p.startSeconds-c.k/z.r)<secs*.85))continue;if(c.k/z.r+secs-2*I.PAD-.1>x.length/rate)continue;const a=attempt(z,c,center,mode,profile,decoder);attempts+=a.attempts;bestConfidence=Math.max(bestConfidence,a.bestConfidence);if(a.packet){observed.push(a.packet);if(!expectedToken||tokenHex(a.packet)===expectedToken)packets.push(a.packet);else unexpectedTokens.push({startSeconds:a.packet.startSeconds,token:tokenHex(a.packet)});}if(packets.length>=repeat)break;}
     packets.sort((a,b)=>a.startSeconds-b.startSeconds);results[decoder]={attempts,bestConfidence,packets,crcValid:observed.length,verifiedCount:expectedToken?packets.length:null,unexpectedTokens};}
   // Compare only distinct arrivals. CRC-valid tokens must be checked against TX.
-  return {type:'ultrasonic-comparison',sampleRate:rate,durationSeconds:x.length/rate,centerHz:center,mode,profile,expectedRepeats:repeat,expectedToken:expectedToken||null,plannedPlaybackSeconds:repeat*secs+(repeat-1)*gap,recordingShorterThanPlayback:x.length/rate<repeat*secs+(repeat-1)*gap,...I.energy(z),bestSyncScore:best,syncCandidates:list.length,decoders:results};
+  return {type:'ultrasonic-comparison',sampleRate:rate,durationSeconds:x.length/rate,centerHz:center,mode,profile,expectedRepeats:repeat,expectedToken:expectedToken||null,plannedPlaybackSeconds:repeat*secs+(repeat-1)*gap,recordingShorterThanPlayback:x.length/rate<repeat*secs+(repeat-1)*gap,...I.energy(z),bestSyncScore:Math.max(best,...list.map(c=>c.s)),syncCandidates:list.length,decoders:results,combining:combineRepeats(z,list,results,{center,mode,profile,repeat,expectedToken})};
 }
 
 // Record with the transmitter silent: in-band digital energy, not calibrated SPL/SNR.

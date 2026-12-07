@@ -21,7 +21,7 @@ test('research UI has one primary action per idle role and collapsed advanced op
   assert.ok(html.indexOf('id="record"')<html.indexOf('id="rx-center"'));
   assert.ok(html.indexOf('id="run-test"')<html.indexOf('id="mode"'));
   for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert.ok(html.includes(`id="${id}"`),id);
-  assert.ok(read('sw.js').includes("'v074'"));
+  assert.ok(read('sw.js').includes("'v075'"));
 });
 test('mock UI capture failure is copyable, low-rate mic check works, context fallback disclosed',async()=>{
   const html=read('ultrasonic.html'),nodes={};
@@ -29,16 +29,16 @@ test('mock UI capture failure is copyable, low-rate mic check works, context fal
   for(const [,id,body] of html.matchAll(/<select id="([^"]+)">([\s\S]*?)<\/select>/g)){
     const options=[...body.matchAll(/<option(?: value="([^"]+)")?( selected)?>([^<]+)<\/option>/g)].map(([,value,selected,label])=>({value:value??label,selected:!!selected,disabled:false}));nodes[id].options=options;nodes[id].value=(options.find(o=>o.selected)??options[0]).value;
   }
-  let rate=32000,closed=0,stopped=0,requested=null,copied=null,failContext=false;
-  class Context{constructor(opts){if(opts?.sampleRate&&failContext)throw Error('unsupported context rate');this.sampleRate=opts?.sampleRate??44100;}resume(){return Promise.resolve();}close(){closed++;return Promise.resolve();}}
-  const track={getSettings:()=>({sampleRate:rate,echoCancellation:false}),stop(){stopped++;}};
+  let rate=32000,closed=0,stopped=0,requested=null,copied=null,failContext=false,node=null;
+  class Context{constructor(opts){if(opts?.sampleRate&&failContext)throw Error('unsupported context rate');this.sampleRate=opts?.sampleRate??44100;}resume(){return Promise.resolve();}close(){closed++;return Promise.resolve();}createMediaStreamSource(){return {connect:n=>n,disconnect(){}};}createScriptProcessor(){return node={connect:n=>n,disconnect(){},onaudioprocess:null};}createGain(){return {gain:{value:0},connect:n=>n,disconnect(){}};}}
+  const track={getSettings:()=>({sampleRate:rate,echoCancellation:false}),stop(){stopped++;},addEventListener(){}};
   const nav={userAgent:'mock',mediaDevices:{getSupportedConstraints:()=>({sampleRate:true,echoCancellation:true}),getUserMedia:async opts=>{requested=opts;return {getAudioTracks:()=>[track],getTracks:()=>[track]};}},clipboard:{writeText:async text=>{copied=JSON.parse(text);}}};
   const oldNav=Object.getOwnPropertyDescriptor(globalThis,'navigator');Object.defineProperty(globalThis,'navigator',{value:nav,configurable:true});globalThis.document={getElementById:id=>nodes[id]};globalThis.window={AudioContext:Context,addEventListener(){}};
   try{
     await import('../public/whisper/ultrasonic-app.mjs');
-    await nodes.record.onclick();assert.equal(nodes.copy.disabled,false);assert.match(nodes.status.textContent,/32000 Hz/);await nodes.copy.onclick();assert.equal(copied.type,'research-error');assert.equal(copied.captureRate.contextSampleRate,48000);assert.equal(copied.captureRate.trackSampleRate,32000);assert.deepEqual(requested.audio.sampleRate,{ideal:48000});assert.equal(stopped,1);assert.equal(closed,1);
-    nodes.kind.value='mic';nodes.kind.onchange();await nodes.record.onclick();await nodes.copy.onclick();assert.equal(copied.type,'microphone-diagnostics');assert.deepEqual(copied.captureRate.availableCenters,[]);assert.equal(stopped,2);
-    rate=48000;failContext=true;await nodes.record.onclick();await nodes.copy.onclick();assert.equal(copied.captureRate.contextSampleRate,44100);assert.equal(copied.audioDiagnostics.contextFallback,'unsupported context rate');assert.equal(stopped,3);
+    assert.equal(nodes['capture-rate'].value,'native');nodes['capture-rate'].value='48000';await nodes.record.onclick();assert.equal(nodes.copy.disabled,false);assert.match(nodes.status.textContent,/32000 Hz/);await nodes.copy.onclick();assert.equal(copied.type,'research-error');assert.equal(copied.captureRate.contextSampleRate,48000);assert.equal(copied.captureRate.trackSampleRate,32000);assert.deepEqual(requested.audio.sampleRate,{ideal:48000});assert.equal(stopped,1);assert.equal(closed,1);
+    nodes.kind.value='mic';nodes.kind.onchange();await nodes.record.onclick();node.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(2048)},outputBuffer:{getChannelData:()=>new Float32Array(2048)}});nodes.stop.onclick();await nodes.copy.onclick();assert.equal(copied.captureHealth.status,'all-zero');assert.equal(copied.type,'microphone-diagnostics');assert.deepEqual(copied.captureRate.availableCenters,[]);assert.equal(stopped,2);
+    rate=48000;failContext=true;await nodes.record.onclick();nodes.stop.onclick();await nodes.copy.onclick();assert.equal(copied.captureRate.contextSampleRate,44100);assert.equal(copied.audioDiagnostics.contextFallback,'unsupported context rate');assert.equal(stopped,3);
     nodes['tx-tab'].onclick();assert.equal(nodes['tx-panel'].hidden,false);assert.equal(nodes['rx-panel'].hidden,true);
   }finally{delete globalThis.document;delete globalThis.window;if(oldNav)Object.defineProperty(globalThis,'navigator',oldNav);else delete globalThis.navigator;}
 });

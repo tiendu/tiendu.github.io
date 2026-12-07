@@ -1,4 +1,4 @@
-const prefix='whisper-acoustic-'+self.registration.scope+'-',cacheName=prefix+'v074';
+const prefix='whisper-acoustic-'+self.registration.scope+'-',cacheName=prefix+'v075';
 const files=['./','./index.html','./lab.html','./ultrasonic.html','./ultrasonic.mjs','./weak-research.mjs','./research-capture.mjs','./ultrasonic-worker.mjs','./ultrasonic-app.mjs','./auto-app.mjs','./acoustic-io.mjs','./autotune.mjs','./control.mjs','./transport.mjs','./link-packet.mjs','./link-cache.mjs','./persistent-link.mjs','./session.mjs','./peer-packet.mjs','./style.css','./app.mjs','./modem.mjs','./bands.mjs','./quiet-spectrum.mjs','./live.mjs','./channel-lab.mjs','./capture.mjs','./decoder-worker.mjs','./manifest.webmanifest','./icon.svg','./mic-check.html','./mic-check.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(files)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==cacheName).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
