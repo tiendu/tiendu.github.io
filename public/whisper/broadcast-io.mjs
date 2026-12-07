@@ -3,7 +3,7 @@ import {bandPower,CarrierSense,listenBeforeSend} from './broadcast-carrier.mjs';
 import {repairCaptureChunk} from './broadcast-capture.mjs';
 // Reuse capture, playback and lifecycle recovery, without receive waiters.
 export class BroadcastAudioIO extends LiveAudioIO{
- constructor({onPacket=()=>{},...options}={}){super({...options,turnaroundMs:0,recoverAudio:true,signalMetadata:false,packetMetadata:true});this.listenTurnaroundMs=options.turnaroundMs??350;this.onPacket=onPacket;this.carrier=new CarrierSense();this.carrierGeneration=0;}
+ constructor({onPacket=()=>{},...options}={}){super({...options,turnaroundMs:0,recoverAudio:true,signalMetadata:false,packetMetadata:true});this.listenTurnaroundMs=options.turnaroundMs??350;this.onPacket=onPacket;this.carrierTones=options.carrierTones;this.carrier=new CarrierSense({diversity:!!this.carrierTones});this.carrierGeneration=0;}
  reset(){super.reset();this.carrier?.clearCapture();}
  deliver(b){if(this.active&&!this.tx&&!this.interrupted)this.onPacket(b);}
  generation(){return this.transportGeneration;}
@@ -20,7 +20,7 @@ export class BroadcastAudioIO extends LiveAudioIO{
   if(repair.action)this.event({type:'capture-repaired',frames:repair.gap,action:repair.action});
   if(!repair.data)return;
   super.onChunk(repair.data);this.syncCarrier();
-  if(this.active&&this.ready&&!this.interrupted&&!this.tx)this.carrier.push(bandPower(original,this.rate),Date.now());
+  if(this.active&&this.ready&&!this.interrupted&&!this.tx)this.carrier.push(bandPower(original,this.rate,this.carrierTones),Date.now());
  }
  onWorker(data){const epoch=this.epoch;super.onWorker(data);this.syncCarrier();
   if(!this.active||this.interrupted||this.tx||data.kind!=='pcm'||data.epoch!==epoch||this.epoch!==epoch)return;
