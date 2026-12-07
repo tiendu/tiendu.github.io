@@ -1,8 +1,8 @@
 // Passive diagnostics; none of these hypotheses authorize packet decoding.
 import {researchInternals as I} from './ultrasonic.mjs';
 import {makeAdaptiveTrial} from './adaptive-research.mjs';
-import {makeReliabilityTrial,isReliabilityKind} from './reliability-research.mjs';
-export const DIAGNOSTIC_BUILD='0.7.14';
+import {makeReliabilityTrial,isReliabilityKind,reliabilityTrial} from './reliability-research.mjs';
+export const DIAGNOSTIC_BUILD='0.7.15';
 export const DIAGNOSTIC_TONES=[18000,18250,18500,18750];
 const boot=[1,0,1,1,0,0,1,0,1,1,0,1],tau=2*Math.PI;
 const db=p=>10*Math.log10(Math.max(1e-20,p));
@@ -11,7 +11,7 @@ const round=v=>Math.round(v*100)/100;
 // Noncryptographic fingerprint of explicitly quantized PCM. Stable across
 // little/big endian hosts; compare only the same sample rate and token.
 export function waveformFingerprint(samples,rate){let h=2166136261;for(const v of samples){const n=Math.round(Math.max(-1,Math.min(1,v))*32767);h=Math.imul(h^(n&255),16777619);h=Math.imul(h^((n>>>8)&255),16777619);}return {algorithm:'fnv1a32-pcm16le',rate,frames:samples.length,hash:(h>>>0).toString(16).padStart(8,'0')};}
-export function buildFingerprint(kind){const rate=48000,token=Uint8Array.from([0,1,2,3,4,5,6,7]);if(kind!=='adaptive'&&!isReliabilityKind(kind))return {build:DIAGNOSTIC_BUILD,kind};const samples=kind==='adaptive'?makeAdaptiveTrial(token,rate):makeReliabilityTrial(token,rate,kind);return {build:DIAGNOSTIC_BUILD,kind,fixtureToken:'0001020304050607',fixture:waveformFingerprint(samples,rate),bootstrap:waveformFingerprint(samples.subarray(0,Math.round(1.12*rate)),rate)};}
+export function buildFingerprint(kind){const rate=48000,token=Uint8Array.from([0,1,2,3,4,5,6,7]);if(kind!=='adaptive'&&!isReliabilityKind(kind))return {build:DIAGNOSTIC_BUILD,kind};const samples=kind==='adaptive'?makeAdaptiveTrial(token,rate):makeReliabilityTrial(token,rate,kind);return {build:DIAGNOSTIC_BUILD,kind,fixtureToken:'0001020304050607',fixture:waveformFingerprint(samples,rate),bootstrap:waveformFingerprint(samples.subarray(Math.round((kind==='adaptive'?0:reliabilityTrial(kind).guardSeconds)*rate),Math.round(((kind==='adaptive'?0:reliabilityTrial(kind).guardSeconds)+1.12)*rate)),rate)};}
 // 40 ms Hann periodogram, 80 ms hop. Zero padding interpolates but does not
 // improve true frequency resolution. Powers are digital proxies, not SPL.
 export function diagnosticSpectrum(x,rate){I.checkSamples(x,rate);const n=Math.round(.04*rate),step=Math.round(.08*rate),N=2**Math.ceil(Math.log2(n*2)),binHz=rate/N,lo=Math.ceil(17500/binHz),hi=Math.floor(19500/binHz),rev=new Uint32Array(N),re=new Float64Array(N),im=new Float64Array(N),c=new Float64Array(N/2),s=new Float64Array(N/2),w=Float64Array.from({length:n},(_,i)=>.5-.5*Math.cos(tau*i/(n-1))),norm=w.reduce((a,b)=>a+b,0);for(let i=1;i<N;i++)rev[i]=(rev[i>>1]>>1)|((i&1)*(N>>1));for(let i=0;i<N/2;i++){c[i]=Math.cos(tau*i/N);s[i]=-Math.sin(tau*i/N);}const times=[],levels=[],tones=[];

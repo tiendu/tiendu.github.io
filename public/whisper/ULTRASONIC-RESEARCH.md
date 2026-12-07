@@ -404,3 +404,21 @@ previous misleading first-frame alignment is rejected; the weak forward fixture
 should remain 0/4. This is replay validation, not a fresh hardware measurement.
 Direction-specific profile caching and automatic timing selection remain future
 work.
+
+### v0.7.15 — directional link benchmark (not a duplex protocol)
+
+The v0.7.14 bidirectional recordings delivered 3/4 and 4/4 CRC-valid frames; both 4-FSK frames passed in each direction. The first missing frame was consistent with capture starting late. These are small observations, not reliability estimates, and the TX token was not independently supplied. Preserve all earlier wire formats for replay.
+
+New guarded benchmark choices (select the same kind on both devices):
+
+| Profile | Symbols | Frames | Total including 1.5 s silence and 350 ms interframe gaps |
+|---|---:|---:|---:|
+| Link primary (default), 4-FSK | 28 ms | 4 | 23.126 s |
+| Link fast (experimental), 4-FSK | 14 ms | 4 | 15.510 s |
+| Link fallback (manual), 2-FSK | 28 ms | 3 | 25.696 s |
+
+All retain 18 kHz bootstrap, 16 calibration and 24 holdout symbols per frame, 8-byte repeated random token, existing FEC/CRC scheme, and fixed digital gain 0.13. Primary/fast tones are 18000/18250/18500/18750 Hz, fallback 18500/18750 Hz. New CRC domains identify profile and frame; these new waveforms are not wire-compatible with the earlier mixed benchmark. The initial guard is silence, not a substitute for waiting for Recording. Leave RX running for its existing 30 s budget and start TX promptly after Ready. No automatic gain increase; these frequencies may be audible. Stop if anyone is uncomfortable.
+
+Label devices A/B consistently and select the corresponding direction on the receiver. After playback, paste TX tokenHex in Expected TX token and Re-analyze recording; then optionally Save verified direction profile. This stores only a last-run summary per direction/profile in localStorage, not the token, audio or cumulative delivery count. It requires a continuous timeline, a matching token, at least one valid frame and no conflicting tokens. Changing direction requires reanalysis; selecting a saved profile never changes the modem automatically. Clear local profiles removes these snapshots. No remote sync. Replaying the same recording replaces a snapshot, not an additional independent observation. ACK, retransmission, automatic fallback/negotiation and chat integration remain future work.
+
+Optional private hardware replay: set WHISPER_MAC_TO_IPHONE_ZIP and WHISPER_IPHONE_TO_MAC_ZIP to the respective v0.7.14 diagnostic bundle paths before running tests. Never commit private WAV data. These tests verify legacy replay, not new guarded waveform performance. Test the new primary profile on real devices before evaluating fast/fallback.
