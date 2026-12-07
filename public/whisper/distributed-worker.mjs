@@ -1,0 +1,4 @@
+import {Scanner} from './distributed-scanner.mjs';
+import {SoftCache,fingerprint} from './distributed-phy.mjs';
+let scanner=null,epoch=null,rate=null,cache=new SoftCache();
+self.onmessage=({data})=>{try{if(data.kind==='hello'){self.postMessage({kind:'hello',fingerprint:fingerprint()});return;}if(data.kind==='reset'){if(rate!==data.rate)cache=new SoftCache();rate=data.rate;scanner=new Scanner(rate,{cache,captureFailure:!!data.captureFailures});epoch=data.epoch;return;}if(data.kind!=='pcm'||!scanner||data.epoch!==epoch)throw Error('Invalid distributed worker state');const at=performance.now(),result=scanner.push(data.samples,data.start);self.postMessage({kind:'pcm',epoch,...result,scanMs:performance.now()-at},result.failures.flatMap(f=>f.samples?[f.samples.buffer]:[]));}catch(e){self.postMessage({kind:'error',epoch:data.epoch,error:e.message});}};

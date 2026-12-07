@@ -1,0 +1,5 @@
+// Extended Hamming (8,4), interleaved across nibbles; soft maximum-likelihood
+// codeword decision, followed by CRC (not a claim of guaranteed correction).
+const code=Array.from({length:16},(_,v)=>{const a=v>>3&1,b=v>>2&1,c=v>>1&1,d=v&1,p=a^b^d,q=a^c^d,r=b^c^d;return [p,q,a,r,b,c,d,p^q^a^r^b^c^d];});
+export function encodeFec(bytes){const words=Array.from(bytes).flatMap(b=>[code[b>>4],code[b&15]]);return Uint8Array.from(Array.from({length:8},(_,j)=>words.map(w=>w[j])).flat());}
+export function decodeFec(metrics){if(!metrics.length||metrics.length%16)return null;const n=metrics.length/8,out=new Uint8Array(n/2);let corrected=0,confidence=0;for(let i=0;i<n;i++){let best=-Infinity,second=-Infinity,value=0;for(let v=0;v<16;v++){let score=0;for(let j=0;j<8;j++)score+=metrics[j*n+i]*(code[v][j]?-1:1);if(score>best){second=best;best=score;value=v;}else second=Math.max(second,score);}for(let j=0;j<8;j++)if((metrics[j*n+i]<0)!==!!code[value][j])corrected++;confidence+=Math.max(0,best-second)/8;out[i>>1]|=value<<(i%2?0:4);}return {bytes:out,corrected,confidence:confidence/n};}

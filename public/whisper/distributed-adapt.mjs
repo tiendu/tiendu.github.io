@@ -1,0 +1,15 @@
+// Reports are directional, profile-specific and based only on observed DATA
+// candidates. Undetected frames are not counted: this is NOT a delivery rate.
+export class Adapt{constructor({now=Date.now,override='auto'}={}){this.now=now;this.override=override;this.reports=new Map();this.observed=new Map();this.mode=0;this.lastChange=-Infinity;this.sent=0;}
+ observe(f){if(f.frameType!==0||!Number.isInteger(f.profile)||f.profile<0||f.profile>2)return;let r=this.observed.get(f.sender);if(!r){if(this.observed.size>=32)this.observed.delete(this.observed.keys().next().value);r=[[],[],[]];this.observed.set(f.sender,r);}const a=r[f.profile];a.push({at:this.now(),ok:f.outcome==='decoded',corrected:f.corrected??255,combined:!!f.combined});if(a.length>12)a.shift();}
+ quality(origin){const a=this.observed.get(origin);if(!a)return {};let profile=0;for(let i=0;i<3;i++)if(a[i].some(x=>this.now()-x.at<120000))profile=i;const xs=a[profile].filter(x=>this.now()-x.at<120000),good=xs.filter(x=>x.ok&&!x.combined);return {profile,n:xs.length,good:good.length,correction:good.length?Math.min(255,Math.round(good.reduce((s,x)=>s+x.corrected,0)/good.length)):255};}
+ report(peer,r){if(!r.n)return;let by=this.reports.get(peer);if(!by){if(this.reports.size>=32)this.reports.delete(this.reports.keys().next().value);by=new Map();this.reports.set(peer,by);}by.set(r.profile,{...r,at:this.now()});}
+ missing(peer){let by=this.reports.get(peer);if(!by){if(this.reports.size>=32)this.reports.delete(this.reports.keys().next().value);by=new Map();this.reports.set(peer,by);}by.set(-1,{at:this.now()});this.mode=0;this.lastChange=this.now();}
+ fresh(){const now=this.now();for(const [p,by] of this.reports){for(const [k,r] of by)if(now-r.at>120000)by.delete(k);if(!by.size)this.reports.delete(p);}return [...this.reports.values()];}
+ choose(){if(this.override!=='auto')return Number(this.override);const reports=this.fresh(),now=this.now();const qualified=(p,threshold)=>reports.length&&reports.every(by=>{const r=by.get(p);return !by.has(-1)&&r&&r.n>=8&&r.good/r.n>=threshold&&r.correction<=5;});const bad=reports.some(by=>{const r=by.get(this.mode);return by.has(-1)||!r||(r.n>=2&&r.good/r.n<.8)||r.correction>12;});if(!reports.length||bad){if(this.mode){this.mode=0;this.lastChange=now;}}else if(now-this.lastChange>=30000){if(this.mode===0&&qualified(1,.875)){this.mode=1;this.lastChange=now;}else if(this.mode===1&&qualified(2,.95)){this.mode=2;this.lastChange=now;}}
+ // One fast trial every fifth parity/repeated shard after good current-profile
+ // reports. Never probe with the sole copy of a data shard.
+ return this.mode;}
+ profileFor(redundant){const mode=this.choose();if(this.override!=='auto'||!redundant||mode===2)return mode;const reports=this.fresh();if(reports.length&&reports.every(by=>{const r=by.get(mode);return !by.has(-1)&&r&&r.n>=8&&r.good/r.n>=.875&&r.correction<=5;})&&++this.sent%5===0)return mode+1;return mode;}
+ diagnostics(){return {mode:this.choose(),override:this.override,reporters:this.reports.size,observedOrigins:this.observed.size};}
+}
