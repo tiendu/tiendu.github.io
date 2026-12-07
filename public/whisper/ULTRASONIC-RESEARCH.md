@@ -56,3 +56,9 @@ The chat/session/ACK implementation remains unchanged. Standard 28 ms probes are
 - No expanded sync search, new timing hypotheses, wider frequency band, adaptive chat negotiation or streaming decoder is introduced. Those require hardware evidence and a separate design. The benchmark can be CPU-intensive on phones; cancel is available. Results are synthetic-test validated only until hardware trials are completed.
 
 Run `node --test tests/whisper-v0{3,4,5,6,61,7,71,72,73}.test.mjs` for the regression suite and weak-signal tests.
+
+## 0.7.4 — Compact research UI and capture diagnostics
+
+Open Research / 074 on both devices. Receiver: leave Receive / Quick benchmark selected and tap Start listening. Transmitter: tap Transmit / Run test. The default is Chirp, 19.5 kHz, Standard, three repetitions on both sides. After playback ends, tap Stop & analyze or let the receiver finish at 30 seconds; tap Copy diagnostics. Advanced settings are optional, collapsed by default; custom benchmark settings still need to match on both devices. Original probe continues to auto-detect standard carrier and modulation. No new auto-negotiation or modem changes.
+
+For capture failures, copy diagnostics even if no PCM was recorded. The app shows context and reported track rates separately, requests a 48 kHz context by default (native fallback if the constructor rejects it), and requests 48 kHz track rate when the constraint is supported and the selected profile is not Browser default. Native is available in Advanced settings. A 48 kHz context does not restore a filtered microphone path; unsupported carriers remain rejected, with explicit rates. Microphone diagnostics opens the mic and reports settings without recording or transmitting. No gain changes.

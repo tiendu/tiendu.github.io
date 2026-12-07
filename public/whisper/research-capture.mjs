@@ -11,6 +11,15 @@ export function captureConstraints(profile,supported={}){
 }
 function safe(fn){try{return fn()??null;}catch{return null;}}
 export function captureDiagnostics(track,media,ctx,nav,profile,requested,sessionRequested){return {profile,requested,supported:pick(safe(()=>media.getSupportedConstraints())),capabilities:pick(safe(()=>track.getCapabilities())),constraints:pick(safe(()=>track.getConstraints())),settings:pick(safe(()=>track.getSettings())),contextSampleRate:ctx.sampleRate,audioSessionRequested:sessionRequested,audioSessionType:safe(()=>nav.audioSession.type),userAgent:nav.userAgent??null};}
+// A requested 48 kHz context is not proof of a 48 kHz physical microphone.
+export function captureRateInfo(contextRate,trackRate,center=null){
+  const valid=n=>Number.isFinite(n)&&n>0;
+  const trackSampleRate=valid(trackRate)?trackRate:null;
+  const effectiveSampleRate=valid(contextRate)?Math.min(contextRate,trackSampleRate??contextRate):null;
+  const availableCenters=[18500,19500,20500,21500].filter(f=>effectiveSampleRate>=44100&&effectiveSampleRate<=96000&&effectiveSampleRate/2-f>=2000&&contextRate<=96000);
+  const label=`Context ${contextRate??'unknown'} Hz · mic ${trackSampleRate??'unknown'}${trackSampleRate?' Hz':''}`;
+  return {contextSampleRate:contextRate??null,trackSampleRate,effectiveSampleRate,availableCenters,label,error:center!==null&&!availableCenters.includes(center)?`Carrier ${center} Hz unavailable (${label}). Try Microphone diagnostics or a different capture profile.`:!availableCenters.length?`No supported research carrier (${label}). Try Microphone diagnostics.`:null};
+}
 // IEEE Float32 RIFF/WAVE (format 3). Preserve tiny PCM values without quantization.
 export function floatWav(samples,rate){if(!(samples instanceof Float32Array)||!Number.isInteger(rate)||rate<44100||rate>96000||samples.length>30*rate||!samples.every(Number.isFinite))throw Error('Invalid Float32 PCM');const b=new ArrayBuffer(56+samples.length*4),d=new DataView(b),tag=(i,s)=>{for(let j=0;j<s.length;j++)d.setUint8(i+j,s.charCodeAt(j));};tag(0,'RIFF');d.setUint32(4,b.byteLength-8,true);tag(8,'WAVE');tag(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,3,true);d.setUint16(22,1,true);d.setUint32(24,rate,true);d.setUint32(28,rate*4,true);d.setUint16(32,4,true);d.setUint16(34,32,true);tag(36,'fact');d.setUint32(40,4,true);d.setUint32(44,samples.length,true);tag(48,'data');d.setUint32(52,samples.length*4,true);for(let i=0;i<samples.length;i++)d.setFloat32(56+4*i,samples[i],true);return b;}
 export function readResearchWav(b){const d=new DataView(b),tag=i=>String.fromCharCode(...new Uint8Array(b,i,4));if(d.byteLength<44||tag(0)!=='RIFF'||tag(8)!=='WAVE')throw Error('Expected RIFF/WAVE');let fmt,data;const end=d.getUint32(4,true)+8;if(end>d.byteLength)throw Error('Truncated WAV');for(let i=12;i+8<=end;){const id=tag(i),n=d.getUint32(i+4,true),o=i+8;if(o+n>end)throw Error('Truncated WAV chunk');if(id==='fmt '&&n>=16)fmt={format:d.getUint16(o,true),channels:d.getUint16(o+2,true),rate:d.getUint32(o+4,true),align:d.getUint16(o+12,true),bits:d.getUint16(o+14,true)};if(id==='data'&&!data)data={o,n};i=o+n+(n&1);}
