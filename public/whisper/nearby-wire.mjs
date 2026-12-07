@@ -10,7 +10,7 @@ export const nonce=()=>crypto.getRandomValues(new Uint8Array(4));
 export const equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 export function pack(p){const {type,room,src,dst,seq=0,final=false,body=new Uint8Array()}=p;if(!Object.values(N).includes(type)||!int(room,0xffffff)||!room||!int(seq,65535)||!(body instanceof Uint8Array)||body.length>56)throw Error('Invalid nearby envelope');
  const h=src===HOST,m=member(src),to=member(dst),b=body.length;let ok=false;
- switch(type){case N.BEACON:ok=h&&dst===ALL&&b>=3&&b<=18&&body[0]>=1&&body[0]<=4&&body[1]===4; if(ok)nameText(body.slice(2));break;
+ switch(type){case N.BEACON:ok=h&&dst===ALL&&b>=2&&b<=18&&body[0]>=1&&body[0]<=4&&body[1]===4; if(ok&&b>2)nameText(body.slice(2));break;
  case N.JOIN:ok=src===GUEST&&dst===HOST&&b>=8&&b<=23;if(ok){readPin(body.slice(0,3));nameText(body.slice(7));}break;
  case N.ACCEPT:ok=h&&dst===GUEST&&b===8&&member(body[4])&&body[7]>=2&&body[7]<=4;break;
  case N.READY:ok=m&&dst===HOST&&b===4;break;
