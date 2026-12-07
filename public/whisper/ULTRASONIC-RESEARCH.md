@@ -279,3 +279,59 @@ Total playback is 24.868 seconds including two 350 ms gaps. Start receiver captu
 The receiver searches for the on/off bootstrap independently of chirp sync, uses calibration only to select scheduled frame alignments and timing hypotheses, then evaluates held-out BER/SER, coverage, confusion matrix, tone power and normalization. Raw and normalized payload metrics are independently CRC-checked. A successful expected-token match requires providing the optional transmitter token. An unaligned or incomplete holdout has no trusted BER; a low BER on a short sequence is not a reliability estimate. The two binary configurations use the same slot length as quad; the latter carries two bits per symbol and is not an equal-energy comparison. One frame per configuration per run is a screening trial only. The acquisition search uses the nominal bootstrap frequency and does not yet estimate large frequency offsets. Timeline repair remains a separate result; zero placeholders are erasures, not recovered audio. No automatic carrier negotiation, caching, timing selection, gain escalation or chat integration is introduced.
 
 `node --test --test-concurrency=1 tests/whisper-v0*.test.mjs` exercises synthetic PCM; real-device reliability still needs measurement.
+
+### v0.7.12 — FSK reliability and timing benchmark
+
+The new default test is **FSK reliability · 28 ms**. The same existing test
+selector also offers 14 ms and 56 ms. Select the same timing and version on
+both devices. Wait for Recording on RX after microphone warm-up, promptly
+start TX, and let RX finish at 30 seconds. For the 28 ms test, start TX within
+about two seconds of Ready to leave room for the 27.002 s schedule. Keep the
+device volume low; stop if anyone or any animal is disturbed. No gain changes
+or automatic playback. The v0.7.11 Candidate FSK benchmark remains selectable
+with identical waveforms and decoder. This is research only, not chat traffic.
+
+| Timing | Alternate (18500/18750 Hz) | Quad (18000/18250/18500/18750 Hz) | Playback including gaps |
+|---|---:|---:|---:|
+| 14 ms | 2 x 4.584 s | 2 x 3.240 s | 16.698 s |
+| 28 ms | 2 x 7.832 s | 2 x 5.144 s | 27.002 s |
+| 56 ms | 1 x 14.328 s | 1 x 8.952 s | 23.630 s |
+
+The two-repeat schedules use alternate/quad/quad/alternate order to vary the
+position of each mode. The robust schedule uses one frame per mode to fit the
+30-second capture limit: repeat the complete test for additional observations.
+Each frame retains the 18 kHz bootstrap, reduces training to 16 calibration
+and 24 separate validation symbols, and carries the same eight-byte random
+run token with the existing SECDED and CRC32. Symbol active duration scales
+with timing, while bootstrap and pad are fixed. CRC tags bind frame identity
+and timing; each identity can be counted at most once. These are not equal
+energy tests or directly controlled comparisons against the longer training in
+v0.7.11.
+
+The receiver independently scans for bootstrap candidates and identifies them
+using distinct known calibration sequences. No global schedule or holdout
+symbols are used to choose alignment. The bounded scanner also considers
+partially captured bootstrap starts if enough on/off windows remain (at least
+six on and four off). Candidate assignment is greedy and non-overlapping;
+ambiguous/noisy acquisitions can still fail, and clipped payloads cannot be
+recovered merely by finding a later frame. Calibration still tests a bounded
+set of timing hypotheses and normalizes receiver metrics only. Raw and
+calibrated decode attempts are reported separately and CRC is mandatory.
+
+Inspect `rows` for frame ID, alignment, BER, coverage, erasures, CRC and
+payload, and `summary` for mode-specific delivery counts, aggregate validation
+counts and observed payload rates. Missing or untrusted holdouts are
+`unmeasuredSymbols`, not zero-error observations. The aggregate BER denominator
+is decided bits only; coverage uses all planned holdout symbols. `deliveryRate`
+counts distinct CRC-valid frame IDs over planned frames (raw OR calibrated,
+never twice). `runStatus: conflicting-tokens` means the run must not be treated
+as successful, even if individual CRCs pass. For independent TX verification,
+copy the transmitter token into Advanced settings on RX or reanalyze a saved
+recording with that token. With no expected token CRC is not TX verification.
+Per-mode nominal/observed payload rates include per-frame overhead and exclude
+gaps; overall observed rate includes gaps. Repeated bytes are not unique
+application goodput. No statistical reliability ranking, auto timing selection,
+channel cache, automatic negotiation, or chat integration is claimed. Use
+multiple recordings for each timing and both directions before selecting a
+profile. Keep the original candidate test as a baseline if compact training
+fails. Synthetic PCM tests are not a substitute for hardware trials.

@@ -21,7 +21,7 @@ test('research UI has one primary action per idle role and collapsed advanced op
   assert.ok(html.indexOf('id="record"')<html.indexOf('id="rx-center"'));
   assert.ok(html.indexOf('id="run-test"')<html.indexOf('id="mode"'));
   for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert.ok(html.includes(`id="${id}"`),id);
-  assert.ok(read('sw.js').includes("'v0711'"));
+  assert.ok(read('sw.js').includes("'v0712'"));
 });
 test('mock UI capture failure is copyable, low-rate mic check works, context fallback disclosed',async()=>{
   const html=read('ultrasonic.html'),nodes={};
