@@ -1,8 +1,10 @@
 // Experimental comparison only. No change to the chat PHY or output gain.
 import {researchInternals as I,PROBE_GAIN,MAX_RECORD_SECONDS,RESEARCH_MODES,researchBands} from './ultrasonic.mjs';
-export const PROFILES=Object.freeze({standard:1,robust:2,ultra:4});
+export const PROFILES=Object.freeze({fast:.5,standard:1,medium:1.5,robust:2,ultra:4});
 const gap=.35, tau=2*Math.PI;
-function profileFactor(profile){const f=PROFILES[profile];if(![1,2,4].includes(f))throw Error('Unknown research profile');return f;}
+function profileFactor(profile){const f=PROFILES[profile];if(![.5,1,1.5,2,4].includes(f))throw Error('Unknown research profile');return f;}
+// Preserve legacy CRC profile tags. Fractional factors need distinct integer tags.
+const profileTag=f=>f===1?0:f===.5?5:f===1.5?6:f;
 export function profileSeconds(profile){return 2*I.PAD+2*I.SYNC_SLOT+I.count*I.SLOT*profileFactor(profile);}
 export function makeRepeatedProbe(payload,center,mode,rate,profile='standard',repeat=1){
   I.validate(center,rate);const f=profileFactor(profile),seconds=profileSeconds(profile);
@@ -10,7 +12,7 @@ export function makeRepeatedProbe(payload,center,mode,rate,profile='standard',re
   const frame=new Float32Array(Math.ceil(seconds*rate));
   function symbol(at,d,m,bit){const k=Math.round(at*rate);for(let i=0;i<Math.round(d*rate);i++){const t=i/rate,[a,b]=I.shape(t,m,bit,d),p=tau*center*t;frame[k+i]=PROBE_GAIN*(a*Math.cos(p)-b*Math.sin(p));}}
   symbol(I.PAD,I.SYNC_ACTIVE,'chirp',0);symbol(I.PAD+I.SYNC_SLOT,I.SYNC_ACTIVE,'chirp',1);
-  I.encodeBits(payload,center,mode,f===1?0:f).forEach((bit,i)=>symbol(I.PAD+2*I.SYNC_SLOT+i*I.SLOT*f,I.ACTIVE*f,mode,bit));
+  I.encodeBits(payload,center,mode,profileTag(f)).forEach((bit,i)=>symbol(I.PAD+2*I.SYNC_SLOT+i*I.SLOT*f,I.ACTIVE*f,mode,bit));
   const step=frame.length+Math.round(gap*rate),out=new Float32Array(step*(repeat-1)+frame.length);for(let i=0;i<repeat;i++)out.set(frame,i*step);return out;
 }
 const words=Array.from({length:16},(_,i)=>I.word(i));
@@ -23,7 +25,7 @@ export function softDecode(metrics,center,mode,profile='standard'){
     for(let v=0;v<16;v++){const s=words[v].reduce((a,b,i)=>a+(b?-1:1)*m[i],0);if(s>best){second=best;best=s;n=v;}else if(s>second)second=s;}
     if(best-second<1e-9)return null; margin+=best-second; corrected+=Number(words[n].some((b,i)=>b!==Number(m[i]<0)));bytes[wi>>1]|=n<<(wi%2?0:4);wi++;
   }
-  const payload=bytes.slice(0,8);return new DataView(bytes.buffer).getUint32(8)===I.crc(payload,center,mode,f===1?0:f)?{payload:Array.from(payload),corrected,meanCodewordMargin:margin/24}:null;
+  const payload=bytes.slice(0,8);return new DataView(bytes.buffer).getUint32(8)===I.crc(payload,center,mode,profileTag(f))?{payload:Array.from(payload),corrected,meanCodewordMargin:margin/24}:null;
 }
 // A short complex FIR, estimated from one known preamble chirp. Ridge fit by
 // normalized gradient descent; it is a hypothesis, never a replacement for CRC.
@@ -56,7 +58,7 @@ function attempt(z,c,center,mode,profile,decoder){
       attempts++;const m=[];let sum=0,weak=0;
       for(let i=0;i<I.count;i++){const k=Math.round(first+i*I.SLOT*f*r*scale),a=I.correlation(z,k,t[0]).power,b=I.correlation(z,k,t[1]).power,v=(a-b)/Math.max(a,b,1e-20);m.push(v);sum+=Math.abs(v);if(Math.abs(v)<.25)weak++;}
       const meanConfidence=sum/I.count;bestConfidence=Math.max(bestConfidence,meanConfidence);
-      const p=soft?softDecode(m,center,mode,profile):I.decodeBits(m.map(v=>Number(v<0)),center,mode,f===1?0:f);
+      const p=soft?softDecode(m,center,mode,profile):I.decodeBits(m.map(v=>Number(v<0)),center,mode,profileTag(f));
       if(p)return {attempts,bestConfidence,packet:{...p,centerHz:center,mode,profile,decoder,startSeconds:c.k/r,syncScore:c.s,clockPpm:ppm,timingShiftSamples:shift,meanConfidence,weakSymbols:weak,attempts}};
     }
   }return {attempts,bestConfidence,packet:null};
@@ -127,3 +129,40 @@ export function compareResearch(x,rate,{center=19500,mode='chirp',profile='stand
 
 // Record with the transmitter silent: in-band digital energy, not calibrated SPL/SNR.
 export function measureAmbient(x,rate){I.checkSamples(x,rate);return {type:'ultrasonic-ambient',sampleRate:rate,durationSeconds:x.length/rate,rows:researchBands(rate).map(centerHz=>({centerHz,...I.energy(I.baseband(x,rate,centerHz))}))};}
+
+// Live research preview: one CRC-checked frame in a bounded start interval.
+// Soft is tried for all candidates before the more costly matched fallback.
+// Offline comparison remains independent and runs all baseline decoders.
+function cascade(z,list,{center,mode,profile,expectedToken=''}){
+  const hex=p=>p.payload.map(b=>b.toString(16).padStart(2,'0')).join('');
+  let attempts=0;const unexpectedTokens=[];
+  for(const decoder of ['soft','matched'])for(const c of list){
+    const a=attempt(z,c,center,mode,profile,decoder);attempts+=a.attempts;
+    if(a.packet){if(!expectedToken||hex(a.packet)===expectedToken)return {packet:a.packet,attempts,unexpectedTokens};unexpectedTokens.push(hex(a.packet));}
+  }
+  return {packet:null,attempts,unexpectedTokens};
+}
+export function scanResearchWindow(x,rate,{center=19500,mode='chirp',profile='standard',expectedToken='',scanSeconds=1.1}={}){
+  I.checkSamples(x,rate);I.validate(center,rate);profileFactor(profile);
+  if(!RESEARCH_MODES.includes(mode)||!Number.isFinite(scanSeconds)||scanSeconds<=0||scanSeconds>2||expectedToken&&!/^[0-9a-f]{16}$/.test(expectedToken))throw Error('Invalid live scan options');
+  const z=I.baseband(x,rate,center),limit=Math.round(scanSeconds*z.r),end=Math.min(z.re.length,limit+Math.round(.09*z.r));
+  const s=I.sync({re:z.re.subarray(0,end),im:z.im.subarray(0,end),p:z.p.subarray(0,end+1),r:z.r});
+  const list=s.candidates.filter(c=>c.k>=0&&c.k<limit&&c.k/z.r+profileSeconds(profile)-2*I.PAD+.05<=x.length/rate);
+  return {...cascade(z,list,{center,mode,profile,expectedToken}),syncCandidates:list.length,bestSyncScore:s.best};
+}
+
+// One tap sends a fixed, short timing trial. Medium remains a manual option;
+// all four timings together would leave too little margin in a 30 s recording.
+export const TIMING_TRIAL=Object.freeze({center:19500,mode:'chirp',profiles:Object.freeze(['fast','standard','robust'])});
+export function makeTimingTrial(payload,rate){
+  const {center,mode,profiles}=TIMING_TRIAL,frames=profiles.map(p=>makeRepeatedProbe(payload,center,mode,rate,p,1)),g=Math.round(gap*rate),out=new Float32Array(frames.reduce((n,f)=>n+f.length,0)+g*(frames.length-1));
+  let at=0;for(const f of frames){out.set(f,at);at+=f.length+g;}return out;
+}
+export function compareTimingTrial(x,rate,{expectedToken=''}={}){
+  I.checkSamples(x,rate);const {center,mode,profiles}=TIMING_TRIAL;I.validate(center,rate);
+  expectedToken=String(expectedToken).trim().toLowerCase();if(expectedToken&&!/^[0-9a-f]{16}$/.test(expectedToken))throw Error('Invalid expected TX token');
+  const z=I.baseband(x,rate,center),{list,best}=candidates(z,profileSeconds('fast')),rows=[];
+  for(const profile of profiles){const seconds=profileSeconds(profile),valid=list.filter(c=>c.k/z.r+seconds-2*I.PAD-.05<=x.length/rate).slice(0,24);const r=cascade(z,valid,{center,mode,profile,expectedToken});rows.push({profile,symbolMs:28*profileFactor(profile),seconds,payloadBytesPerSecond:8/seconds,crcValid:!!r.packet,verified:expectedToken?!!r.packet:null,...r});}
+  const hex=p=>p.payload.map(b=>b.toString(16).padStart(2,'0')).join(''),tokens=new Set(rows.flatMap(r=>r.packet?[hex(r.packet)]:[])),conflicting=tokens.size>1||rows.some(r=>r.unexpectedTokens.length);
+  return {type:'ultrasonic-timing-trial',sampleRate:rate,durationSeconds:x.length/rate,centerHz:center,mode,expectedToken:expectedToken||null,plannedPlaybackSeconds:profiles.reduce((n,p)=>n+profileSeconds(p),0)+gap*(profiles.length-1),bestSyncScore:best,syncCandidates:list.length,rows,conflictingTokens:conflicting,fastestObservedProfile:conflicting?null:rows.find(r=>r.crcValid)?.profile??null,qualification:'One probe per timing; not a reliability estimate or an automatic chat configuration.'};
+}

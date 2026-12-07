@@ -72,3 +72,40 @@ Native sample rate is now the default; the explicit 48 kHz request remains an ad
 The existing independent hard, soft and matched results are retained. `combining` is a separate experimental group result for a benchmark intentionally transmitting identical bytes. A bounded repeat-lattice search uses nominal frame spacing and actual dual-chirp correlations (same 0.32 threshold), preferring a CRC-valid anchor if available. It can locate candidates missed by a segmented scan. Each selected slot has its own bounded timing hypotheses, including +/-3 baseband samples; choose a hypothesis using correlation quality and signed soft evidence, then combine the normalized weighted metrics and run soft Hamming + CRC. There is no symbol-level continuous timing loop and no lower global sync threshold. Contradictory CRC tokens reject the group; an expected TX token, when supplied, must match. Without it, a CRC-valid group remains unverified TX. `recoveredWithoutIndividual` means no independent decoder recovered a frame. `slots` are evidence used, not successful packet counts; one combined group cannot count as several deliveries. A missing repeat stays missing. Combining cannot establish which transmission was sent without an expected token and can fail if the timing hypothesis is wrong or errors are correlated.
 
 Everything stays in RAM except the existing offline app cache. No automatic recording export, no new settings persistence. Hardware verification is still required; synthetic tests cover complementary errors, silence, missing repeats, conflicting tokens and low sample rates.
+
+## v0.7.6 — Timing and live research preview
+
+The regular Quick benchmark is unchanged on the wire for the existing Standard
+(28 ms), Robust (56 ms), and Ultra (112 ms) profiles. Fast (14 ms) and Medium
+(42 ms) are additional experimental profiles with distinct CRC profile tags.
+All profiles retain the same fixed peak digital amplitude (0.13). A successful
+probe is not evidence of inaudibility, safe SPL, or a reliable two-way link.
+
+**Timing benchmark:** choose this single test on both devices, start listening,
+then run the transmitter. It sends one identical-payload Chirp probe at each of
+14, 28, and 56 ms, on a fixed 19.5 kHz carrier, taking about 20.72 s. No advanced
+settings need to match. Medium and Ultra remain available in Quick benchmark's
+advanced settings. The report lists CRC-valid results and the fastest observed
+profile, not an estimate of reliability; use repeated Quick benchmarks to
+validate a candidate. The optional TX token is checked when supplied. Conflicting
+tokens suppress the fastest-profile suggestion. This does not configure chat.
+
+**Live preview:** Quick benchmark alone attempts CRC-checked decoding during
+capture. One worker processes one bounded start interval at a time, with enough
+lookahead for a complete probe. It tries soft decoding first, then matched
+fallback; overlapping start intervals are deduplicated by arrival time. It is
+not continuous symbol-level clock recovery or a guaranteed real-time decoder.
+On Stop & analyze, the preview worker is terminated and the full offline Hard /
+Soft / Matched / Combined comparison runs independently. Preview may lag or miss
+frames; it does not count toward final results. The JSON includes preview progress
+and whether a preview job was pending at stop. Mixed timing trials are offline.
+
+**Capture timeline:** AudioWorklet attaches `currentFrame` and a monotonic
+sequence to each chunk, flushing on missing input or render-frame discontinuity.
+The report distinguishes frame gaps, overlaps, sequence gaps, missing timestamps,
+and missing flush metadata from main-thread callback latency. These describe the
+Web Audio render clock and delivered messages, not the physical ADC clock; context
+suspension can stop the render clock, and browser/OS loss may be hidden. ScriptProcessor
+fallback has no worklet timestamps. Discontinuities are reported, not repaired;
+analysis still uses the captured PCM, and all successes require CRC. No audio is
+saved or transmitted over the network automatically.
