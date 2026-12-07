@@ -24,14 +24,15 @@ export class Peer{
  }
  receive(b){if(!this.active)return;const f=parseFrame(b);if(!f||f.sender===this.sender)return;this.event({type:'fragment-rx',sender:f.sender,seq:f.seq,index:f.index,count:f.count});const m=this.rx.accept(b);if(m)this.event({type:'message',...m});}
  stop(){this.active=false;}
- async run(){if(this.running)throw Error('TX pump already running');this.running=true;this.active=true;
+ async run(){if(this.running)throw Error('TX pump already running');this.running=true;this.active=true;let busyReported=false;
   try{while(this.active){this.rx.prune();for(let i=this.queue.length-1;i>=0;i--){const q=this.queue[i];if(this.now()-q.created>=LIMITS.ttl){this.queue.splice(i,1);this.event({type:'expired',key:q.key});}}
-   if(!this.queue.length||!this.io.available()){await this.pause(150);continue;}
-   const generation=this.io.generation(),delay=300+Math.floor(this.random()*900);await this.pause(delay);
-   if(!this.active)break;if(!this.io.available()||generation!==this.io.generation()||this.io.busy()){continue;}
+   if(!this.queue.length||!this.io.available()){busyReported=false;await this.pause(150);continue;}
+   if(this.io.busy()){if(!busyReported){busyReported=true;this.event({type:'channel-deferred',key:this.queue[0].key,reason:'busy'});}await this.pause(150);continue;}busyReported=false;
+   const generation=this.io.generation(),revision=this.io.channelRevision?.(),delay=300+Math.floor(this.random()*900);await this.pause(delay);
+   if(!this.active)break;if(!this.io.available()||generation!==this.io.generation()||this.io.busy()||revision!==this.io.channelRevision?.()){this.event({type:'channel-deferred',key:this.queue[0]?.key,reason:'backoff'});continue;}
    const q=this.queue[0];if(!q||this.now()-q.created>=LIMITS.ttl)continue;
    try{this.event({type:'broadcasting',key:q.key,index:q.at%q.frames.length,copy:Math.floor(q.at/q.frames.length)+1});await this.io.send(q.frames[q.at%q.frames.length],{phy:'room'});}
-   catch(e){if(e.code!=='AUDIO_INTERRUPTED')throw e;this.event({type:'interrupted',key:q.key});await this.pause(250);continue;}
+   catch(e){if(e.code==='CHANNEL_BUSY'){this.event({type:'channel-deferred',key:q.key,reason:'turnaround'});await this.pause(150);continue;}if(e.code!=='AUDIO_INTERRUPTED')throw e;this.event({type:'interrupted',key:q.key});await this.pause(250);continue;}
    if(!this.active)break;q.at++;this.queue.shift();if(q.at<q.frames.length*this.copies)this.queue.push(q);else this.event({type:'completed',key:q.key});
    // Give other peers a chance to speak and preserve an RX interval.
    await this.pause(this.gapMs+Math.floor(this.random()*650));

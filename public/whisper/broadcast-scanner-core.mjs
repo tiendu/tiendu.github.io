@@ -1,8 +1,8 @@
 // Bounded acquisition window, independent candidate lifetimes. No wire changes.
 export class BroadcastScannerCore {
- constructor(rate,{find,decode,seconds,valid=()=>true,measure=()=>null,captureFailure=false,scanInterval=.3,windowSeconds=6}={}){
+ constructor(rate,{find,decode,seconds,valid=()=>true,measure=()=>null,captureFailure=false,scanInterval=.3,pendingScanInterval=.6,windowSeconds=6}={}){
   if(!Number.isInteger(rate)||rate<44100||rate>96000)throw Error('Unsupported sample rate');
-  Object.assign(this,{rate,find,decode,seconds,valid,measure,captureFailure,scanInterval,windowSeconds});this.storage=new Float32Array(rate*12);this.reset();
+  Object.assign(this,{rate,find,decode,seconds,valid,measure,captureFailure,scanInterval,pendingScanInterval,windowSeconds});this.storage=new Float32Array(rate*12);this.reset();
  }
  reset(){this.used=0;this.end=null;this.lastScan=null;this.pending=[];this.resolved=[];}
  push(samples,start){
@@ -14,7 +14,7 @@ export class BroadcastScannerCore {
   const diag={lengthRejected:0,duplicateCandidates:0,candidateLimit:0,candidateExpired:0,invalidPayload:0,acceptedCandidates:0};let scanned=false,acquisitionRan=false,crcMiss=false;
   this.resolved=this.resolved.filter(c=>c.position>=offset-r);this.pending=this.pending.filter(c=>{if(c.position<offset){diag.candidateExpired++;return false;}return true;});
   const near=(a,c)=>Math.abs(a.position-c.position)<.10*r;
-  if(b.length>=2.2*r&&(this.lastScan===null||this.end-this.lastScan>=Math.round(this.scanInterval*r))){
+  if(b.length>=2.2*r&&(this.lastScan===null||this.end-this.lastScan>=Math.round((this.pending.length?this.pendingScanInterval:this.scanInterval)*r))){
    scanned=true;acquisitionRan=true;this.lastScan=this.end;const scanStart=Math.max(0,b.length-Math.round(this.windowSeconds*r)),d={};
    const candidates=this.find(b.subarray(scanStart),r,d);Object.assign(diag,d);
    for(const c of candidates){
@@ -37,6 +37,7 @@ export class BroadcastScannerCore {
    else if(p)diag.invalidPayload++;
    else {crcMiss=true;failures.push({...meta,phy:'room',...(this.captureFailure?{samples:clip.slice()}:{})});}
   }
-  return {gap,scanned,acquisitionRan,packets,frames,failures,crcMiss,stage:packets.length?'decoded':crcMiss?'crc-miss':diag.acceptedCandidates?'header':this.pending.length?'body':'idle',acquisition:diag,pending:this.pending.length};
+  const pendingMs=this.pending.reduce((max,c)=>Math.max(max,(c.position+Math.ceil((this.seconds(c.length)+.06)*r)-this.end)*1000/r),0);
+  return {gap,scanned,acquisitionRan,packets,frames,failures,crcMiss,stage:packets.length?'decoded':crcMiss?'crc-miss':diag.acceptedCandidates?'header':this.pending.length?'body':'idle',acquisition:diag,pending:this.pending.length,pendingMs};
  }
 }
