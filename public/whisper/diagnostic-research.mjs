@@ -2,7 +2,7 @@
 import {researchInternals as I} from './ultrasonic.mjs';
 import {makeAdaptiveTrial} from './adaptive-research.mjs';
 import {makeReliabilityTrial,isReliabilityKind,reliabilityTrial} from './reliability-research.mjs';
-export const DIAGNOSTIC_BUILD='0.7.16';
+export const DIAGNOSTIC_BUILD='0.8.0';
 export const DIAGNOSTIC_TONES=[18000,18250,18500,18750];
 const boot=[1,0,1,1,0,0,1,0,1,1,0,1],tau=2*Math.PI;
 const db=p=>10*Math.log10(Math.max(1e-20,p));

@@ -1,6 +1,6 @@
 import {scanLiveFrames,LIVE_FRAME_SECONDS,makeLiveFrame} from './reliability-research.mjs';
 import {waveformFingerprint} from './diagnostic-research.mjs';
-export const LIVE_BUILD='0.7.16';
+export const LIVE_BUILD='0.8.0';
 export const liveFingerprint=()=>({build:LIVE_BUILD,fixture:waveformFingerprint(makeLiveFrame(Uint8Array.of(1,2,3,4,5,6,7,8),48000),48000)});
 // Bounded rolling PCM; full-frame scan every 0.75 seconds. Position is render
 // clock samples. A gap resets the buffer instead of fabricating missing audio.

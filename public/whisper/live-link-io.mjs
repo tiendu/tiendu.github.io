@@ -1,19 +1,19 @@
 import {makeLiveFrame} from './reliability-research.mjs';
 import {liveFingerprint} from './live-link-stream.mjs';
-const WORKER='./live-link-worker.mjs?build=0716',WORKLET='./capture.mjs?build=0716';
+const WORKER='./live-link-worker.mjs?build=0800',WORKLET='./capture.mjs?build=0800';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // One AudioContext, continuous microphone capture, bounded worker backlog.
 // Local playback is muted at the analysis boundary; render gaps reset scanner.
 export class LiveAudioIO{
-  constructor({event=()=>{},fatal=()=>{}}={}){this.event=event;this.fatal=fatal;this.active=false;this.epoch=0;this.queue=[];this.waiter=null;this.chunks=[];this.chunkCount=0;this.inflight=false;this.tx=false;this.ready=false;this.lastEnd=null;this.warm=0;}
+  constructor({event=()=>{},fatal=()=>{},workerURL=WORKER,fingerprint=liveFingerprint,makeFrame=makeLiveFrame,turnaroundMs=350}={}){this.workerURL=workerURL;this.fingerprint=fingerprint;this.makeFrame=makeFrame;this.turnaroundMs=turnaroundMs;this.event=event;this.fatal=fatal;this.active=false;this.epoch=0;this.queue=[];this.waiter=null;this.chunks=[];this.chunkCount=0;this.inflight=false;this.tx=false;this.ready=false;this.lastEnd=null;this.warm=0;}
   async open(){
     this.active=true;
     try{
       const Context=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Context||!navigator.mediaDevices?.getUserMedia)throw Error('Secure context and AudioWorklet required');
       this.ctx=new Context();await this.ctx.resume();if(!this.active)throw Error('Stopped');
       this.rate=this.ctx.sampleRate;if(this.rate<44100||this.rate>96000)throw Error('44.1–96 kHz required');
-      this.worker=new Worker(WORKER,{type:'module'});
-      await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Live worker handshake timed out; reload')),10000);this.worker.onerror=e=>{clearTimeout(timer);reject(Error(e.message||'Live worker failed'));};this.worker.onmessage=({data})=>{clearTimeout(timer);if(data.kind!=='hello'||JSON.stringify(data.fingerprint)!==JSON.stringify(liveFingerprint()))reject(Error('Live worker build mismatch; reload'));else resolve();};this.worker.postMessage({kind:'hello'});});
+      this.worker=new Worker(this.workerURL,{type:'module'});
+      await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Live worker handshake timed out; reload')),10000);this.worker.onerror=e=>{clearTimeout(timer);reject(Error(e.message||'Live worker failed'));};this.worker.onmessage=({data})=>{clearTimeout(timer);if(data.kind!=='hello'||JSON.stringify(data.fingerprint)!==JSON.stringify(this.fingerprint()))reject(Error('Live worker build mismatch; reload'));else resolve();};this.worker.postMessage({kind:'hello'});});
       if(!this.active)throw Error('Stopped');
       this.worker.onmessage=({data})=>this.onWorker(data);this.worker.onerror=e=>this.fail(e.message||'Live worker error');
       const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1},echoCancellation:{ideal:false},noiseSuppression:{ideal:false},autoGainControl:{ideal:false}}});
@@ -39,10 +39,10 @@ export class LiveAudioIO{
     this.flush();
   }
   flush(){if(this.tx||!this.active||this.inflight||this.chunkCount<this.rate*.25)return;const start=this.chunks[0].startFrame,samples=new Float32Array(this.chunkCount);let at=0;for(const c of this.chunks){samples.set(c.samples,at);at+=c.samples.length;}this.chunks=[];this.chunkCount=0;this.inflight=true;try{this.worker.postMessage({kind:'pcm',epoch:this.epoch,start,samples},[samples.buffer]);}catch(e){this.fail(e.message);}}
-  onWorker(data){if(!this.active||data.epoch!==this.epoch)return;if(data.kind==='error'){this.fail(data.error);return;}if(data.kind!=='pcm')return;this.inflight=false;if(!this.tx){for(const p of data.packets){this.event({type:'rx',decoder:p.decoder,corrected:p.corrected,bootstrapSync:p.bootstrapSync});const bytes=Uint8Array.from(p.payload);if(this.waiter){const w=this.waiter;this.waiter=null;clearTimeout(w.timer);w.resolve(bytes);}else if(this.queue.length<8)this.queue.push(bytes);else this.event({type:'rx-queue-full'});}}this.flush();}
+  onWorker(data){if(!this.active||data.epoch!==this.epoch)return;if(data.kind==='error'){this.fail(data.error);return;}if(data.kind!=='pcm')return;this.inflight=false;if(data.scanned&&Number.isFinite(data.scanMs))this.event({type:'worker-scan',ms:Math.round(data.scanMs),stage:data.stage});if(data.crcMiss)this.event({type:'crc-miss'});if(!this.tx){for(const p of data.packets){this.event({type:'rx',decoder:p.decoder,corrected:p.corrected,bootstrapSync:p.bootstrapSync});const bytes=Uint8Array.from(p.payload);if(this.waiter){const w=this.waiter;this.waiter=null;clearTimeout(w.timer);w.resolve(bytes);}else if(this.queue.length<8)this.queue.push(bytes);else this.event({type:'rx-queue-full'});}}this.flush();}
   receive(timeout){if(!this.active)return Promise.resolve(null);if(this.queue.length)return Promise.resolve(this.queue.shift());if(this.waiter)throw Error('Concurrent receive');return new Promise(resolve=>{const w={resolve,timer:setTimeout(()=>{if(this.waiter===w)this.waiter=null;resolve(null);},timeout)};this.waiter=w;});}
   async send(bytes){if(!this.active||!this.ready||this.tx||this.waiter)throw Error('Audio link not ready');this.tx=true;this.reset();this.event({type:'tx'});
-    try{await sleep(350);if(!this.active)throw Error('Stopped');const pcm=makeLiveFrame(bytes,this.rate),buffer=this.ctx.createBuffer(1,pcm.length,this.rate);buffer.copyToChannel(pcm,0);const source=this.ctx.createBufferSource();this.source=source;source.buffer=buffer;source.connect(this.ctx.destination);await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Playback timed out')),pcm.length/this.rate*1000+3000);source.onended=()=>{clearTimeout(timer);resolve();};source.start();});if(!this.active)throw Error('Stopped');}
+    try{await sleep(this.turnaroundMs);if(!this.active)throw Error('Stopped');const pcm=this.makeFrame(bytes,this.rate),buffer=this.ctx.createBuffer(1,pcm.length,this.rate);buffer.copyToChannel(pcm,0);const source=this.ctx.createBufferSource();this.source=source;source.buffer=buffer;source.connect(this.ctx.destination);await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Playback timed out')),pcm.length/this.rate*1000+3000);source.onended=()=>{clearTimeout(timer);resolve();};source.start();});if(!this.active)throw Error('Stopped');}
     finally{this.source=null;this.tx=false;if(this.active)this.reset();}
   }
   fail(message){if(!this.active)return;this.close();this.fatal(message);}

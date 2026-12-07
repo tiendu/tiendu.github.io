@@ -3,6 +3,7 @@
 // is required for acquisition, and no holdout or payload is used to align.
 import {researchInternals as I,PROBE_GAIN} from './ultrasonic.mjs';
 import {softDecodeTagged} from './weak-research.mjs';
+import {encodeRoomFec,decodeRoomFec,roomBody,verifyRoomBody,validRoomLength} from './room-fec.mjs';
 import {erasurePrefix} from './research-timeline.mjs';
 export const RELIABILITY_KINDS=Object.freeze(['reliability','reliability-fast','reliability-robust']);
 export const LINK_KINDS=Object.freeze(['link-primary','link-fast','link-fallback']);
@@ -113,7 +114,40 @@ function scanLive(x,rate){
   }
   return packets.sort((a,b)=>a.startSeconds-b.startSeconds);
 }
-return {trial,make,compare,symbols,scanLive};
+// Room v1: the measured live prefix and 16 training symbols, then a protected
+// two-byte length header and variable SECDED/CRC body. No holdout on chat frames.
+const roomHeaderAt=holdAt,roomBodyAt=roomHeaderAt+16*slot;
+const roomSeconds=length=>roomBodyAt+(length+4)*8*slot+pad;
+function makeRoom(payload,rate,guard=.5){
+  I.validate(center,rate);const data=roomBody(payload);if(![.5,1.5].includes(guard))throw Error('Invalid room guard');
+  const x=new Float32Array(Math.ceil((guard+roomSeconds(payload.length))*rate));
+  boot.forEach((v,i)=>{if(v)write(x,rate,guard+bootAt+i*bootSlot+bootLead,bootActive,t=>tone(t,-500,bootActive));});
+  const emit=(seq,at)=>seq.forEach((v,i)=>write(x,rate,guard+at+i*slot,active,t=>tone(t,tones['quad-1'][v],active)));
+  const bitsToSymbols=bits=>Array.from({length:bits.length/2},(_,i)=>gray.indexOf(bits[2*i]*2+bits[2*i+1]));
+  emit(symbols('quad-1','calibration'),calAt);
+  emit(bitsToSymbols(encodeRoomFec(Uint8Array.of(payload.length,payload.length^255))),roomHeaderAt);
+  emit(bitsToSymbols(encodeRoomFec(data)),roomBodyAt);return x;
+}
+function roomMetrics(z,k,at,bytes,ppm,gains,t){return samplesAt(z,k,at,bytes*8,ppm,t).flatMap(o=>{if(o.erased)return [0,0];const p=o.power.map((v,i)=>v*gains[i]),max=Math.max(...p,1e-20);return [1,0].map(bit=>(Math.max(...p.filter((_,i)=>!(gray[i]>>bit&1)))-Math.max(...p.filter((_,i)=>gray[i]>>bit&1)))/max*o.q);});}
+function findRoom(x,rate){
+  I.checkSamples(x,rate);I.validate(center,rate);const z=I.baseband(x,rate,center),r=z.r,scanner=bootstrapScanner(z),candidates=[];
+  for(const seed of scanner.peaks){let found=null;const predicted=Math.round(seed.k-bootAt*r);
+    for(let delta=-Math.round(.06*r);delta<=Math.round(.06*r);delta+=Math.max(1,Math.round(.002*r))){const k=predicted+delta;if(k<0||k+Math.round((roomBodyAt+.015)*r)>z.re.length)continue;const f=scanner.score(k+Math.round(bootAt*r)),cal=scanner.calibrationScore(k+Math.round(calAt*r),0),s=f+2*cal;if(f>=.22&&cal>=.20&&(!found||s>found.s))found={k,fsk:f,cal,s};}
+    if(found)candidates.push(found);
+  }
+  const out=[];for(const c of candidates.sort((a,b)=>b.s-a.s).slice(0,8)){
+    if(out.some(p=>Math.abs(p.startSeconds-c.k/r)<.25))continue;
+    const cal=calibrate(z,c,'quad-1');if(cal.score<.28||cal.obs.filter(o=>!o.erased).length<12)continue;
+    const gainsList=[[1,1,1,1],...(cal.usable?[cal.gains]:[])];let header=null;
+    for(const gains of gainsList){const h=decodeRoomFec(roomMetrics(z,cal.k,roomHeaderAt,2,cal.ppm,gains,cal.t),2);if(h&&validRoomLength(h.bytes[0])&&(h.bytes[0]^h.bytes[1])===255){header=h;break;}}
+    if(header)out.push({startSeconds:cal.k/r,length:header.bytes[0],ppm:cal.ppm,gains:cal.usable?cal.gains:null,bootstrapSync:c.fsk,score:c.s});
+  }return out.sort((a,b)=>a.startSeconds-b.startSeconds);
+}
+function decodeRoom(x,rate,c){I.checkSamples(x,rate);I.validate(center,rate);if(!validRoomLength(c.length)||!Number.isFinite(c.startSeconds))return null;const z=I.baseband(x,rate,center),r=z.r,k=Math.round(c.startSeconds*r);let attempts=0;
+  for(const gains of [[1,1,1,1],...(c.gains?[c.gains]:[])])for(const ppm of [...new Set([c.ppm,0,500,-500,1000,-1000,2000,-2000])]){const t=bank(r,tones['quad-1'],ppm);for(const shift of [0,-1,1,-2,2]){if(k+shift<0||Math.round(k+shift+(roomBodyAt+(c.length+4)*8*slot)*r*(1+ppm/1e6))>z.re.length)continue;attempts++;const result=verifyRoomBody(decodeRoomFec(roomMetrics(z,k+shift,roomBodyAt,c.length+4,ppm,gains,t),c.length+4),c.length);if(result)return {...result,startSeconds:c.startSeconds,bootstrapSync:c.bootstrapSync,decoder:gains.every(g=>g===1)?'raw':'calibrated',attempts};}}
+  return null;
+}
+return {trial,make,compare,symbols,scanLive,makeRoom,findRoom,decodeRoom,roomSeconds};
 }
 export const reliabilityTrial=kind=>modem(kind).trial;
 export const makeReliabilityTrial=(payload,rate,kind='reliability')=>modem(kind).make(payload,rate);
@@ -127,3 +161,9 @@ export function makeLiveFrame(payload,rate,{guard=true}={}){
   const lead=Math.round(LIVE_GUARD_SECONDS*rate),out=new Float32Array(lead+frame.length);out.set(frame,lead);return out;
 }
 export const scanLiveFrames=(x,rate)=>modem('live-link').scanLive(x,rate);
+
+const roomModem=modem('live-link');
+export const roomFrameSeconds=n=>roomModem.roomSeconds(n);
+export const makeRoomFrame=(bytes,rate,guard=.5)=>roomModem.makeRoom(bytes,rate,guard);
+export const findRoomHeaders=(x,rate)=>roomModem.findRoom(x,rate);
+export const decodeRoomFrame=(x,rate,c)=>roomModem.decodeRoom(x,rate,c);
