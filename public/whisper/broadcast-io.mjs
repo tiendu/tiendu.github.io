@@ -13,5 +13,5 @@ export class BroadcastAudioIO extends LiveAudioIO{
   if(Number.isFinite(this.ctx.currentTime)&&this.ctx.currentTime-(data.startFrame+data.samples.length)/this.rate>1)return;
   this.carrier.push(bandPower(data.samples,this.rate),Date.now());
  }
- onWorker(data){super.onWorker(data);this.syncCarrier();if(this.active&&!this.interrupted&&!this.tx&&data.kind==='pcm'&&data.epoch===this.epoch&&(data.stage==='header'||data.stage==='body'))this.carrier.hold(Date.now(),650);}
+ onWorker(data){const epoch=this.epoch;super.onWorker(data);if(this.active&&!this.interrupted&&!this.tx&&data.kind==='pcm'&&data.epoch===epoch&&this.epoch===epoch){for(const f of data.frames??[])this.event({type:'frame-diagnostic',...f});}this.syncCarrier();if(this.active&&!this.interrupted&&!this.tx&&data.kind==='pcm'&&data.epoch===this.epoch&&(data.pending>0||data.stage==='header'||data.stage==='body'))this.carrier.hold(Date.now(),650);}
 }

@@ -15,9 +15,9 @@ export class Receiver{
 // RX is a callback, not a request/response or competing receive() loop.
 // Exactly one TX pump owns playback. UI enqueue never awaits the radio.
 export class Peer{
- constructor(io,{sender=randomID(),event=()=>{},now=Date.now,pause=sleep,random=Math.random,copies=2}={}){
+ constructor(io,{sender=randomID(),event=()=>{},now=Date.now,pause=sleep,random=Math.random,copies=2,gapMs=350}={}){
   if(!Number.isInteger(copies)||copies<1||copies>3)throw Error('Invalid repeat count');
-  this.io=io;this.sender=sender;this.event=event;this.now=now;this.pause=pause;this.random=random;this.copies=copies;this.seq=0;this.queue=[];this.rx=new Receiver({now});this.active=false;this.running=false;
+  if(!Number.isInteger(gapMs)||gapMs<350||gapMs>5000)throw Error('Invalid gap');this.gapMs=gapMs;this.io=io;this.sender=sender;this.event=event;this.now=now;this.pause=pause;this.random=random;this.copies=copies;this.seq=0;this.queue=[];this.rx=new Receiver({now});this.active=false;this.running=false;
  }
  enqueue(name,text){if(!this.active)throw Error('Start listening first');if(this.queue.length>=LIMITS.outbox)throw Error('Queue full');if(this.seq===65535)throw Error('Sequence exhausted; restart peer');const seq=this.seq+1,frames=packMessage(this.sender,seq,name,text);this.seq=seq;
   const q={key:`${this.sender}:${seq}`,seq,frames,at:0,created:this.now()};this.queue.push(q);this.event({type:'queued',key:q.key,seq,fragments:frames.length,copies:this.copies});return q.key;
@@ -34,7 +34,7 @@ export class Peer{
    catch(e){if(e.code!=='AUDIO_INTERRUPTED')throw e;this.event({type:'interrupted',key:q.key});await this.pause(250);continue;}
    if(!this.active)break;q.at++;this.queue.shift();if(q.at<q.frames.length*this.copies)this.queue.push(q);else this.event({type:'completed',key:q.key});
    // Give other peers a chance to speak and preserve an RX interval.
-   await this.pause(350+Math.floor(this.random()*650));
+   await this.pause(this.gapMs+Math.floor(this.random()*650));
   }}finally{this.active=false;this.running=false;}
  }
 }
