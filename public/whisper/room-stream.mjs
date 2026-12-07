@@ -1,4 +1,4 @@
-import {findRoomHeaders,decodeRoomFrame,roomFrameSeconds,makeRoomFrame} from './reliability-research.mjs';
+import {findRoomHeaders,decodeRoomFrame,roomFrameSeconds,makeRoomFrame,compactFrameSeconds,findCompactHeaders,decodeCompactFrame} from './reliability-research.mjs';
 import {waveformFingerprint} from './diagnostic-research.mjs';
 export const ROOM_BUILD='0.8.0';
 export const roomFingerprint=()=>({build:ROOM_BUILD,wire:'room-v1',fixture:waveformFingerprint(makeRoomFrame(Uint8Array.of(1,2,3,4,5,6,7,8,9),48000),48000)});
@@ -6,7 +6,7 @@ export const roomFingerprint=()=>({build:ROOM_BUILD,wire:'room-v1',fixture:wavef
 // Fixed-capacity storage avoids copying the growing body on every callback.
 // PCM gaps invalidate the candidate; no repeated full-frame scans in flight.
 export class RoomScanner{
-  constructor(rate){if(!Number.isInteger(rate)||rate<44100||rate>96000)throw Error('Unsupported sample rate');this.rate=rate;this.storage=new Float32Array(rate*21);this.reset();}
+  constructor(rate,{compact=false}={}){if(!Number.isInteger(rate)||rate<44100||rate>96000)throw Error('Unsupported sample rate');this.rate=rate;this.phy=compact?'compact':'room';this.seconds=compact?compactFrameSeconds:roomFrameSeconds;this.find=compact?findCompactHeaders:findRoomHeaders;this.decode=compact?decodeCompactFrame:decodeRoomFrame;this.minScan=compact?1.15:2.2;this.scanInterval=compact?.3:.6;this.storage=new Float32Array(rate*21);this.reset();}
   get buffer(){return this.storage.subarray(0,this.used);}
   reset(){this.used=0;this.end=null;this.lastScan=null;this.pending=null;}
   push(samples,start){
@@ -15,8 +15,8 @@ export class RoomScanner{
     if(this.pending&&this.used+samples.length>this.storage.length){this.reset();return {gap:true,scanned:false,packets:[],stage:'reset',crcMiss:false};}
     if(!this.pending){const keep=Math.min(this.used,Math.max(0,Math.round(3.6*r)-samples.length));if(keep<this.used){this.storage.copyWithin(0,this.used-keep,this.used);this.used=keep;}}
     this.storage.set(samples,this.used);this.used+=samples.length;this.end=start+samples.length;const b=this.buffer,offset=this.end-b.length,packets=[];let scanned=false,stage='idle',crcMiss=false;
-    if(this.pending){stage='body';const c=this.pending,at=c.position-offset,needed=Math.ceil((roomFrameSeconds(c.length)+.06)*r);if(at<0){this.reset();return {gap:true,scanned:false,packets,stage:'reset',crcMiss:false};}if(b.length-at>=needed){scanned=true;const packet=decodeRoomFrame(b,r,{...c,startSeconds:at/r});if(packet)packets.push({...packet,position:c.position});else crcMiss=true;const consumed=Math.max(0,Math.min(b.length,at+Math.floor(roomFrameSeconds(c.length)*r)));this.storage.copyWithin(0,consumed,this.used);this.used-=consumed;this.pending=null;this.lastScan=null;stage=packet?'decoded':'crc-miss';}}
-    else if(b.length>=Math.ceil(2.2*r)&&(this.lastScan===null||this.end-this.lastScan>=Math.round(.6*r))){scanned=true;this.lastScan=this.end;const c=findRoomHeaders(b,r)[0];if(c){this.pending={...c,position:offset+Math.round(c.startSeconds*r)};stage='header';}}
+    if(this.pending){stage='body';const c=this.pending,at=c.position-offset,needed=Math.ceil((this.seconds(c.length)+.06)*r);if(at<0){this.reset();return {gap:true,scanned:false,packets,stage:'reset',crcMiss:false};}if(b.length-at>=needed){scanned=true;const packet=this.decode(b,r,{...c,startSeconds:at/r});if(packet)packets.push({...packet,position:c.position,phy:this.phy});else crcMiss=true;const consumed=Math.max(0,Math.min(b.length,at+Math.floor(this.seconds(c.length)*r)));this.storage.copyWithin(0,consumed,this.used);this.used-=consumed;this.pending=null;this.lastScan=null;stage=packet?'decoded':'crc-miss';}}
+    else if(b.length>=Math.ceil(this.minScan*r)&&(this.lastScan===null||this.end-this.lastScan>=Math.round(this.scanInterval*r))){scanned=true;this.lastScan=this.end;const c=this.find(b,r)[0];if(c){this.pending={...c,position:offset+Math.round(c.startSeconds*r)};stage='header';}}
     return {gap,scanned,packets,stage,crcMiss};
   }
 }
