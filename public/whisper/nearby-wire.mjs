@@ -1,7 +1,7 @@
 // Room-v2 envelope over the unchanged room-v1 physical modem. Plaintext.
 import {pinBytes,readPin,randomPin,randomRoomSession} from './room-wire.mjs';
 export {pinBytes,readPin,randomPin,randomRoomSession};
-export const N=Object.freeze({BEACON:17,JOIN:18,ACCEPT:19,READY:20,POLL:21,UP:22,ACK:23,EMPTY:24,GROUP:25,CHECK:26,GACK:27,MISS:28,CLOSE:29,LEAVE:30,NOTICE:31});
+export const N=Object.freeze({BEACON:17,JOIN:18,ACCEPT:19,READY:20,POLL:21,UP:22,ACK:23,EMPTY:24,GROUP:25,CHECK:26,GACK:27,MISS:28,CLOSE:29,LEAVE:30,NOTICE:31,INVITE:32,WINDOW:33});
 export const HOST=0,ALL=255,GUEST=254,CAPACITY=4,MAX_TEXT=512,MAX_BLOCK=55;
 const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true}),int=(x,m)=>Number.isInteger(x)&&x>=0&&x<=m,member=x=>int(x,253)&&x>0;
 export const nameBytes=s=>{const b=enc.encode(String(s).trim());if(!b.length||b.length>16)throw Error('Name must be 1–16 UTF-8 bytes');return b;};
@@ -10,7 +10,9 @@ export const nonce=()=>crypto.getRandomValues(new Uint8Array(4));
 export const equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 export function pack(p){const {type,room,src,dst,seq=0,final=false,body=new Uint8Array()}=p;if(!Object.values(N).includes(type)||!int(room,0xffffff)||!room||!int(seq,65535)||!(body instanceof Uint8Array)||body.length>56)throw Error('Invalid nearby envelope');
  const h=src===HOST,m=member(src),to=member(dst),b=body.length;let ok=false;
- switch(type){case N.BEACON:ok=h&&dst===ALL&&b>=2&&b<=18&&body[0]>=1&&body[0]<=4&&body[1]===4; if(ok&&b>2)nameText(body.slice(2));break;
+ switch(type){case N.INVITE:ok=h&&dst===ALL&&b===2&&body[0]>=1&&body[0]<4&&body[1]===4;break;
+ case N.WINDOW:ok=h&&dst===ALL&&b>=1&&b<=3&&body.every(member)&&new Set(body).size===b;break;
+ case N.BEACON:ok=h&&dst===ALL&&b>=2&&b<=18&&body[0]>=1&&body[0]<=4&&body[1]===4; if(ok&&b>2)nameText(body.slice(2));break;
  case N.JOIN:ok=src===GUEST&&dst===HOST&&b>=8&&b<=23;if(ok){readPin(body.slice(0,3));nameText(body.slice(7));}break;
  case N.ACCEPT:ok=h&&dst===GUEST&&b===8&&member(body[4])&&body[7]>=2&&body[7]<=4;break;
  case N.READY:ok=m&&dst===HOST&&b===4;break;

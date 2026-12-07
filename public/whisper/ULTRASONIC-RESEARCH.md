@@ -521,3 +521,57 @@ This is a staged discovery stability experiment, not a guaranteed latency or rel
 For private failure replay, extract the ZIP locally and run `node tests/whisper-replay-failure.mjs /path/to/failure-1.wav` from the repository root. The CLI tries both packet PHYs and reports headers, CRC results and presence evidence without printing decoded payloads.
 
 Nominal robust identity playback is 6.868 s including its guard (formerly 9.332 s for the default 21-byte named beacon). The repeated presence train is 1.530 s; therefore the scheduled presence-plus-identity discovery cycle is still limited by the silent 14.5 s JOIN window. Presence can appear earlier than a joinable room; it is not a promise of sub-second admission. Test the same direction and distance at the existing low gain, with compact control disabled initially.
+
+## v0.8.4 — Knock-first rendezvous and scheduled member requests
+
+The main Nearby Rooms app now uses `RendezvousHost` and `RendezvousMember`.
+The host repeats only the previously measured 1.53 s presence train, then
+listens for a 4.5 s knock window. When nobody responds it waits another
+1.2–2.2 s (plus 350 ms turnaround) before repeating. This removes the periodic
+full identity packet and its 14.5 s JOIN window from idle discovery. Idle
+nominal cycle: 7.58–8.58 s, not a measured time to discovery. Both signature
+patterns use 18 kHz, gain 0.13, two repeated coded patterns and the same detector.
+The new KNOCK pattern is different, and has not been qualified on new hardware.
+
+A scan can now display **Nearby device detected** without requiring a decoded
+identity. Presence is anonymous, not a count or a reliable device identifier.
+Select the detected signal, enter the six-digit PIN, and join. The member waits
+for a fresh presence and sends KNOCK after a short randomized delay. The host
+then stops advertising while it sends a 10-byte INVITE carrying its Room ID,
+count and capacity, opens a bounded JOIN window, verifies PIN, asks for host
+approval, then sends ACCEPT and waits for READY. An unanswered INVITE may be
+retried once with its same transaction sequence; ACCEPT retries preserve nonce
+and assigned ID. A later valid WINDOW listing that member confirms membership.
+The PIN and nonce are transmitted in plaintext. A manual public Room ID can
+restrict which INVITE the member accepts; without one it may attempt the first
+inviting host. Do not use sensitive PINs or messages. Multiple nearby rooms and
+simultaneous KNOCK/JOIN attempts are not collision-proof. The entire JOIN window
+is reserved before accepting to avoid interrupting another guest's transmission.
+A failed invitation eventually returns to presence scanning with bounded retries.
+
+For existing members, a single WINDOW control frame lists up to three member
+IDs in slot order. Each slot lasts 3.5 s; only members with a queued or pending
+message or leave request emit KNOCK in their own slot. Host waits through the
+whole window and grants turns only to detected requesters using addressed POLL.
+No routine per-member EMPTY response is needed. DATA, ACK, group broadcast,
+CHECK/GACK, deduplication, per-member sequence numbers and retry behavior remain
+as before. The UI queues messages asynchronously; the physical channel remains
+half-duplex and serialized. A pending uplink retries in a later request window.
+WINDOW frames also refresh membership count. Automatic windows continue (9 s
+quiet interval after the transaction); disabling them prevents automatic
+uplink service, but a host can open one manually. A silent disconnected member
+may occupy a slot until explicit leave, failed delivery, or room restart; idle
+presence/liveness detection and reliable host migration are not implemented.
+Pairing, long group broadcasts, and grant exchanges can defer other traffic.
+Request slots use approximate receive timing and are not hard real-time; new
+multi-device hardware tests are required.
+
+Both main-room transmit profiles are fixed to robust 28 ms; the old compact
+receiver and research/legacy modes remain for regression and investigation.
+No increase in gain, no new cryptography, no continuous tracking changes. Use
+only with pages visible, low volume, and stop if people or animals are disturbed.
+Both devices must reload into ROOMS / 0804. Diagnostic events distinguish
+presence, knock, pairing, invite, request window, grant and packet failures.
+Opt-in failure audio retains the previous privacy warning; review clips before
+sharing. The new signatures and timed slots are experimental until hardware
+validation; a clean synthetic round trip is not evidence of acoustic reliability.
