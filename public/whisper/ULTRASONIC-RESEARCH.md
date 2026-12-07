@@ -203,3 +203,18 @@ The modulation trial uses erasure-aware soft decoding, with no additional
 tracking/combining fallback. Old Quick/Timing comparisons remain available.
 Streaming remains opt-in and is not active during the modulation benchmark.
 No chat protocol, playback amplitude, or automatic transmission changes.
+
+## v0.7.9 — channel training (default test)
+
+Select **Channel training** on both devices (default). Wait for **Recording** on the receiver, then run the transmitter test. The fixed 19.5 kHz batch lasts about 14.86 s. It uses the same 0.13 peak digital gain and 28 ms slots. Existing modulation and timing benchmarks remain available; the main chat PHY is unchanged.
+
+Each of the two scheduled frames (2-FSK, then Gray-coded 4-FSK) contains:
+
+- Legacy two-chirp preamble (80 ms slot span), followed by a separate 16-tone native FSK preamble (448 ms slot span). Both acquisition scores are reported, but these different lengths/statistics are **not** an equal-energy or head-to-head sync reliability comparison.
+- 32 balanced calibration symbols, using that mode's tone bank (2-FSK: 19150/19850 Hz; 4-FSK: 18975/19325/19675/20025 Hz).
+- 48 different balanced held-out symbols. Report raw and calibrated confusion matrices (rows transmitted, columns decided), hard bit/symbol error rates among decided symbols, coverage and erasures separately. Never use the holdout or random payload to select alignment or estimate tone gain.
+- An independent random 8-byte payload with the existing interleaved Hamming/CRC32 structure and training-specific CRC domain tags. Raw and calibrated results are separate hypotheses for the same transmission, not two deliveries. Paste the transmitter token in Advanced settings if independent verification is needed.
+
+Acquisition uses a bounded native-tone search and chirp candidates, fixed frame offsets, and calibration sequence evidence. Unaligned/insufficient calibration is not assigned a BER. Per-tone received power is a digital correlation proxy, not calibrated SPL or physical channel gain. Tone gain normalization is bounded to 16x in **receiver power metrics only**; it does not change playback gain. It is not a noise covariance estimate or a full equalizer. Compare held-out BER and coverage before trusting calibration, and use CRC to assess actual random payload delivery. One frame per mode is not a reliability ranking. The reported chirp/native scores are different statistics, and global peaks may include false candidates. Continuous timeline and gap-aware repair remain available; the raw and repaired reports use the same captured PCM.
+
+Synthetic tests cover silence/noise, both sample rates, missing frames, chirp removal, separate known-symbol errors/erasures, tone imbalance with interference, wrong tokens, and timestamp-gap repair. Hardware validation, multiple-carrier selection, and automatic chat adaptation remain future work. Keep playback at low volume; stop if it causes audible disturbance. Do not increase volume to force decoding.
