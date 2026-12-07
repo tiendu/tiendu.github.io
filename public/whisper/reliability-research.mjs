@@ -49,7 +49,8 @@ function chooseFrames(z){
     for(let delta=-Math.round(.06*r);delta<=Math.round(.06*r);delta+=Math.max(1,Math.round(.002*r))){
       const k=predicted+delta;if(k+Math.round(payloadAt*r)>z.re.length)continue;
       const f=scanner.score(k+Math.round(bootAt*r)),cal=scanner.calibrationScore(k+Math.round(calAt*r),i),s=f+2*cal;
-      if(f>=.22&&cal>=.20&&(!found||s>found.s))found={k,fsk:f,cal,s,id:m};
+      // Cropped prefixes have fewer independent sync observations.
+      if(f>=.22&&cal>=(k<0?.55:.20)&&(!found||s>found.s))found={k,fsk:f,cal,s,id:m};
     }
     if(found)candidates.push(found);
   }

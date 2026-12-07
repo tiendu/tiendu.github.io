@@ -371,3 +371,36 @@ inspect it before sharing. No upload or transmission is automatic.
 Run `node --test --test-concurrency=1 tests/whisper-v0*.test.mjs`. Synthetic
 fixtures do not establish real-device performance. Collect matching TX JSON
 and RX ZIP for hardware regression fixtures, with consent to retain audio.
+
+### v0.7.14 — Replay and build consistency
+
+The receiver checks a versioned analysis worker with a `hello` request before
+capture becomes ready, and again before sending PCM for final analysis. A stale
+worker that responds with `Invalid analysis type` or a different build is
+rejected before recording. The service worker reloads cache entries on install,
+rejects explicitly mismatched build URLs, and asks for a page reload on a
+controller update. An old page already served by an older service worker may
+still need a reload. These checks are not cryptographic integrity checks.
+
+Import a previously exported diagnostic ZIP under Advanced settings. The local
+reader accepts only the three-entry, uncompressed Whisper archive format, checks
+entry CRCs and WAV/capture metadata, and replays the recorded kind, options and
+chunk positions. An explicitly entered TX token overrides the saved token.
+The original analysis error/version is preserved separately from replay results.
+No network upload, playback or microphone access is needed to replay a ZIP.
+
+For reliability frames only, a candidate whose frame starts before the recording
+requires calibration acquisition score >= 0.55 rather than 0.20. This is a
+conservative heuristic to suppress an observed false alignment, not a recovery
+of missing samples. It may reject a genuine weak cropped frame. All waveforms,
+gain, FEC, CRC domains and complete-frame thresholds are unchanged. The legacy
+adaptive decoder is retained unchanged.
+
+Optional local hardware regression: set `WHISPER_NEGATIVE_ZIP` and
+`WHISPER_POSITIVE_ZIP` to the original two diagnostic archives, then run
+`node --test tests/whisper-v0714.test.mjs`. Do not commit private recordings.
+The known reverse-direction fixture should retain 3 CRC-valid frames while the
+previous misleading first-frame alignment is rejected; the weak forward fixture
+should remain 0/4. This is replay validation, not a fresh hardware measurement.
+Direction-specific profile caching and automatic timing selection remain future
+work.
