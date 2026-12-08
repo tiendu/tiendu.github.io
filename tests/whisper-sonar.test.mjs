@@ -52,9 +52,9 @@ test('capture worklet reports absolute samples and resets on a gap',async()=>{
     globalThis.currentFrame=1628;c.process([[new Float32Array(128)]]);assert.equal(messages[2].start,1500);
   }finally{delete globalThis.AudioWorkletProcessor;delete globalThis.registerProcessor;delete globalThis.currentFrame;}
 });
-test('home wiring, unique IDs, cached modules and no old chat entry point',async()=>{
+test('archived sonar wiring, unique IDs, cached modules and no old chat entry point',async()=>{
   const {readFileSync}=await import('node:fs'),dir=new URL('../public/whisper/',import.meta.url),read=f=>readFileSync(new URL(f,dir),'utf8');
-  const html=read('index.html'),ui=read('sonar-app.mjs'),sw=read('sw.js'),ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
+  const html=read('sonar.html'),ui=read('sonar-app.mjs'),sw=read('sw.js'),ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
   assert.equal(ids.length,new Set(ids).size);for(const [,id] of ui.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);
   assert.match(html,/sonar-app\.mjs/);assert.doesNotMatch(html,/distributed-app\.mjs/);assert.match(html,/lab\.html/);
   for(const f of ['sonar.mjs','sonar-audio.mjs','sonar-worker.mjs','sonar-capture.mjs','sonar-app.mjs']){assert.ok(sw.includes(`'./${f}'`),f);assert.ok(read(f).length);}

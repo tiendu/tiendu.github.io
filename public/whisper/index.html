@@ -1,245 +1,55 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Whisper — Sonar</title>
-  <meta name="theme-color" content="#041018" />
-  <style>
-    :root {
-      --bg: #041018;
-      --panel: rgba(8, 20, 30, 0.86);
-      --text: #d9f7ff;
-      --muted: #86a9b7;
-      --accent: #39d0ff;
-      --accent-2: #7affc8;
-      --danger: #ff7676;
-      --ring: rgba(57, 208, 255, 0.18);
-      --grid: rgba(147, 227, 255, 0.08);
-      --dot: rgba(122, 255, 200, 0.95);
-      --shadow: 0 10px 30px rgba(0,0,0,.28);
-      --font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    }
-    * { box-sizing: border-box; }
-    html, body { margin: 0; height: 100%; background: radial-gradient(circle at top, #0b2436, #041018 65%); color: var(--text); font-family: var(--font); }
-    body { min-height: 100%; }
-    .wrap {
-      max-width: 980px;
-      margin: 0 auto;
-      padding: 20px;
-      display: grid;
-      gap: 16px;
-    }
-    .hero {
-      display: grid;
-      gap: 8px;
-      align-items: start;
-    }
-    .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      color: var(--muted);
-      font-size: 12px;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-    }
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 999px;
-      background: var(--accent-2);
-      box-shadow: 0 0 12px var(--accent-2);
-    }
-    h1 { margin: 0; font-size: clamp(28px, 6vw, 56px); line-height: 1; }
-    .sub { margin: 0; color: var(--muted); max-width: 60ch; line-height: 1.5; }
-    .card {
-      background: var(--panel);
-      border: 1px solid rgba(120, 210, 255, 0.12);
-      border-radius: 20px;
-      box-shadow: var(--shadow);
-      overflow: hidden;
-    }
-    .topbar {
-      display: grid;
-      gap: 12px;
-      grid-template-columns: 1fr auto;
-      align-items: center;
-      padding: 16px 18px;
-      border-bottom: 1px solid rgba(120, 210, 255, 0.1);
-    }
-    .statusline {
-      display: grid;
-      gap: 4px;
-    }
-    .statusline strong { font-size: 16px; }
-    .statusline span { color: var(--muted); font-size: 14px; }
-    .controls { display: flex; align-items: center; gap: 10px; }
-    .toggle {
-      appearance: none;
-      border: none;
-      border-radius: 999px;
-      padding: 14px 22px;
-      min-width: 120px;
-      background: linear-gradient(180deg, #4ae1ff, #1494bf);
-      color: #031018;
-      font-weight: 800;
-      letter-spacing: .06em;
-      cursor: pointer;
-      box-shadow: 0 12px 30px rgba(57, 208, 255, .3);
-      transition: transform .16s ease, opacity .16s ease, filter .16s ease;
-    }
-    .toggle[data-scanning="true"] {
-      background: linear-gradient(180deg, #ffc15c, #ff7f50);
-      color: #291307;
-      box-shadow: 0 12px 30px rgba(255, 170, 88, .25);
-    }
-    .toggle:hover { transform: translateY(-1px); }
-    .toggle:disabled { opacity: .6; cursor: wait; }
-    .meta {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-      padding: 12px 18px;
-      border-bottom: 1px solid rgba(120, 210, 255, 0.08);
-    }
-    .metric {
-      padding: 10px 12px;
-      background: rgba(7, 16, 24, 0.45);
-      border-radius: 14px;
-      border: 1px solid rgba(120, 210, 255, 0.08);
-    }
-    .metric .k { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-    .metric .v { font-size: 18px; font-weight: 700; }
-    .canvas-wrap {
-      position: relative;
-      aspect-ratio: 1 / 1;
-      background:
-        radial-gradient(circle at center, rgba(57,208,255,.08) 0 1px, transparent 1px 100%),
-        radial-gradient(circle at center, rgba(57,208,255,.05), transparent 62%),
-        linear-gradient(180deg, rgba(4,16,24,.8), rgba(4,16,24,.98));
-    }
-    canvas { display: block; width: 100%; height: 100%; }
-    .legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px 16px;
-      padding: 12px 18px 18px;
-      color: var(--muted);
-      font-size: 13px;
-    }
-    .chip { display: inline-flex; align-items: center; gap: 8px; }
-    .swatch {
-      width: 12px; height: 12px; border-radius: 999px;
-      background: var(--accent);
-      box-shadow: 0 0 8px currentColor;
-    }
-    .swatch.dotty { background: var(--dot); color: var(--dot); }
-    .swatch.soft { background: rgba(122,255,200,.4); color: rgba(122,255,200,.4); }
-    details {
-      margin-top: 6px;
-      background: rgba(6, 16, 24, 0.42);
-      border-radius: 14px;
-      border: 1px solid rgba(120, 210, 255, 0.08);
-      overflow: hidden;
-    }
-    summary {
-      cursor: pointer;
-      list-style: none;
-      padding: 14px 16px;
-      color: var(--muted);
-      user-select: none;
-    }
-    summary::-webkit-details-marker { display: none; }
-    .diag {
-      padding: 0 16px 16px;
-      display: grid;
-      gap: 10px;
-    }
-    pre {
-      margin: 0;
-      background: rgba(1, 8, 13, 0.65);
-      color: #baf4ff;
-      border-radius: 12px;
-      padding: 12px;
-      max-height: 260px;
-      overflow: auto;
-      font-size: 12px;
-      line-height: 1.45;
-      border: 1px solid rgba(120, 210, 255, 0.08);
-    }
-    .hint {
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.45;
-      padding: 0 18px 18px;
-    }
-    a, button.linklike {
-      color: var(--accent);
-      text-decoration: none;
-      background: none;
-      border: none;
-      padding: 0;
-      font: inherit;
-      cursor: pointer;
-    }
-    @media (max-width: 720px) {
-      .topbar { grid-template-columns: 1fr; }
-      .controls { justify-content: flex-start; }
-      .meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101512">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'">
+  <title>Whisper — Audio Lab</title>
+  <meta name="description" content="A pocket sound atlas. Explore the frequencies around you and compare the hearing ranges of animals.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./audio-lab.css?build=audio010">
 </head>
 <body>
-  <div class="wrap">
-    <header class="hero">
-      <div class="eyebrow"><span class="dot"></span> Whisper / Sonar / 0.2.2</div>
-      <h1>Echo Sketch</h1>
-      <p class="sub">Tap <strong>SCAN</strong> to test near-ultrasonic echoes (18–19 kHz, fixed low gain). <strong>STOP</strong> freezes the sketch and releases the microphone. Sound may be audible: use only in an appropriate space, without headphones, and stop if anyone or any animal is disturbed. Never raise system volume to compensate. Sessions end after 45 seconds.</p>
-    </header>
-
-    <section class="card">
-      <div class="topbar">
-        <div class="statusline">
-          <strong id="status-title">Idle</strong>
-          <span id="status-sub">Ready. Keep volume at a normal level. If you hear the scan, stop immediately.</span>
-        </div>
-        <div class="controls">
-          <button id="scan-toggle" class="toggle" type="button" data-scanning="false" aria-pressed="false">SCAN</button>
-        </div>
-      </div>
-
-      <div class="meta">
-        <div class="metric"><div class="k">Band</div><div class="v" id="metric-band">—</div></div>
-        <div class="metric"><div class="k">Frames</div><div class="v" id="metric-frames">0</div></div>
-        <div class="metric"><div class="k">Candidate range</div><div class="v" id="metric-echo">—</div></div>
-        <div class="metric"><div class="k">Sketch mode</div><div class="v" id="metric-mode">Range only</div></div>
-      </div>
-
-      <div class="canvas-wrap">
-        <canvas id="sketch" width="1024" height="1024" aria-label="Whisper sonar sketch"></canvas>
-      </div>
-
-      <div class="legend">
-        <span class="chip"><span class="swatch dotty"></span>Echo candidates</span>
-        <span class="chip"><span class="swatch soft"></span>Repeated echo support</span>
-        <span class="chip"><span class="swatch"></span>Range rings and origin</span>
-        <span class="chip"><button class="linklike" id="save-png" type="button">Save PNG</button></span>
-        <span class="chip"><button class="linklike" id="export-json" type="button">Export JSON</button></span>
-      </div>
-
-      <details>
-        <summary>Diagnostics</summary>
-        <div class="diag">
-          <div class="hint">The main UI stays simple. Diagnostics live here so the page still feels like a product, not a DSP dashboard.</div>
-          <pre id="diag">No scan yet.</pre>
-        </div>
-      </details>
-
-      <p class="hint">Keep the device still while scanning. Rings show separated excess-path candidates, not bearing, object identity or a 2D room map. The dashed inner circle marks unresolved near-field range. No reliable reference = no painting. No raw audio leaves the device. <a href="lab.html">Hardware lab</a>.</p>
-    </section>
-  </div>
-
-  <script type="module" src="./sonar-app.mjs"></script>
+<main>
+  <header class="masthead">
+    <div><p class="eyebrow">FIELD NOTES / 001</p><h1>WHISPER<span class="dot">.</span></h1><p class="subtitle">The world sounds different to everyone.</p></div>
+    <div class="edition"><span class="signal" aria-hidden="true">▂▅▇▃▆</span><br>AUDIO LAB<br>01 / PASSIVE</div>
+  </header>
+  <section class="panel instrument" aria-labelledby="instrument-title">
+    <div class="panel-head"><div><p class="eyebrow">01 / LIVE INSTRUMENT</p><h2 id="instrument-title">Listen to the room.</h2></div><button id="scan-toggle" aria-pressed="false" type="button">SCAN <span aria-hidden="true">▶</span></button></div>
+    <div class="status" role="status" id="status">IDLE — Microphone off. Press SCAN to listen.</div>
+    <div class="readings">
+      <div><span>Strongest bin</span><strong id="peak">—</strong></div>
+      <div><span>Signal RMS</span><strong id="level">—</strong></div>
+      <div><span>Sample rate</span><strong id="rate">—</strong></div>
+      <div><span>Digital ceiling</span><strong id="ceiling">—</strong></div>
+    </div>
+    <div class="plot-head"><h3>SPECTRUM <small>/ dBFS</small></h3><span class="legend"><i></i> Live <i class="hold"></i> Peak hold</span></div>
+    <canvas id="spectrum" class="spectrum" tabindex="0" aria-label="Log-frequency spectrum. Tap or use arrow keys to inspect a frequency.">Live frequency spectrum.</canvas>
+    <p class="plot-note" id="probe">Select a frequency on the plot or in the atlas.</p>
+    <div class="plot-head"><h3>SPECTROGRAM <small>/ recent history</small></h3><span>Newest at top ↓</span></div>
+    <canvas id="waterfall" class="waterfall" aria-label="Recent frequency spectra, newest at top">Recent frequency history.</canvas>
+    <div class="heat-legend"><span>−110 dBFS</span><i></i><span>−20 dBFS</span></div>
+    <div class="plot-head"><h3>WAVEFORM <small>/ last 20 ms</small></h3><span>Normalized amplitude</span></div>
+    <canvas id="waveform" class="waveform" aria-label="Recent microphone waveform">Microphone waveform.</canvas>
+    <p class="plot-note">Levels are digital (dBFS), not calibrated sound pressure (dB SPL). A strong bin is not a sound-source identification.</p>
+  </section>
+  <section class="panel atlas" aria-labelledby="atlas-title">
+    <p class="eyebrow">02 / SOUND ATLAS</p><h2 id="atlas-title">Other ears, other worlds.</h2>
+    <p>Explore a frequency, even with the microphone off. Lit sprites indicate that the frequency falls within an approximate reference hearing range.</p>
+    <div class="atlas-readout"><output id="frequency" for="frequency-slider">18.50 kHz</output><span id="coverage">Reference only · start a scan to see the digital ceiling.</span></div>
+    <label class="sr-only" for="frequency-slider">Explore frequency on a logarithmic scale</label><input id="frequency-slider" type="range" min="0" max="1000" step="1" value="780">
+    <div class="atlas-axis" aria-hidden="true" id="atlas-axis"></div>
+    <div id="species" class="species"></div>
+    <div class="atlas-legend"><i></i> Reference hearing range <i class="hatched"></i> Outside digital ceiling <i class="cursor"></i> Selected frequency</div>
+    <aside class="note"><h3>YOUR MICROPHONE HAS LIMITS.</h3><p id="limit-copy">Start a scan to read the browser's actual analysis sample rate. At 48 kHz, the theoretical upper frequency is 24 kHz (half the sample rate).</p><p>The real recording range may be narrower because of the microphone, audio filters, operating system and resampling. We cannot infer its sensitivity from the sample rate or from quiet bins. Frequencies outside the digital ceiling are reference only, never measured.</p><p>Animal ranges are approximate, depend on species, age, sound level and sensitivity, and do not mean an animal could hear a particular sound. The bat example is a broad reference, not every bat; beluga hearing is measured underwater. This is not a hearing test.</p><p class="closing">A sound your device cannot detect may still be there.</p><p class="sources">Sources: <a href="https://www.cfr.lsu.edu/vetmed/deafness/hearingrange.php" rel="noopener noreferrer" target="_blank">LSU comparative hearing ranges</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK20366/" rel="noopener noreferrer" target="_blank">Human hearing reference</a>.</p></aside>
+  </section>
+  <details class="panel tools"><summary>03 / EXPORT &amp; DIAGNOSTICS</summary><p>Save the current charts or digital spectrum data. No raw audio recording, no uploads.</p><div class="actions"><button type="button" id="save-png" disabled>Save charts PNG</button><button type="button" id="export-json" disabled>Export JSON</button></div><pre id="diagnostics">No scan yet.</pre></details>
+  <details class="panel tools"><summary>04 / EXPERIMENT ARCHIVE</summary><p>Earlier acoustic experiments remain available. Unlike Audio Lab, some of these pages can play sound.</p><nav class="archive"><a href="sonar.html">Echo Sketch (sonar)</a><a href="link.html">Acoustic chat</a><a href="lab.html">Hardware lab</a><a href="multichannel-lab.html">Multichannel lab</a><a href="ultrasonic.html">Ultrasonic research</a><a href="mic-check.html">Microphone check</a><a href="legacy.html">Original modem</a><a href="link-legacy.html">Link legacy</a><a href="room-legacy.html">Rooms legacy</a><a href="nearby-legacy.html">Nearby legacy</a><a href="broker-legacy.html">Broker legacy</a><a href="broadcast-legacy.html">Broadcast legacy</a></nav></details>
+  <footer><span>WHISPER / LOCAL FIRST</span><span id="offline">No audio leaves this page.</span></footer>
+</main>
+<script type="module" src="./audio-lab.mjs?build=audio010"></script>
 </body>
 </html>

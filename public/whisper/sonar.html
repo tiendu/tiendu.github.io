@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Whisper — Sonar</title>
+  <meta name="theme-color" content="#041018" />
+  <style>
+    :root {
+      --bg: #041018;
+      --panel: rgba(8, 20, 30, 0.86);
+      --text: #d9f7ff;
+      --muted: #86a9b7;
+      --accent: #39d0ff;
+      --accent-2: #7affc8;
+      --danger: #ff7676;
+      --ring: rgba(57, 208, 255, 0.18);
+      --grid: rgba(147, 227, 255, 0.08);
+      --dot: rgba(122, 255, 200, 0.95);
+      --shadow: 0 10px 30px rgba(0,0,0,.28);
+      --font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: radial-gradient(circle at top, #0b2436, #041018 65%); color: var(--text); font-family: var(--font); }
+    body { min-height: 100%; }
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      gap: 16px;
+    }
+    .hero {
+      display: grid;
+      gap: 8px;
+      align-items: start;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--accent-2);
+      box-shadow: 0 0 12px var(--accent-2);
+    }
+    h1 { margin: 0; font-size: clamp(28px, 6vw, 56px); line-height: 1; }
+    .sub { margin: 0; color: var(--muted); max-width: 60ch; line-height: 1.5; }
+    .card {
+      background: var(--panel);
+      border: 1px solid rgba(120, 210, 255, 0.12);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .topbar {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      padding: 16px 18px;
+      border-bottom: 1px solid rgba(120, 210, 255, 0.1);
+    }
+    .statusline {
+      display: grid;
+      gap: 4px;
+    }
+    .statusline strong { font-size: 16px; }
+    .statusline span { color: var(--muted); font-size: 14px; }
+    .controls { display: flex; align-items: center; gap: 10px; }
+    .toggle {
+      appearance: none;
+      border: none;
+      border-radius: 999px;
+      padding: 14px 22px;
+      min-width: 120px;
+      background: linear-gradient(180deg, #4ae1ff, #1494bf);
+      color: #031018;
+      font-weight: 800;
+      letter-spacing: .06em;
+      cursor: pointer;
+      box-shadow: 0 12px 30px rgba(57, 208, 255, .3);
+      transition: transform .16s ease, opacity .16s ease, filter .16s ease;
+    }
+    .toggle[data-scanning="true"] {
+      background: linear-gradient(180deg, #ffc15c, #ff7f50);
+      color: #291307;
+      box-shadow: 0 12px 30px rgba(255, 170, 88, .25);
+    }
+    .toggle:hover { transform: translateY(-1px); }
+    .toggle:disabled { opacity: .6; cursor: wait; }
+    .meta {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      padding: 12px 18px;
+      border-bottom: 1px solid rgba(120, 210, 255, 0.08);
+    }
+    .metric {
+      padding: 10px 12px;
+      background: rgba(7, 16, 24, 0.45);
+      border-radius: 14px;
+      border: 1px solid rgba(120, 210, 255, 0.08);
+    }
+    .metric .k { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .metric .v { font-size: 18px; font-weight: 700; }
+    .canvas-wrap {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      background:
+        radial-gradient(circle at center, rgba(57,208,255,.08) 0 1px, transparent 1px 100%),
+        radial-gradient(circle at center, rgba(57,208,255,.05), transparent 62%),
+        linear-gradient(180deg, rgba(4,16,24,.8), rgba(4,16,24,.98));
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding: 12px 18px 18px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .chip { display: inline-flex; align-items: center; gap: 8px; }
+    .swatch {
+      width: 12px; height: 12px; border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 8px currentColor;
+    }
+    .swatch.dotty { background: var(--dot); color: var(--dot); }
+    .swatch.soft { background: rgba(122,255,200,.4); color: rgba(122,255,200,.4); }
+    details {
+      margin-top: 6px;
+      background: rgba(6, 16, 24, 0.42);
+      border-radius: 14px;
+      border: 1px solid rgba(120, 210, 255, 0.08);
+      overflow: hidden;
+    }
+    summary {
+      cursor: pointer;
+      list-style: none;
+      padding: 14px 16px;
+      color: var(--muted);
+      user-select: none;
+    }
+    summary::-webkit-details-marker { display: none; }
+    .diag {
+      padding: 0 16px 16px;
+      display: grid;
+      gap: 10px;
+    }
+    pre {
+      margin: 0;
+      background: rgba(1, 8, 13, 0.65);
+      color: #baf4ff;
+      border-radius: 12px;
+      padding: 12px;
+      max-height: 260px;
+      overflow: auto;
+      font-size: 12px;
+      line-height: 1.45;
+      border: 1px solid rgba(120, 210, 255, 0.08);
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+      padding: 0 18px 18px;
+    }
+    a, button.linklike {
+      color: var(--accent);
+      text-decoration: none;
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      cursor: pointer;
+    }
+    @media (max-width: 720px) {
+      .topbar { grid-template-columns: 1fr; }
+      .controls { justify-content: flex-start; }
+      .meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="eyebrow"><span class="dot"></span> Whisper / Sonar / 0.2.2</div>
+      <h1>Echo Sketch</h1>
+      <p class="sub">Tap <strong>SCAN</strong> to test near-ultrasonic echoes (18–19 kHz, fixed low gain). <strong>STOP</strong> freezes the sketch and releases the microphone. Sound may be audible: use only in an appropriate space, without headphones, and stop if anyone or any animal is disturbed. Never raise system volume to compensate. Sessions end after 45 seconds.</p>
+    </header>
+
+    <section class="card">
+      <div class="topbar">
+        <div class="statusline">
+          <strong id="status-title">Idle</strong>
+          <span id="status-sub">Ready. Keep volume at a normal level. If you hear the scan, stop immediately.</span>
+        </div>
+        <div class="controls">
+          <button id="scan-toggle" class="toggle" type="button" data-scanning="false" aria-pressed="false">SCAN</button>
+        </div>
+      </div>
+
+      <div class="meta">
+        <div class="metric"><div class="k">Band</div><div class="v" id="metric-band">—</div></div>
+        <div class="metric"><div class="k">Frames</div><div class="v" id="metric-frames">0</div></div>
+        <div class="metric"><div class="k">Candidate range</div><div class="v" id="metric-echo">—</div></div>
+        <div class="metric"><div class="k">Sketch mode</div><div class="v" id="metric-mode">Range only</div></div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="sketch" width="1024" height="1024" aria-label="Whisper sonar sketch"></canvas>
+      </div>
+
+      <div class="legend">
+        <span class="chip"><span class="swatch dotty"></span>Echo candidates</span>
+        <span class="chip"><span class="swatch soft"></span>Repeated echo support</span>
+        <span class="chip"><span class="swatch"></span>Range rings and origin</span>
+        <span class="chip"><button class="linklike" id="save-png" type="button">Save PNG</button></span>
+        <span class="chip"><button class="linklike" id="export-json" type="button">Export JSON</button></span>
+      </div>
+
+      <details>
+        <summary>Diagnostics</summary>
+        <div class="diag">
+          <div class="hint">The main UI stays simple. Diagnostics live here so the page still feels like a product, not a DSP dashboard.</div>
+          <pre id="diag">No scan yet.</pre>
+        </div>
+      </details>
+
+      <p class="hint">Keep the device still while scanning. Rings show separated excess-path candidates, not bearing, object identity or a 2D room map. The dashed inner circle marks unresolved near-field range. No reliable reference = no painting. No raw audio leaves the device. <a href="lab.html">Hardware lab</a>.</p>
+    </section>
+  </div>
+
+  <script type="module" src="./sonar-app.mjs"></script>
+</body>
+</html>
