@@ -1,0 +1,6 @@
+#hw-hub canvas{display:block;width:100%;height:auto;border:1px solid currentColor;border-radius:6px;background:transparent}
+#hw-hub .hw-table{overflow:auto;max-height:26rem;margin:1rem 0}
+#hw-hub table{width:100%;border-collapse:collapse;font-size:.85rem;font-variant-numeric:tabular-nums}
+#hw-hub th,#hw-hub td{padding:.45rem .35rem;text-align:left;border-bottom:1px solid currentColor;white-space:nowrap}
+#hw-hub th{position:sticky;top:0;background:Canvas;color:CanvasText}
+#hw-hub[hidden],#legacy-lab[hidden]{display:none!important}
