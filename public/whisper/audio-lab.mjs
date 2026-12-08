@@ -1,7 +1,7 @@
-import {PassiveProfile,PROFILE_BANDS,localProfileStorage} from './audio-lab-profile.mjs?build=audio017';
-import {VERSION,FFT_SIZE,MIN_HZ,FLOOR,HISTORY_COLUMNS,HISTORY_LENGTH,INTERVAL_MS,SPECIES,clamp,nyquist,logPosition,formatHz,rmsDb,strongestBin,logBuckets,updatePeakHold,pushHistory,jsonBins,LED_COLUMNS,LED_ROWS,ledBands,ledColor,DISPLAY_CEILING,phosphorColor} from './audio-lab-core.mjs?build=audio017';
-import {PassiveCapture} from './audio-lab-capture.mjs?build=audio017';
-import {zooReadings,spritePath,MASCOT,mascotMood,mascotMessage} from './audio-lab-zoo.mjs?build=audio017';
+import {PassiveProfile,PROFILE_BANDS,localProfileStorage} from './audio-lab-profile.mjs?build=audio018';
+import {VERSION,FFT_SIZE,MIN_HZ,FLOOR,HISTORY_COLUMNS,HISTORY_LENGTH,INTERVAL_MS,SPECIES,clamp,nyquist,logPosition,formatHz,rmsDb,strongestBin,logBuckets,updatePeakHold,pushHistory,jsonBins,LED_ROWS,ledColumnsForWidth,historyRows,ledBands,ledColor,DISPLAY_CEILING,phosphorColor} from './audio-lab-core.mjs?build=audio018';
+import {PassiveCapture} from './audio-lab-capture.mjs?build=audio018';
+import {zooReadings,spritePath,MASCOT,mascotMood,mascotMessage} from './audio-lab-zoo.mjs?build=audio018';
 const $=id=>document.getElementById(id);
 const charts=[$('spectrum'),$('waterfall'),$('waveform')],toggle=$('scan-toggle'),resumeButton=$('resume-audio');
 const colors={bg:'#0c110e',grid:'#29382e',muted:'#a0b1a3',live:'#b7e49b',hold:'#658cff'};
@@ -35,13 +35,16 @@ function placeholder(c,g,text){c.fillStyle=colors.muted;c.textAlign='center';c.f
 function drawSpectrum(){
   const {c,w,h}=prepare(charts[0]),g=geometry(w,h),max=nyquist(rate)??24000;
   c.fillStyle='#060a09';c.fillRect(g.left,g.top,g.width,g.height);
-  const bands=ledBands(bins,hold,rate),dx=g.width/LED_COLUMNS,dy=g.height/LED_ROWS;
-  const gapX=Math.min(2,dx*.23),gapY=Math.min(2,dy*.23);
-  for(let i=0;i<LED_COLUMNS;i++)for(let j=0;j<LED_ROWS;j++){
+  const columns=ledColumnsForWidth(g.width),liveBuckets=history.at(-1)?.db;
+  const bands=ledBands(bins,hold,rate,columns,liveBuckets),dx=g.width/columns,dy=g.height/LED_ROWS;
+  $('spectrum-density').textContent=String(columns);
+  const gapX=Math.min(1.6,dx*.22),gapY=Math.min(2,dy*.23);
+  for(let i=0;i<columns;i++)for(let j=0;j<LED_ROWS;j++){
     const x=g.left+i*dx+gapX/2,y=g.top+g.height-(j+1)*dy+gapY/2;
     const lit=j<(bands[i]?.level??0);
     c.fillStyle=lit?ledColor(j):'#16201e';
-    if(lit){c.shadowColor=c.fillStyle;c.shadowBlur=2;}else c.shadowBlur=0;
+    // No per-cell glow: dense grids stay crisp and cheaper to paint.
+    c.shadowBlur=0;
     c.fillRect(x,y,dx-gapX,dy-gapY);
   }
   c.shadowBlur=0;
@@ -62,22 +65,21 @@ function drawWaterfall(){
   const {c,w,h}=prepare(charts[1]),g=geometry(w,h),max=nyquist(rate)??24000;
   axis(c,g,max,false);
   if(!history.length){placeholder(c,g,'NO SPECTRAL HISTORY');return;}
-  const image=heatCtx.createImageData(HISTORY_COLUMNS,HISTORY_LENGTH);
+  const image=heatCtx.createImageData(HISTORY_COLUMNS,HISTORY_LENGTH),rows=historyRows(history);
   for(let y=0;y<HISTORY_LENGTH;y++){
-    const row=history[history.length-1-y]?.db;
+    const row=rows[y];
     for(let x=0;x<HISTORY_COLUMNS;x++){
-      const db=row?.[x],rgb=palette[y][clamp(Math.round((Number.isFinite(db)?db:FLOOR)-FLOOR),0,DISPLAY_CEILING-FLOOR)],at=4*(y*HISTORY_COLUMNS+x);
+      const db=row?.[x],rgb=row?palette[y][clamp(Math.round((Number.isFinite(db)?db:FLOOR)-FLOOR),0,DISPLAY_CEILING-FLOOR)]:[25,32,28],at=4*(y*HISTORY_COLUMNS+x);
       image.data[at]=rgb[0];image.data[at+1]=rgb[1];image.data[at+2]=rgb[2];image.data[at+3]=255;
     }
   }
   heatCtx.putImageData(image,0,0);c.imageSmoothingEnabled=false;c.drawImage(heatCanvas,g.left,g.top,g.width,g.height);
-  c.fillStyle=colors.muted;c.textAlign='right';c.fillText('LATEST',g.left-5,g.top+4);
-  const age=(history.at(-1).t-history[0].t)/1000,y=g.top+g.height*(history.length-1)/HISTORY_LENGTH;
-  if(history.length>15)c.fillText(`-${age.toFixed(1)}s`,g.left-5,y);
+  c.fillStyle=colors.muted;c.textAlign='right';
+  for(const sec of [0,3,6,9,12])c.fillText(sec?`-${sec}s`:'NOW',g.left-5,g.top+Math.min(g.height-5,Math.max(5,g.height*sec/12)));
 }
 function drawWaveform(){const {c,w,h}=prepare(charts[2]),g=geometry(w,h);c.strokeStyle=colors.grid;for(const v of [1,0,-1]){const y=g.top+(1-v)*g.height/2;c.beginPath();c.moveTo(g.left,y);c.lineTo(g.left+g.width,y);c.stroke();c.fillStyle=colors.muted;c.textAlign='right';c.fillText(String(v),g.left-5,y);}c.fillStyle=colors.muted;c.textAlign='left';c.fillText('-20 ms',g.left,g.top+g.height+12);c.textAlign='right';c.fillText('0',g.left+g.width,g.top+g.height+12);if(!wave){placeholder(c,g,'NO WAVEFORM');return;}c.strokeStyle=colors.live;c.beginPath();for(let i=0;i<wave.length;i++){const x=g.left+g.width*i/(wave.length-1),y=g.top+(1-clamp(wave[i],-1,1))*g.height/2;if(i)c.lineTo(x,y);else c.moveTo(x,y);}c.stroke();}
 function render(){drawSpectrum();drawWaterfall();drawWaveform();updateAtlas();renderProfile();$('peak').textContent=peak?formatHz(peak.hz):'—';$('level').textContent=dbText(level);$('rate').textContent=formatHz(rate);$('ceiling').textContent=formatHz(nyquist(rate));$('save-png').disabled=!frames;$('export-json').disabled=!rate;}
-function diagnostics(){return {version:VERSION,phase,started,ended,stopReason,frames,sampleRate:rate,nyquistHz:nyquist(rate),fftSize:FFT_SIZE,binSpacingHz:rate?rate/FFT_SIZE:null,settings:{sampleRate:settings.sampleRate??null,channelCount:settings.channelCount??null,echoCancellation:settings.echoCancellation??null,noiseSuppression:settings.noiseSuppression??null,autoGainControl:settings.autoGainControl??null},display:{minHz:MIN_HZ,floorDbFS:FLOOR,ceilingDbFS:DISPLAY_CEILING,historyDisplayFadeMax:0.18,historyColumns:HISTORY_COLUMNS,historyRows:HISTORY_LENGTH,nominalIntervalMs:INTERVAL_MS},peak,levelDbFS:Number.isFinite(level)?level:null,historyFrames:history.length,microphoneProfile:profile?.summary()??null,privacy:'No raw audio recorded or exported. No acoustic playback.'};}
+function diagnostics(){return {version:VERSION,phase,started,ended,stopReason,frames,sampleRate:rate,nyquistHz:nyquist(rate),fftSize:FFT_SIZE,binSpacingHz:rate?rate/FFT_SIZE:null,settings:{sampleRate:settings.sampleRate??null,channelCount:settings.channelCount??null,echoCancellation:settings.echoCancellation??null,noiseSuppression:settings.noiseSuppression??null,autoGainControl:settings.autoGainControl??null},display:{minHz:MIN_HZ,floorDbFS:FLOOR,ceilingDbFS:DISPLAY_CEILING,historyDisplayFadeMax:0.18,ledColumns:Number($('spectrum-density').textContent),historyColumns:HISTORY_COLUMNS,historyRows:HISTORY_LENGTH,historyTimeAxis:'100 ms elapsed slots; missing snapshots are unmeasured',nominalIntervalMs:INTERVAL_MS},peak,levelDbFS:Number.isFinite(level)?level:null,historyFrames:history.length,microphoneProfile:profile?.summary()??null,privacy:'No raw audio recorded or exported. No acoustic playback.'};}
 function updateDiagnostics(){$('diagnostics').textContent=JSON.stringify(diagnostics(),null,2);}
 function status(text){const node=$('status');if(node.textContent!==text)node.textContent=text;}
 function setPhase(p){phase=p;const busy=p==='live'||p==='starting';toggle.setAttribute('aria-pressed',String(busy));toggle.textContent=busy?'STOP ■':'SCAN ▶';toggle.disabled=updatePending;resumeButton.hidden=true;}
@@ -115,7 +117,7 @@ async function start(){if(updatePending||capture)return;reset();setPhase('starti
     visibilityRefresh=()=>{cancelTick();if(!document.hidden){attempts=0;lastAttempt=-Infinity;recover(performance.now());}schedule();};
     schedule();}catch(e){session.close();if(capture!==session)return;stop(e.name==='NotAllowedError'?'Microphone permission was denied.':e.message||'Microphone unavailable.');}}
 function download(blob,name){const url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download=`whisper-${name}`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
-function exportJSON(){if(!rate)return;const data={...diagnostics(),lastSpectrumDbFS:jsonBins(bins),peakHoldDbFS:jsonBins(hold),history:{axis:'log-frequency max bins (nearest FFT bin for undersampled display buckets)',minHz:MIN_HZ,maxHz:rate/2,columns:HISTORY_COLUMNS,frames:history.map(row=>({elapsedMs:row.t,dbFS:jsonBins(row.db)}))}};download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),`audio-lab-${Date.now()}.json`);}
+function exportJSON(){if(!rate)return;const data={...diagnostics(),lastSpectrumDbFS:jsonBins(bins),peakHoldDbFS:jsonBins(hold),history:{axis:'log-frequency max bins (nearest FFT bin only for buckets with no FFT bin centers)',minHz:MIN_HZ,maxHz:rate/2,columns:HISTORY_COLUMNS,frames:history.map(row=>({elapsedMs:row.t,dbFS:jsonBins(row.db)}))}};download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),`audio-lab-${Date.now()}.json`);}
 function exportPNG(){if(!frames)return;const out=document.createElement('canvas');out.width=1000;const width=960,heights=charts.map(c=>Math.round(width*c.height/c.width));out.height=130+heights.reduce((a,b)=>a+b,0)+charts.length*36;const c=out.getContext('2d');c.fillStyle=colors.bg;c.fillRect(0,0,out.width,out.height);c.fillStyle=colors.live;c.font='bold 26px monospace';c.fillText('WHISPER / AUDIO LAB',20,37);c.font='15px monospace';c.fillStyle=colors.muted;c.fillText(`${formatHz(rate)} sample rate / ${formatHz(rate/2)} digital ceiling / uncalibrated`,20,65);c.fillText(`${phase.toUpperCase()} / ${started??''} / ${frames} frames`,20,88);c.fillText('LED bands + session peak / recent history / normalized waveform',20,111);let y=130;charts.forEach((canvas,i)=>{c.fillStyle=colors.muted;c.font='15px monospace';c.fillText(['SPECTRUM (dBFS)','SPECTROGRAM (dBFS)','WAVEFORM (normalized)'][i],20,y+15);c.drawImage(canvas,20,y+22,width,heights[i]);y+=heights[i]+36;});out.toBlob(blob=>{if(blob)download(blob,`audio-lab-${Date.now()}.png`);},'image/png');}
 toggle.addEventListener('click',()=>{if(capture)stop();else start();});resumeButton.addEventListener('click',()=>manualResume?.());$('export-json').addEventListener('click',exportJSON);$('save-png').addEventListener('click',exportPNG);
 // Visibility changes only switch scheduling; they never stop or reacquire the mic.

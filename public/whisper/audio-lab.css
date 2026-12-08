@@ -31,3 +31,7 @@
 .animal-peak-db{font-size:10px;color:var(--muted);white-space:nowrap}
 .animal[data-match=true] .animal-peak-frequency{color:var(--fg)}
 @media(max-width:360px){.animal-peak-frequency{font-size:11px}.animal-peak-db{font-size:9px}}
+
+/* Give the waterfall room to reveal frequency patterns, not just a history strip. */
+.waterfall{height:clamp(180px,32vw,280px)}
+@media(max-width:540px){.waterfall{height:clamp(150px,46vw,210px)}}

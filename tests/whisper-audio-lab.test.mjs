@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SPECIES,FFT_SIZE,ATLAS_MAX_HZ,MIN_HZ,nyquist,logPosition,frequencyAt,matchingSpecies,rmsDb,strongestBin,readBin,logBuckets,updatePeakHold,pushHistory,jsonBins,LED_COLUMNS,LED_ROWS,ledBands,ledCount,ledColor,DISPLAY_CEILING,displayFraction,phosphorColor,PHOSPHOR_STOPS} from '../public/whisper/audio-lab-core.mjs';
+import {SPECIES,FFT_SIZE,ATLAS_MAX_HZ,MIN_HZ,nyquist,logPosition,frequencyAt,matchingSpecies,rmsDb,strongestBin,readBin,logBuckets,updatePeakHold,pushHistory,jsonBins,LED_COLUMNS,LED_ROWS,LED_DENSITIES,HISTORY_COLUMNS,ledColumnsForWidth,groupBuckets,historyRows,ledBands,ledCount,ledColor,DISPLAY_CEILING,displayFraction,phosphorColor,PHOSPHOR_STOPS} from '../public/whisper/audio-lab-core.mjs';
 import {PassiveCapture} from '../public/whisper/audio-lab-capture.mjs';
 const rate=48000;
 test('Nyquist follows actual sample rate, not a hardcoded phone bandwidth',()=>{assert.equal(nyquist(44100),22050);assert.equal(nyquist(48000),24000);assert.equal(nyquist(96000),48000);assert.equal(nyquist(null),null);});
@@ -19,7 +19,7 @@ test('STOP during pending permission closes late microphone stream',async()=>{co
 test('permission denial closes audio context',async()=>{const f=fixture({deny:true}),s=new PassiveCapture(f);await assert.rejects(s.start(),/denied/);assert.equal(s.context.state,'closed');assert.equal(s.closed,true);});
 test('resume failure cannot leak a later granted stream',async()=>{const f=fixture({wait:true,resumeFail:true}),s=new PassiveCapture(f);await assert.rejects(s.start(),/resume failed/);f.resolve();await new Promise(r=>setTimeout(r,0));assert.equal(f.track.stops,1);});
 test('device interruption notifies application, no callbacks after close',async()=>{const f=fixture();let reason;const s=new PassiveCapture({...f,onEnded:r=>{reason=r;s.close();}});await s.start();f.track.dispatchEvent(new Event('ended'));assert.equal(reason,'Microphone disconnected.');assert.equal(s.closed,true);f.track.dispatchEvent(new Event('mute'));assert.equal(reason,'Microphone disconnected.');});
-test('home, hidden legacy and cache wiring',()=>{const dir=new URL('../public/whisper/',import.meta.url),read=f=>readFileSync(new URL(f,dir),'utf8'),html=read('index.html'),app=read('audio-lab.mjs'),sw=read('sw.js'),ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);assert.equal(ids.length,new Set(ids).size);for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);assert.match(html,/audio-lab\.mjs\?build=audio017/);assert.doesNotMatch(html,/sonar-app\.mjs/);assert.match(read('sonar.html'),/sonar-app\.mjs/);assert.doesNotMatch(html,/sonar\.html|EXPERIMENT ARCHIVE|legacy\.html/);assert.match(html,/No raw audio recording, no uploads/);assert.match(sw,/audio-lab-017/);assert.match(sw,/'audio017'/);for(const f of ['audio-lab.css','audio-lab.mjs','audio-lab-core.mjs','audio-lab-capture.mjs','audio-lab-zoo.mjs','audio-lab-sprites.mjs','audio-lab-profile.mjs']){assert.ok(sw.includes(`'./${f}'`),f);assert.ok(read(f).length);}assert.equal(JSON.parse(read('manifest.webmanifest')).name,'Whisper Audio Lab');});
+test('home, hidden legacy and cache wiring',()=>{const dir=new URL('../public/whisper/',import.meta.url),read=f=>readFileSync(new URL(f,dir),'utf8'),html=read('index.html'),app=read('audio-lab.mjs'),sw=read('sw.js'),ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);assert.equal(ids.length,new Set(ids).size);for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);assert.match(html,/audio-lab\.mjs\?build=audio018/);assert.doesNotMatch(html,/sonar-app\.mjs/);assert.match(read('sonar.html'),/sonar-app\.mjs/);assert.doesNotMatch(html,/sonar\.html|EXPERIMENT ARCHIVE|legacy\.html/);assert.match(html,/No raw audio recording, no uploads/);assert.match(sw,/audio-lab-018/);assert.match(sw,/'audio018'/);for(const f of ['audio-lab.css','audio-lab.mjs','audio-lab-core.mjs','audio-lab-capture.mjs','audio-lab-zoo.mjs','audio-lab-sprites.mjs','audio-lab-profile.mjs']){assert.ok(sw.includes(`'./${f}'`),f);assert.ok(read(f).length);}assert.equal(JSON.parse(read('manifest.webmanifest')).name,'Whisper Audio Lab');});
 
 test('LED levels are bounded, silence is dark and colors follow height',()=>{assert.equal(ledCount(-Infinity),0);assert.equal(ledCount(-110),0);assert.equal(ledCount(0),LED_ROWS);assert.equal(ledCount(10),LED_ROWS);assert.ok(ledCount(-40)>ledCount(-80));assert.notEqual(ledColor(0),ledColor(LED_ROWS-1));});
 test('LED matrix retains narrow tones and separate session peak',()=>{const b=new Float32Array(FFT_SIZE/2).fill(-Infinity),h=b.slice();assert.equal(ledBands(b,h,rate).length,LED_COLUMNS);assert.ok(ledBands(b,h,rate).every(v=>v.level===0&&v.peak===0));const k=Math.round(18500*FFT_SIZE/rate);b[k]=-50;h[k]=-25;const cols=ledBands(b,h,rate);assert.equal(Math.max(...cols.map(v=>v.level)),ledCount(-50));assert.equal(Math.max(...cols.map(v=>v.peak)),ledCount(-25));assert.deepEqual(ledBands(null,null,null),[]);});
@@ -52,7 +52,7 @@ test('application STOP freezes existing charts and never asks analyser for anoth
     const toggle=ids.get('scan-toggle');toggle.events.click();await new Promise(r=>setImmediate(r));
     assert.match(ids.get('status').textContent,/LIVE/);assert.equal(pending.size,1);
     const [id,fn]=pending.entries().next().value;pending.delete(id);fn(performance.now());
-    assert.equal(frequencyReads,1);assert.equal(waveReads,1);assert.match(ids.get('peak').textContent,/kHz/);
+    assert.equal(frequencyReads,1);assert.equal(waveReads,1);assert.match(ids.get('peak').textContent,/kHz/);assert.equal(ids.get('spectrum-density').textContent,'64');
     // Tab hide keeps the stream and replaces rAF with a background timer.
     const staleVisible=pending.values().next().value;document.hidden=true;docEvents.visibilitychange();
     assert.equal(stops,0);assert.equal(pending.size,0);assert.equal(timers.size,1);
@@ -185,4 +185,36 @@ test('readout level stays paired with current peak even during mood hysteresis',
   const b=new Float32Array(FFT_SIZE/2).fill(-Infinity);b[700]=-58;
   const a=zooReadings(b,rate,{bat:'excited'}).find(x=>x.id==='bat');assert.equal(a.mood,'excited');assert.equal(a.db,-58);assert.equal(a.hz,700*rate/FFT_SIZE);
   b[700]=-Infinity;const silent=zooReadings(b,rate,{bat:'excited'}).find(x=>x.id==='bat');assert.equal(silent.hz,null);assert.equal(silent.mood,'sleeping');
+});
+
+
+test('adaptive LED grid is bounded and divides canonical waterfall at every width',()=>{
+  assert.deepEqual([180,260,419,420,599,600,1000].map(ledColumnsForWidth),[48,64,64,72,72,96,96]);
+  for(const n of LED_DENSITIES)assert.equal(HISTORY_COLUMNS%n,0);
+  assert.throws(()=>groupBuckets(new Float32Array(5),3),/divide/);
+});
+test('higher density separates tones formerly merged and is aligned to waterfall max bins',()=>{
+  const b=new Float32Array(FFT_SIZE/2).fill(-Infinity),h=b.slice();
+  // These two FFT bins fall in one 48-band bucket but separate 96-band buckets.
+  const k1=Math.round(18000*FFT_SIZE/rate),k2=Math.round(19000*FFT_SIZE/rate);
+  // Search for a representative pair within the same old band, across a new boundary.
+  let pair;
+  for(let k=k1;k<k2&&!pair;k++)for(let j=k+1;j<=k2;j++){
+    const a=logPosition(k*rate/FFT_SIZE,rate/2),z=logPosition(j*rate/FFT_SIZE,rate/2);
+    if(Math.floor(a*48)===Math.floor(z*48)&&Math.floor(a*96)!==Math.floor(z*96)){pair=[k,j];break;}
+  }
+  assert.ok(pair);b[pair[0]]=-50;b[pair[1]]=-65;h.set(b);h[pair[1]]=-35;
+  const canonical=logBuckets(b,rate),coarse=ledBands(b,h,rate,48,canonical),fine=ledBands(b,h,rate,96,canonical);
+  assert.equal(coarse.filter(x=>x.level>0).length,1);assert.equal(fine.filter(x=>x.level>0).length,2);
+  for(const n of LED_DENSITIES){const led=ledBands(b,h,rate,n,canonical);assert.deepEqual(led.map(x=>x.level),Array.from(groupBuckets(canonical,n),v=>ledCount(v)));assert.equal(Math.max(...led.map(x=>x.peak)),ledCount(-35));}
+});
+test('no-data buckets containing real FFT bin centers do not borrow neighboring signal',()=>{
+  const b=new Float32Array(FFT_SIZE/2).fill(-Infinity);b[3000]=-40;
+  const coarse=logBuckets(b,rate,48);assert.equal(coarse.filter(Number.isFinite).length,1);
+  const high=logBuckets(b,rate);assert.equal(high.filter(Number.isFinite).length,1);
+});
+test('waterfall retains actual time gaps and chooses latest snapshot per slot',()=>{
+  const a=[1],b=[2],c=[3],d=[4];const rows=historyRows([{t:10,db:a},{t:1000,db:b},{t:1040,db:c},{t:1290,db:d}],12,100);
+  assert.equal(rows[0],d);assert.equal(rows[3],c);assert.equal(rows[1],null);assert.equal(rows[2],null);assert.equal(rows.filter(Boolean).length,2);
+  assert.ok(historyRows([]).every(x=>x===null));
 });

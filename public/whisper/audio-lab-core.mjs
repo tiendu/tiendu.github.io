@@ -1,7 +1,7 @@
-import {SPRITE_FRAMES} from './audio-lab-sprites.mjs?build=audio017';
-export const VERSION='audio-lab-0.1.7';
+import {SPRITE_FRAMES} from './audio-lab-sprites.mjs?build=audio018';
+export const VERSION='audio-lab-0.1.8';
 export const FFT_SIZE=8192, MIN_HZ=10, ATLAS_MAX_HZ=150000, FLOOR=-110;
-export const HISTORY_LENGTH=120, HISTORY_COLUMNS=256, INTERVAL_MS=100;
+export const HISTORY_LENGTH=120, HISTORY_COLUMNS=576, INTERVAL_MS=100;
 export const SPECIES=[
   {id:'elephant',name:'Elephant',lo:16,hi:12000,icon:SPRITE_FRAMES.elephant[0]},
   {id:'human',name:'Human',lo:20,hi:20000,icon:SPRITE_FRAMES.human[0]},
@@ -19,9 +19,41 @@ export function formatHz(hz){if(hz==null||!Number.isFinite(hz))return '—';retu
 export function rmsDb(samples){if(!samples.length)return -Infinity;let sum=0;for(const v of samples)sum+=v*v;return sum>0?10*Math.log10(sum/samples.length):-Infinity;}
 export function strongestBin(bins,rate,fftSize=FFT_SIZE){let i=-1,value=-Infinity;for(let k=Math.max(1,Math.ceil(MIN_HZ*fftSize/rate));k<bins.length;k++)if(Number.isFinite(bins[k])&&bins[k]>value){i=k;value=bins[k];}return i<0||value<FLOOR?null:{index:i,hz:i*rate/fftSize,db:value};}
 export function readBin(bins,hz,rate,fftSize=FFT_SIZE){if(!bins||!Number.isFinite(hz)||!rate||hz<MIN_HZ||hz>=rate/2)return null;const i=Math.round(hz*fftSize/rate);if(i<1||i>=bins.length)return null;return {hz:i*rate/fftSize,db:Number.isFinite(bins[i])?bins[i]:null};}
-// Max bin per log-frequency bucket: preserves narrow tones when the display is small.
-export function logBuckets(bins,rate,columns=HISTORY_COLUMNS,fftSize=FFT_SIZE){const out=new Float32Array(columns).fill(-Infinity),end=rate/2,step=rate/fftSize;for(let k=Math.max(1,Math.ceil(MIN_HZ/step));k<bins.length;k++){const i=Math.min(columns-1,Math.floor(logPosition(k*step,end)*columns));if(Number.isFinite(bins[k]))out[i]=Math.max(out[i],bins[k]);} // Low-frequency buckets can be narrower than one FFT bin. Use nearest bin, not invented interpolation.
-  for(let i=0;i<columns;i++)if(out[i]===-Infinity){const k=Math.round(frequencyAt((i+.5)/columns,end)/step);if(k>0&&k<bins.length&&Number.isFinite(bins[k]))out[i]=bins[k];}return out;}
+// Maximum of actual FFT bins per logarithmic bucket. Only buckets containing
+// no FFT bin centers may reuse the nearest bin, a display approximation.
+export function logBuckets(bins,rate,columns=HISTORY_COLUMNS,fftSize=FFT_SIZE){
+  const out=new Float32Array(columns).fill(-Infinity),end=nyquist(rate),step=rate/fftSize;
+  if(!bins||!(end>MIN_HZ)||!(step>0))return out;
+  const first=Math.max(1,Math.ceil(MIN_HZ/step)),last=Math.min(bins.length-1,Math.ceil(end/step)-1);
+  if(last<first)return out;
+  const occupied=new Uint8Array(columns);
+  for(let k=first;k<=last;k++){
+    const i=Math.min(columns-1,Math.floor(logPosition(k*step,end)*columns));occupied[i]=1;
+    if(Number.isFinite(bins[k]))out[i]=Math.max(out[i],bins[k]);
+  }
+  for(let i=0;i<columns;i++)if(!occupied[i]){
+    const k=clamp(Math.round(frequencyAt((i+.5)/columns,end)/step),first,last);
+    if(Number.isFinite(bins[k]))out[i]=bins[k];
+  }
+  return out;
+}
+// The waterfall is the canonical grid. All supported LED densities divide it
+// exactly, so a bar covers whole waterfall columns, even after resize.
+export const LED_DENSITIES=[48,64,72,96];
+export function ledColumnsForWidth(plotWidth){return plotWidth>=600?96:plotWidth>=420?72:plotWidth>=260?64:48;}
+export function groupBuckets(buckets,columns){
+  if(!Number.isInteger(columns)||columns<=0||buckets.length%columns!==0)throw Error('LED grid must divide the waterfall grid.');
+  const span=buckets.length/columns,out=new Float32Array(columns).fill(-Infinity);
+  for(let i=0;i<columns;i++)for(let j=i*span;j<(i+1)*span;j++)if(Number.isFinite(buckets[j]))out[i]=Math.max(out[i],buckets[j]);
+  return out;
+}
+// Real elapsed-time slots; do not stretch sampled frames across missing time.
+export function historyRows(history,length=HISTORY_LENGTH,interval=INTERVAL_MS){
+  const rows=Array(length).fill(null),latest=history.at(-1)?.t;
+  if(!Number.isFinite(latest))return rows;
+  for(let i=history.length-1;i>=0;i--){const frame=history[i],age=Math.round((latest-frame.t)/interval);if(age>=0&&age<length&&rows[age]===null)rows[age]=frame.db;}
+  return rows;
+}
 export function updatePeakHold(hold,bins){for(let i=0;i<hold.length;i++)if(Number.isFinite(bins[i]))hold[i]=Math.max(hold[i],bins[i]);return hold;}
 export function pushHistory(history,frame,limit=HISTORY_LENGTH){history.push(frame);if(history.length>limit)history.splice(0,history.length-limit);return history;}
 export const jsonBins=values=>Array.from(values??[],v=>Number.isFinite(v)?Math.round(v*100)/100:null);
@@ -37,9 +69,9 @@ export function ledColor(row,rows=LED_ROWS){
   const t=(row+.5)/rows;
   return t<.25?'#27e5a0':t<.375?'#d7f75b':t<.625?'#ffb347':t<.85?'#ff6b57':'#ff4fa3';
 }
-export function ledBands(bins,hold,rate){
+export function ledBands(bins,hold,rate,columns=LED_COLUMNS,liveBuckets=null){
   if(!bins||!hold||!nyquist(rate))return [];
-  const live=logBuckets(bins,rate,LED_COLUMNS),peaks=logBuckets(hold,rate,LED_COLUMNS);
+  const live=groupBuckets(liveBuckets??logBuckets(bins,rate),columns),peaks=groupBuckets(logBuckets(hold,rate),columns);
   return Array.from(live,(db,i)=>({level:ledCount(db),peak:ledCount(peaks[i])}));
 }
 // Muted phosphor heatmap. Age affects only display brightness, not stored dBFS.
