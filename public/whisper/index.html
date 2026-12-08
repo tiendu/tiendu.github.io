@@ -9,13 +9,13 @@
   <meta name="description" content="A pocket sound atlas. Explore the frequencies around you and compare the hearing ranges of animals.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./audio-lab.css?build=audio011">
+  <link rel="stylesheet" href="./audio-lab.css?build=audio012">
 </head>
 <body>
 <main>
   <header class="masthead">
-    <div><p class="eyebrow">FIELD NOTES / 002</p><h1>WHISPER<span class="dot">.</span></h1><p class="subtitle">The world sounds different to everyone.</p></div>
-    <div class="edition"><span class="signal" aria-hidden="true">▂▅▇▃▆</span><br>AUDIO LAB<br>02 / PASSIVE</div>
+    <div><p class="eyebrow">FIELD NOTES / 003</p><h1>WHISPER<span class="dot">.</span></h1><p class="subtitle">The world sounds different to everyone.</p></div>
+    <div class="edition"><span class="signal" aria-hidden="true">▂▅▇▃▆</span><br>AUDIO LAB<br>03 / PASSIVE</div>
   </header>
   <section class="panel instrument" aria-labelledby="instrument-title">
     <div class="panel-head"><div><p class="eyebrow">01 / LIVE INSTRUMENT</p><h2 id="instrument-title">Listen to the room.</h2></div><button id="scan-toggle" aria-pressed="false" type="button">SCAN <span aria-hidden="true">▶</span></button></div>
@@ -28,10 +28,10 @@
     </div>
     <div class="plot-head"><h3>SPECTRUM <small>/ dBFS</small></h3><span class="legend"><i></i> Level <i class="hold"></i> Session peak</span></div>
     <canvas id="spectrum" class="spectrum" aria-label="LED spectrum: maximum FFT level per logarithmic frequency band, with session peak markers.">Live frequency spectrum.</canvas>
-    <p class="plot-note">48 frequency bands · max FFT bin per band · digital levels, not dB SPL.</p>
-    <div class="plot-head"><h3>SPECTROGRAM <small>/ recent history</small></h3><span>Newest at top ↓</span></div>
+    <p class="plot-note">48 log bands · display −110 to −30 dBFS (higher values saturate) · not dB SPL.</p>
+    <div class="plot-head"><h3>SPECTROGRAM <small>/ recent history</small></h3><span>Newest at top · afterglow ↓</span></div>
     <canvas id="waterfall" class="waterfall" aria-label="Recent frequency spectra, newest at top">Recent frequency history.</canvas>
-    <div class="heat-legend"><span>−110 dBFS</span><i></i><span>−20 dBFS</span></div>
+    <div class="heat-legend"><span>−110 dBFS</span><i></i><span>−30 dBFS</span></div><p class="plot-note">Older rows fade slightly for display only; exported levels are unchanged.</p>
   </section>
   <section class="panel atlas" aria-labelledby="atlas-title">
     <p class="eyebrow">02 / SOUND ATLAS</p><h2 id="atlas-title">Other ears, other worlds.</h2>
@@ -43,6 +43,6 @@
   <details class="panel tools"><summary>04 / EXPERIMENT ARCHIVE</summary><p>Earlier acoustic experiments remain available. Unlike Audio Lab, some of these pages can play sound.</p><nav class="archive"><a href="sonar.html">Echo Sketch (sonar)</a><a href="link.html">Acoustic chat</a><a href="lab.html">Hardware lab</a><a href="multichannel-lab.html">Multichannel lab</a><a href="ultrasonic.html">Ultrasonic research</a><a href="mic-check.html">Microphone check</a><a href="legacy.html">Original modem</a><a href="link-legacy.html">Link legacy</a><a href="room-legacy.html">Rooms legacy</a><a href="nearby-legacy.html">Nearby legacy</a><a href="broker-legacy.html">Broker legacy</a><a href="broadcast-legacy.html">Broadcast legacy</a></nav></details>
   <footer><span>WHISPER / LOCAL FIRST</span><span id="offline">No audio leaves this page.</span></footer>
 </main>
-<script type="module" src="./audio-lab.mjs?build=audio011"></script>
+<script type="module" src="./audio-lab.mjs?build=audio012"></script>
 </body>
 </html>

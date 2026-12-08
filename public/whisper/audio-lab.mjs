@@ -1,5 +1,5 @@
-import {VERSION,FFT_SIZE,MIN_HZ,FLOOR,HISTORY_COLUMNS,HISTORY_LENGTH,INTERVAL_MS,SPECIES,clamp,nyquist,logPosition,matchingSpecies,formatHz,rmsDb,strongestBin,logBuckets,updatePeakHold,pushHistory,jsonBins,LED_COLUMNS,LED_ROWS,ledBands,ledColor} from './audio-lab-core.mjs?build=audio011';
-import {PassiveCapture} from './audio-lab-capture.mjs?build=audio011';
+import {VERSION,FFT_SIZE,MIN_HZ,FLOOR,HISTORY_COLUMNS,HISTORY_LENGTH,INTERVAL_MS,SPECIES,clamp,nyquist,logPosition,matchingSpecies,formatHz,rmsDb,strongestBin,logBuckets,updatePeakHold,pushHistory,jsonBins,LED_COLUMNS,LED_ROWS,ledBands,ledColor,DISPLAY_CEILING,phosphorColor} from './audio-lab-core.mjs?build=audio012';
+import {PassiveCapture} from './audio-lab-capture.mjs?build=audio012';
 const $=id=>document.getElementById(id);
 const charts=[$('spectrum'),$('waterfall'),$('waveform')],toggle=$('scan-toggle');
 const colors={bg:'#0c110e',grid:'#29382e',muted:'#a0b1a3',live:'#b7e49b',hold:'#658cff'};
@@ -34,18 +34,34 @@ function drawSpectrum(){
     c.fillStyle=colors.hold;c.shadowColor=colors.hold;c.shadowBlur=5;c.fillRect(x,y,dx-gapX,Math.min(3,dy-gapY));
   }
   c.shadowBlur=0;c.fillStyle=colors.muted;c.textAlign='right';
-  for(const d of [0,-20,-40,-60,-80,-100,FLOOR])c.fillText(String(d),g.left-5,g.top+g.height*(-d/-FLOOR));
+  for(const d of [DISPLAY_CEILING,-50,-70,-90,FLOOR])c.fillText(String(d),g.left-5,g.top+g.height*((DISPLAY_CEILING-d)/(DISPLAY_CEILING-FLOOR)));
   // Frequency labels without grid lines crossing the LED matrix.
   axis(c,g,max,false);
   if(!bands.length)placeholder(c,g,'MIC OFF / NO DATA');
 }
 const heatCanvas=document.createElement('canvas');heatCanvas.width=HISTORY_COLUMNS;heatCanvas.height=HISTORY_LENGTH;const heatCtx=heatCanvas.getContext('2d');
-function heat(value){const t=clamp((value+110)/90,0,1),stops=[[12,17,14],[49,72,56],[123,160,109],[128,189,255]],i=Math.min(2,Math.floor(t*3)),f=t*3-i;return stops[i].map((v,k)=>Math.round(v+(stops[i+1][k]-v)*f));}
-const palette=Array.from({length:91},(_,i)=>heat(i-110));
-function drawWaterfall(){const {c,w,h}=prepare(charts[1]),g=geometry(w,h),max=nyquist(rate)??24000;axis(c,g,max);if(!history.length){placeholder(c,g,'NO SPECTRAL HISTORY');return;}const image=heatCtx.createImageData(HISTORY_COLUMNS,HISTORY_LENGTH);for(let y=0;y<HISTORY_LENGTH;y++){const row=history[history.length-1-y]?.db;for(let x=0;x<HISTORY_COLUMNS;x++){const db=row?.[x],rgb=palette[clamp(Math.round((Number.isFinite(db)?db:FLOOR)+110),0,90)],at=4*(y*HISTORY_COLUMNS+x);image.data[at]=rgb[0];image.data[at+1]=rgb[1];image.data[at+2]=rgb[2];image.data[at+3]=255;}}heatCtx.putImageData(image,0,0);c.imageSmoothingEnabled=false;c.drawImage(heatCanvas,g.left,g.top,g.width,g.height);c.fillStyle=colors.muted;c.textAlign='right';c.fillText('LATEST',g.left-5,g.top+4);const age=(history.at(-1).t-history[0].t)/1000;const y=g.top+g.height*(history.length-1)/HISTORY_LENGTH;if(history.length>15)c.fillText(`-${age.toFixed(1)}s`,g.left-5,y);}
+// Precompute the colors for integer dBFS and history age; no extra audio reads.
+const palette=Array.from({length:HISTORY_LENGTH},(_,y)=>Array.from({length:DISPLAY_CEILING-FLOOR+1},(_,i)=>phosphorColor(i+FLOOR,y/(HISTORY_LENGTH-1))));
+function drawWaterfall(){
+  const {c,w,h}=prepare(charts[1]),g=geometry(w,h),max=nyquist(rate)??24000;
+  axis(c,g,max,false);
+  if(!history.length){placeholder(c,g,'NO SPECTRAL HISTORY');return;}
+  const image=heatCtx.createImageData(HISTORY_COLUMNS,HISTORY_LENGTH);
+  for(let y=0;y<HISTORY_LENGTH;y++){
+    const row=history[history.length-1-y]?.db;
+    for(let x=0;x<HISTORY_COLUMNS;x++){
+      const db=row?.[x],rgb=palette[y][clamp(Math.round((Number.isFinite(db)?db:FLOOR)-FLOOR),0,DISPLAY_CEILING-FLOOR)],at=4*(y*HISTORY_COLUMNS+x);
+      image.data[at]=rgb[0];image.data[at+1]=rgb[1];image.data[at+2]=rgb[2];image.data[at+3]=255;
+    }
+  }
+  heatCtx.putImageData(image,0,0);c.imageSmoothingEnabled=false;c.drawImage(heatCanvas,g.left,g.top,g.width,g.height);
+  c.fillStyle=colors.muted;c.textAlign='right';c.fillText('LATEST',g.left-5,g.top+4);
+  const age=(history.at(-1).t-history[0].t)/1000,y=g.top+g.height*(history.length-1)/HISTORY_LENGTH;
+  if(history.length>15)c.fillText(`-${age.toFixed(1)}s`,g.left-5,y);
+}
 function drawWaveform(){const {c,w,h}=prepare(charts[2]),g=geometry(w,h);c.strokeStyle=colors.grid;for(const v of [1,0,-1]){const y=g.top+(1-v)*g.height/2;c.beginPath();c.moveTo(g.left,y);c.lineTo(g.left+g.width,y);c.stroke();c.fillStyle=colors.muted;c.textAlign='right';c.fillText(String(v),g.left-5,y);}c.fillStyle=colors.muted;c.textAlign='left';c.fillText('-20 ms',g.left,g.top+g.height+12);c.textAlign='right';c.fillText('0',g.left+g.width,g.top+g.height+12);if(!wave){placeholder(c,g,'NO WAVEFORM');return;}c.strokeStyle=colors.live;c.beginPath();for(let i=0;i<wave.length;i++){const x=g.left+g.width*i/(wave.length-1),y=g.top+(1-clamp(wave[i],-1,1))*g.height/2;if(i)c.lineTo(x,y);else c.moveTo(x,y);}c.stroke();}
 function render(){drawSpectrum();drawWaterfall();drawWaveform();updateAtlas();$('peak').textContent=peak?formatHz(peak.hz):'—';$('level').textContent=dbText(level);$('rate').textContent=formatHz(rate);$('ceiling').textContent=formatHz(nyquist(rate));$('save-png').disabled=!frames;$('export-json').disabled=!rate;}
-function diagnostics(){return {version:VERSION,phase,started,ended,stopReason,frames,sampleRate:rate,nyquistHz:nyquist(rate),fftSize:FFT_SIZE,binSpacingHz:rate?rate/FFT_SIZE:null,settings:{sampleRate:settings.sampleRate??null,channelCount:settings.channelCount??null,echoCancellation:settings.echoCancellation??null,noiseSuppression:settings.noiseSuppression??null,autoGainControl:settings.autoGainControl??null},display:{minHz:MIN_HZ,floorDbFS:FLOOR,historyColumns:HISTORY_COLUMNS,historyRows:HISTORY_LENGTH,nominalIntervalMs:INTERVAL_MS},peak,levelDbFS:Number.isFinite(level)?level:null,historyFrames:history.length,privacy:'No raw audio recorded or exported. No acoustic playback.'};}
+function diagnostics(){return {version:VERSION,phase,started,ended,stopReason,frames,sampleRate:rate,nyquistHz:nyquist(rate),fftSize:FFT_SIZE,binSpacingHz:rate?rate/FFT_SIZE:null,settings:{sampleRate:settings.sampleRate??null,channelCount:settings.channelCount??null,echoCancellation:settings.echoCancellation??null,noiseSuppression:settings.noiseSuppression??null,autoGainControl:settings.autoGainControl??null},display:{minHz:MIN_HZ,floorDbFS:FLOOR,ceilingDbFS:DISPLAY_CEILING,historyDisplayFadeMax:0.18,historyColumns:HISTORY_COLUMNS,historyRows:HISTORY_LENGTH,nominalIntervalMs:INTERVAL_MS},peak,levelDbFS:Number.isFinite(level)?level:null,historyFrames:history.length,privacy:'No raw audio recorded or exported. No acoustic playback.'};}
 function updateDiagnostics(){$('diagnostics').textContent=JSON.stringify(diagnostics(),null,2);}
 function status(text){$('status').textContent=text;}
 function setPhase(p){phase=p;const busy=p==='live'||p==='starting';toggle.setAttribute('aria-pressed',String(busy));toggle.textContent=busy?'STOP ■':'SCAN ▶';toggle.disabled=updatePending;}

@@ -1,4 +1,4 @@
-export const VERSION='audio-lab-0.1.1';
+export const VERSION='audio-lab-0.1.2';
 export const FFT_SIZE=8192, MIN_HZ=10, ATLAS_MAX_HZ=150000, FLOOR=-110;
 export const HISTORY_LENGTH=120, HISTORY_COLUMNS=256, INTERVAL_MS=100;
 export const SPECIES=[
@@ -31,17 +31,30 @@ export function updatePeakHold(hold,bins){for(let i=0;i<hold.length;i++)if(Numbe
 export function pushHistory(history,frame,limit=HISTORY_LENGTH){history.push(frame);if(history.length>limit)history.splice(0,history.length-limit);return history;}
 export const jsonBins=values=>Array.from(values??[],v=>Number.isFinite(v)?Math.round(v*100)/100:null);
 
-// LED geometry is independent of screen size, so a frozen scan has the same bands on resize.
-export const LED_COLUMNS=48, LED_ROWS=24;
-export function ledCount(db,rows=LED_ROWS){
-  return Number.isFinite(db)?Math.ceil(clamp((db-FLOOR)/-FLOOR,0,1)*rows):0;
+// Fixed display scale, independent of the signal or device gain.
+// Values above the ceiling saturate visually; raw FFT bins are unchanged.
+export const LED_COLUMNS=48, LED_ROWS=24, DISPLAY_CEILING=-30;
+export function displayFraction(db){
+  return Number.isFinite(db)?clamp((db-FLOOR)/(DISPLAY_CEILING-FLOOR),0,1):0;
 }
+export function ledCount(db,rows=LED_ROWS){return Math.ceil(displayFraction(db)*rows);}
 export function ledColor(row,rows=LED_ROWS){
   const t=(row+.5)/rows;
-  return t<.5?'#27e5a0':t<.72?'#f5d65b':'#ff526e';
+  return t<.25?'#27e5a0':t<.375?'#d7f75b':t<.625?'#ffb347':t<.85?'#ff6b57':'#ff4fa3';
 }
 export function ledBands(bins,hold,rate){
   if(!bins||!hold||!nyquist(rate))return [];
   const live=logBuckets(bins,rate,LED_COLUMNS),peaks=logBuckets(hold,rate,LED_COLUMNS);
   return Array.from(live,(db,i)=>({level:ledCount(db),peak:ledCount(peaks[i])}));
+}
+// Muted phosphor heatmap. Age affects only display brightness, not stored dBFS.
+export const PHOSPHOR_STOPS=[
+  [0,[6,10,9]], [.22,[18,42,29]], [.45,[48,112,72]],
+  [.68,[135,179,102]], [.88,[222,191,115]], [1,[255,242,214]],
+];
+export function phosphorColor(db,age=0){
+  const t=displayFraction(db),i=PHOSPHOR_STOPS.findIndex(([at])=>at>=t);
+  const [lo,a]=PHOSPHOR_STOPS[Math.max(0,i-1)], [hi,b]=PHOSPHOR_STOPS[i];
+  const f=hi===lo?0:(t-lo)/(hi-lo),base=PHOSPHOR_STOPS[0][1],fade=1-.18*clamp(age,0,1);
+  return a.map((v,k)=>Math.round(base[k]+(v+(b[k]-v)*f-base[k])*fade));
 }
