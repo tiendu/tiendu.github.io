@@ -1,49 +1,251 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101917">
-  <meta name="color-scheme" content="dark">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>Whisper — Echo Sketch</title>
-  <link rel="stylesheet" href="sonar.css">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Whisper — Sonar</title>
+  <meta name="theme-color" content="#041018" />
+  <style>
+    :root {
+      --bg: #041018;
+      --panel: rgba(8, 20, 30, 0.86);
+      --text: #d9f7ff;
+      --muted: #86a9b7;
+      --accent: #39d0ff;
+      --accent-2: #7affc8;
+      --danger: #ff7676;
+      --ring: rgba(57, 208, 255, 0.18);
+      --grid: rgba(147, 227, 255, 0.08);
+      --dot: rgba(122, 255, 200, 0.95);
+      --shadow: 0 10px 30px rgba(0,0,0,.28);
+      --font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: radial-gradient(circle at top, #0b2436, #041018 65%); color: var(--text); font-family: var(--font); }
+    body { min-height: 100%; }
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      gap: 16px;
+    }
+    .hero {
+      display: grid;
+      gap: 8px;
+      align-items: start;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--accent-2);
+      box-shadow: 0 0 12px var(--accent-2);
+    }
+    h1 { margin: 0; font-size: clamp(28px, 6vw, 56px); line-height: 1; }
+    .sub { margin: 0; color: var(--muted); max-width: 60ch; line-height: 1.5; }
+    .card {
+      background: var(--panel);
+      border: 1px solid rgba(120, 210, 255, 0.12);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .topbar {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      padding: 16px 18px;
+      border-bottom: 1px solid rgba(120, 210, 255, 0.1);
+    }
+    .statusline {
+      display: grid;
+      gap: 4px;
+    }
+    .statusline strong { font-size: 16px; }
+    .statusline span { color: var(--muted); font-size: 14px; }
+    .controls { display: flex; align-items: center; gap: 10px; }
+    .toggle {
+      appearance: none;
+      border: none;
+      border-radius: 999px;
+      padding: 14px 22px;
+      min-width: 120px;
+      background: linear-gradient(180deg, #4ae1ff, #1494bf);
+      color: #031018;
+      font-weight: 800;
+      letter-spacing: .06em;
+      cursor: pointer;
+      box-shadow: 0 12px 30px rgba(57, 208, 255, .3);
+      transition: transform .16s ease, opacity .16s ease, filter .16s ease;
+    }
+    .toggle[data-scanning="true"] {
+      background: linear-gradient(180deg, #ffc15c, #ff7f50);
+      color: #291307;
+      box-shadow: 0 12px 30px rgba(255, 170, 88, .25);
+    }
+    .toggle:hover { transform: translateY(-1px); }
+    .toggle:disabled { opacity: .6; cursor: wait; }
+    .meta {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      padding: 12px 18px;
+      border-bottom: 1px solid rgba(120, 210, 255, 0.08);
+    }
+    .metric {
+      padding: 10px 12px;
+      background: rgba(7, 16, 24, 0.45);
+      border-radius: 14px;
+      border: 1px solid rgba(120, 210, 255, 0.08);
+    }
+    .metric .k { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .metric .v { font-size: 18px; font-weight: 700; }
+    .canvas-wrap {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      background:
+        radial-gradient(circle at center, rgba(57,208,255,.08) 0 1px, transparent 1px 100%),
+        radial-gradient(circle at center, rgba(57,208,255,.05), transparent 62%),
+        linear-gradient(180deg, rgba(4,16,24,.8), rgba(4,16,24,.98));
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding: 12px 18px 18px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .chip { display: inline-flex; align-items: center; gap: 8px; }
+    .swatch {
+      width: 12px; height: 12px; border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 8px currentColor;
+    }
+    .swatch.dotty { background: var(--dot); color: var(--dot); }
+    .swatch.soft { background: rgba(122,255,200,.4); color: rgba(122,255,200,.4); }
+    details {
+      margin-top: 6px;
+      background: rgba(6, 16, 24, 0.42);
+      border-radius: 14px;
+      border: 1px solid rgba(120, 210, 255, 0.08);
+      overflow: hidden;
+    }
+    summary {
+      cursor: pointer;
+      list-style: none;
+      padding: 14px 16px;
+      color: var(--muted);
+      user-select: none;
+    }
+    summary::-webkit-details-marker { display: none; }
+    .diag {
+      padding: 0 16px 16px;
+      display: grid;
+      gap: 10px;
+    }
+    pre {
+      margin: 0;
+      background: rgba(1, 8, 13, 0.65);
+      color: #baf4ff;
+      border-radius: 12px;
+      padding: 12px;
+      max-height: 260px;
+      overflow: auto;
+      font-size: 12px;
+      line-height: 1.45;
+      border: 1px solid rgba(120, 210, 255, 0.08);
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+      padding: 0 18px 18px;
+    }
+    a, button.linklike {
+      color: var(--accent);
+      text-decoration: none;
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      cursor: pointer;
+    }
+    @media (max-width: 720px) {
+      .topbar { grid-template-columns: 1fr; }
+      .controls { justify-content: flex-start; }
+      .meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
 </head>
 <body>
-<main>
-  <header><div class="eyebrow">◉ WHISPER <span>SONAR / 0.1</span><a href="lab.html">Research lab ↗</a></div>
-    <h1>Echo sketch<span>.</span></h1><p class="intro">Paint the space around you with sound. One speaker, one microphone. No camera.</p></header>
-  <section class="panel">
-    <div class="tabs" role="group" aria-label="Scan mode"><button id="stationary" aria-pressed="true">At rest</button><button id="mapping" aria-pressed="false">2D sketch</button></div>
-    <div class="stage-head"><span id="stage-label">RANGE PORTRAIT</span><span id="stage-count">No scan yet</span></div>
-    <canvas id="painting" width="720" height="540" role="img" aria-label="Acoustic scan visualization; no data yet"></canvas>
-    <p id="caption" class="small">At rest: echoes appear as rings. One microphone cannot measure their direction.</p>
-    <div class="metrics"><div><span>Band</span><strong id="band">—</strong></div><div><span>Reference</span><strong id="quality">—</strong></div><div><span>Resolution*</span><strong id="resolution">—</strong></div></div>
-    <p class="tiny">*Ideal bandwidth-limited range resolution, not measured accuracy.</p>
-  </section>
-  <section class="panel control">
-    <div id="map-guide" hidden>
-      <div class="field"><label for="spacing">Station spacing</label><select id="spacing"><option value="0.2">20 cm</option><option value="0.25" selected>25 cm</option><option value="0.3">30 cm</option><option value="0.4">40 cm</option><option value="0.5">50 cm</option></select></div>
-      <canvas id="route" width="400" height="145" role="img" aria-label="Five measurement stations in an L-shaped path"></canvas>
-      <p id="instruction">Place the device at A, on a flat surface. Keep it facing the same way at every station.</p>
-      <p class="small">Use a ruler or marked table. Move the entire device only between scans. Keep height, orientation, volume and audio route fixed. Positive Y points away from you.</p>
-    </div>
-    <p id="status" role="status" aria-live="polite">Ready. Use built-in speakers and microphone.</p>
-    <p class="small">Short ultrasonic pulses at the selected low gain. Stop if audible or uncomfortable. Do not increase system volume.</p>
-    <progress id="progress" max="1" value="0" hidden></progress>
-    <div class="actions"><button id="scan" class="primary">Scan</button><button id="stop" disabled>Stop</button><button id="clear">Clear</button></div>
-    <div class="actions secondary"><button id="png" disabled>Save sketch</button><button id="export" disabled>Export JSON</button></div>
-    <details><summary>Scan settings &amp; limitations</summary>
-      <div class="field"><label for="gain">Digital gain (not system volume)</label><select id="gain"><option value="0.005" selected>0.5% · lowest</option><option value="0.01">1%</option><option value="0.02">2% · limit</option></select></div>
-      <p class="small">Only 20.2 kHz and above, tapered 30 ms pulses, under 10% transmit duty cycle during a probe. Automatic band selection never raises gain or falls back to audible frequencies.</p>
-      <p class="small">High-frequency audio is not guaranteed inaudible or safe for every person or animal. The microphone cannot certify SPL or inaudibility. Use short scans in an appropriate space, stop at any audible sound or discomfort. No headphones, Bluetooth audio or external audio routing. Never turn up system volume to compensate.</p>
-      <p class="small">Experimental reflectivity visualization, not a photograph, occupancy map, security system or concrete scanner. A strongest stable echo is assumed to be the direct-path reference; false peaks, multipath and blind spots are possible. 2D assumes manually measured device positions and approximately collocated speaker/mic.</p>
-      <p class="small">Microphone data is processed locally in RAM; no raw PCM or speech is exported. Scans automatically stop and release the microphone. Background/hidden tabs stop immediately.</p>
-      <p id="diagnostics" class="small mono">No diagnostics yet.</p>
-    </details>
-  </section>
-  <footer><span>WHISPER · EXPERIMENTAL ACOUSTIC IMAGING</span><span id="offline">Offline cache: checking</span></footer>
-</main><script type="module" src="sonar-ui.mjs"></script>
-</body></html>
+  <div class="wrap">
+    <header class="hero">
+      <div class="eyebrow"><span class="dot"></span> Whisper / Sonar / 0.2</div>
+      <h1>Echo Sketch</h1>
+      <p class="sub">One button only. Tap <strong>SCAN</strong>, let Whisper pulse a short near-ultrasonic chirp in the 18–20 kHz region, then paint a dotted sketch from the echoes it can actually hear. <strong>STOP</strong> freezes the sketch and releases the microphone.</p>
+    </header>
+
+    <section class="card">
+      <div class="topbar">
+        <div class="statusline">
+          <strong id="status-title">Idle</strong>
+          <span id="status-sub">Ready. Keep volume at a normal level. If you hear the scan, stop immediately.</span>
+        </div>
+        <div class="controls">
+          <button id="scan-toggle" class="toggle" type="button" data-scanning="false" aria-pressed="false">SCAN</button>
+        </div>
+      </div>
+
+      <div class="meta">
+        <div class="metric"><div class="k">Band</div><div class="v" id="metric-band">—</div></div>
+        <div class="metric"><div class="k">Frames</div><div class="v" id="metric-frames">0</div></div>
+        <div class="metric"><div class="k">Best echo</div><div class="v" id="metric-echo">—</div></div>
+        <div class="metric"><div class="k">Sketch mode</div><div class="v" id="metric-mode">Arc</div></div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="sketch" width="1024" height="1024" aria-label="Whisper sonar sketch"></canvas>
+      </div>
+
+      <div class="legend">
+        <span class="chip"><span class="swatch dotty"></span>Dotted reflectivity</span>
+        <span class="chip"><span class="swatch soft"></span>Confidence bloom</span>
+        <span class="chip"><span class="swatch"></span>Range rings and origin</span>
+        <span class="chip"><button class="linklike" id="save-png" type="button">Save PNG</button></span>
+        <span class="chip"><button class="linklike" id="export-json" type="button">Export JSON</button></span>
+      </div>
+
+      <details>
+        <summary>Diagnostics</summary>
+        <div class="diag">
+          <div class="hint">The main UI stays simple. Diagnostics live here so the page still feels like a product, not a DSP dashboard.</div>
+          <pre id="diag">No scan yet.</pre>
+        </div>
+      </details>
+
+      <p class="hint">Tip: for a stronger sketch, place the device still on a desk facing the area you want to probe, or slowly rotate / move it while scanning. Whisper will stay honest: if calibration fails, it stops instead of painting fake data.</p>
+    </section>
+  </div>
+
+  <script>
+    // Avoid stale old UI if an old service worker was previously installed.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
+    }
+  </script>
+  <script type="module" src="./sonar-app.mjs"></script>
+</body>
+</html>
