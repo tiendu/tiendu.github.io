@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SPECIES,FFT_SIZE,ATLAS_MAX_HZ,MIN_HZ,nyquist,logPosition,frequencyAt,matchingSpecies,rmsDb,strongestBin,readBin,logBuckets,updatePeakHold,pushHistory,jsonBins,LED_COLUMNS,LED_ROWS,LED_DENSITIES,HISTORY_COLUMNS,ledColumnsForWidth,groupBuckets,historyRows,ledBands,ledCount,ledColor,DISPLAY_CEILING,displayFraction,phosphorColor,PHOSPHOR_STOPS} from '../public/whisper/audio-lab-core.mjs';
+import {SPECIES,FFT_SIZE,ATLAS_MAX_HZ,MIN_HZ,nyquist,logPosition,frequencyAt,matchingSpecies,rmsDb,strongestBin,readBin,logBuckets,updatePeakHold,pushHistory,jsonBins,LED_COLUMNS,LED_ROWS,LED_DENSITIES,HISTORY_COLUMNS,ledColumnsForWidth,groupBuckets,historyRows,nextSampleDeadline,ledBands,ledCount,ledColor,DISPLAY_CEILING,displayFraction,phosphorColor,PHOSPHOR_STOPS} from '../public/whisper/audio-lab-core.mjs';
 import {PassiveCapture} from '../public/whisper/audio-lab-capture.mjs';
 const rate=48000;
 test('Nyquist follows actual sample rate, not a hardcoded phone bandwidth',()=>{assert.equal(nyquist(44100),22050);assert.equal(nyquist(48000),24000);assert.equal(nyquist(96000),48000);assert.equal(nyquist(null),null);});
@@ -19,7 +19,7 @@ test('STOP during pending permission closes late microphone stream',async()=>{co
 test('permission denial closes audio context',async()=>{const f=fixture({deny:true}),s=new PassiveCapture(f);await assert.rejects(s.start(),/denied/);assert.equal(s.context.state,'closed');assert.equal(s.closed,true);});
 test('resume failure cannot leak a later granted stream',async()=>{const f=fixture({wait:true,resumeFail:true}),s=new PassiveCapture(f);await assert.rejects(s.start(),/resume failed/);f.resolve();await new Promise(r=>setTimeout(r,0));assert.equal(f.track.stops,1);});
 test('device interruption notifies application, no callbacks after close',async()=>{const f=fixture();let reason;const s=new PassiveCapture({...f,onEnded:r=>{reason=r;s.close();}});await s.start();f.track.dispatchEvent(new Event('ended'));assert.equal(reason,'Microphone disconnected.');assert.equal(s.closed,true);f.track.dispatchEvent(new Event('mute'));assert.equal(reason,'Microphone disconnected.');});
-test('home, hidden legacy and cache wiring',()=>{const dir=new URL('../public/whisper/',import.meta.url),read=f=>readFileSync(new URL(f,dir),'utf8'),html=read('index.html'),app=read('audio-lab.mjs'),sw=read('sw.js'),ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);assert.equal(ids.length,new Set(ids).size);for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);assert.match(html,/audio-lab\.mjs\?build=audio018/);assert.doesNotMatch(html,/sonar-app\.mjs/);assert.match(read('sonar.html'),/sonar-app\.mjs/);assert.doesNotMatch(html,/sonar\.html|EXPERIMENT ARCHIVE|legacy\.html/);assert.match(html,/No raw audio recording, no uploads/);assert.match(sw,/audio-lab-018/);assert.match(sw,/'audio018'/);for(const f of ['audio-lab.css','audio-lab.mjs','audio-lab-core.mjs','audio-lab-capture.mjs','audio-lab-zoo.mjs','audio-lab-sprites.mjs','audio-lab-profile.mjs']){assert.ok(sw.includes(`'./${f}'`),f);assert.ok(read(f).length);}assert.equal(JSON.parse(read('manifest.webmanifest')).name,'Whisper Audio Lab');});
+test('home, hidden legacy and cache wiring',()=>{const dir=new URL('../public/whisper/',import.meta.url),read=f=>readFileSync(new URL(f,dir),'utf8'),html=read('index.html'),app=read('audio-lab.mjs'),sw=read('sw.js'),ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);assert.equal(ids.length,new Set(ids).size);for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);assert.match(html,/audio-lab\.mjs\?build=audio019/);assert.doesNotMatch(html,/sonar-app\.mjs/);assert.match(read('sonar.html'),/sonar-app\.mjs/);assert.doesNotMatch(html,/sonar\.html|EXPERIMENT ARCHIVE|legacy\.html/);assert.match(html,/No raw audio recording, no uploads/);assert.match(sw,/audio-lab-019/);assert.match(sw,/'audio019'/);for(const f of ['audio-lab.css','audio-lab.mjs','audio-lab-core.mjs','audio-lab-capture.mjs','audio-lab-zoo.mjs','audio-lab-sprites.mjs','audio-lab-profile.mjs']){assert.ok(sw.includes(`'./${f}'`),f);assert.ok(read(f).length);}assert.equal(JSON.parse(read('manifest.webmanifest')).name,'Whisper Audio Lab');});
 
 test('LED levels are bounded, silence is dark and colors follow height',()=>{assert.equal(ledCount(-Infinity),0);assert.equal(ledCount(-110),0);assert.equal(ledCount(0),LED_ROWS);assert.equal(ledCount(10),LED_ROWS);assert.ok(ledCount(-40)>ledCount(-80));assert.notEqual(ledColor(0),ledColor(LED_ROWS-1));});
 test('LED matrix retains narrow tones and separate session peak',()=>{const b=new Float32Array(FFT_SIZE/2).fill(-Infinity),h=b.slice();assert.equal(ledBands(b,h,rate).length,LED_COLUMNS);assert.ok(ledBands(b,h,rate).every(v=>v.level===0&&v.peak===0));const k=Math.round(18500*FFT_SIZE/rate);b[k]=-50;h[k]=-25;const cols=ledBands(b,h,rate);assert.equal(Math.max(...cols.map(v=>v.level)),ledCount(-50));assert.equal(Math.max(...cols.map(v=>v.peak)),ledCount(-25));assert.deepEqual(ledBands(null,null,null),[]);});
@@ -33,6 +33,7 @@ test('application STOP freezes existing charts and never asks analyser for anoth
   const context=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})},{get:(o,k)=>k in o?o[k]:(...args)=>{if(['fillRect','stroke','fillText','drawImage','putImageData'].includes(k))paints++;}});
   function node(){return {children:[],dataset:{},style:{},events:{},width:300,height:150,textContent:'',append(...xs){this.children.push(...xs);},setAttribute(k,v){this[k]=v;},addEventListener(k,f){this.events[k]=f;},getBoundingClientRect(){return {width:320,height:220};},getContext(){return context;}};}
   for(const [,id] of html.matchAll(/\bid="([^"]+)"/g))ids.set(id,node());
+  for(const id of ['atlas-panel','profile-panel','diagnostics-panel'])ids.get(id).open=true;
   const track=new EventTarget();track.readyState='live';track.getSettings=()=>({sampleRate:rate});track.stop=()=>{stops++;track.readyState='ended';};
   class Context extends EventTarget{
     constructor(){super();this.state='suspended';this.sampleRate=rate;this.destination={};activeContext=this;}
@@ -57,7 +58,7 @@ test('application STOP freezes existing charts and never asks analyser for anoth
     const staleVisible=pending.values().next().value;document.hidden=true;docEvents.visibilitychange();
     assert.equal(stops,0);assert.equal(pending.size,0);assert.equal(timers.size,1);
     staleVisible(performance.now()+1000);assert.equal(frequencyReads,1);assert.equal(timers.size,1);
-    const [firstTimer,firstBackground]=timers.entries().next().value;timers.delete(firstTimer);clock+=250;firstBackground();
+    const hiddenPaints=paints;const [firstTimer,firstBackground]=timers.entries().next().value;timers.delete(firstTimer);clock+=250;firstBackground();assert.equal(paints,hiddenPaints);
     assert.equal(frequencyReads,2);assert.equal(waveReads,2);assert.equal(stops,0);assert.equal(timers.size,1);
     const [timerId,background]=timers.entries().next().value;timers.delete(timerId);clock+=250;
     track.muted=true;track.dispatchEvent(new Event('mute'));activeContext.state='interrupted';activeContext.dispatchEvent(new Event('statechange'));
@@ -72,6 +73,19 @@ test('application STOP freezes existing charts and never asks analyser for anoth
     staleHidden();assert.equal(frequencyReads,2);
     const [nextId,next]=pending.entries().next().value;pending.delete(nextId);next(performance.now()+1000);
     assert.equal(frequencyReads,3);assert.equal(waveReads,3);assert.equal(stops,0);assert.equal(resume.hidden,true);
+    // Focus fallback preserves mic and history; collapsed panels skip painting/updating.
+    const focus=ids.get('focus-toggle');const originalContext=activeContext;
+    await focus.events.click();assert.equal(ids.get('instrument-shell').dataset.focus,'true');assert.equal(frequencyReads,3);assert.equal(stops,0);assert.equal(activeContext,originalContext);
+    await focus.events.click();assert.equal(ids.get('instrument-shell').dataset.focus,'false');assert.equal(frequencyReads,3);assert.equal(stops,0);
+    // Native fullscreen enter and browser-driven exit (Escape) are also view-only.
+    const shell=ids.get('instrument-shell');document.fullscreenEnabled=true;
+    shell.requestFullscreen=async()=>{document.fullscreenElement=shell;docEvents.fullscreenchange();};
+    document.exitFullscreen=async()=>{document.fullscreenElement=null;docEvents.fullscreenchange();};
+    await focus.events.click();assert.equal(document.fullscreenElement,shell);assert.equal(shell.dataset.focus,'true');
+    await document.exitFullscreen();assert.equal(shell.dataset.focus,'false');assert.equal(frequencyReads,3);assert.equal(stops,0);
+    shell.requestFullscreen=async()=>{throw Error('Fullscreen denied');};
+    await focus.events.click();assert.equal(shell.dataset.focus,'true');assert.equal(document.fullscreenElement,null);
+    docEvents.keydown({key:'Escape'});assert.equal(shell.dataset.focus,'false');assert.equal(activeContext,originalContext);assert.equal(stops,0);
     const before=paints,peak=ids.get('peak').textContent,stale=pending.values().next().value;
     const zooBefore=JSON.stringify(ids.get('species').children),mascotBefore=JSON.stringify(ids.get('mascot').children);
     const profileBefore=JSON.stringify(ids.get('profile-bands').children),rangeBefore=ids.get('profile-range').textContent;assert.equal(ids.get('profile-bands').children.length,48);assert.match(rangeBefore,/No repeated peaks/);
@@ -213,8 +227,25 @@ test('no-data buckets containing real FFT bin centers do not borrow neighboring 
   const coarse=logBuckets(b,rate,48);assert.equal(coarse.filter(Number.isFinite).length,1);
   const high=logBuckets(b,rate);assert.equal(high.filter(Number.isFinite).length,1);
 });
-test('waterfall retains actual time gaps and chooses latest snapshot per slot',()=>{
+test('waterfall retains actual time gaps and chooses nearest snapshot',()=>{
   const a=[1],b=[2],c=[3],d=[4];const rows=historyRows([{t:10,db:a},{t:1000,db:b},{t:1040,db:c},{t:1290,db:d}],12,100);
-  assert.equal(rows[0],d);assert.equal(rows[3],c);assert.equal(rows[1],null);assert.equal(rows[2],null);assert.equal(rows.filter(Boolean).length,2);
+  assert.equal(rows[0],d);assert.equal(rows[3],b);assert.equal(rows[1],null);assert.equal(rows[2],c);assert.equal(rows.filter(Boolean).length,3);
   assert.ok(historyRows([]).every(x=>x===null));
+});
+
+
+test('small foreground timing jitter does not create missing rows; genuine gaps remain',()=>{
+  const frames=Array.from({length:110},(_,i)=>({t:i*116.7,db:[i]}));
+  assert.ok(historyRows(frames).every(Boolean));
+  const rows=historyRows([{t:0,db:[1]},{t:100,db:[2]},{t:600,db:[3]}],7);
+  assert.deepEqual(rows,[[3],null,null,null,null,[2],[1]]);
+  assert.equal(nextSampleDeadline(1000,-Infinity),1100);
+  assert.equal(nextSampleDeadline(1117,1100),1200);
+  assert.equal(nextSampleDeadline(1750,1200),1800);
+});
+test('instrument fullscreen contains both charts and controls; auxiliary panels default collapsed',()=>{
+  const html=readFileSync(new URL('../public/whisper/index.html',import.meta.url),'utf8');
+  const shell=html.slice(html.indexOf('id="instrument-shell"'),html.indexOf('id="atlas-panel"'));
+  for(const id of ['scan-toggle','focus-toggle','spectrum','waterfall'])assert.ok(shell.includes(`id="${id}"`));
+  for(const id of ['atlas-panel','profile-panel','diagnostics-panel'])assert.match(html,new RegExp(`<details id="${id}" class="[^"]+">`));
 });

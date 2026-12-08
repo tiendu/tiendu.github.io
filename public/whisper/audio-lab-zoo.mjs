@@ -1,9 +1,9 @@
-import {SPECIES,FFT_SIZE,MIN_HZ} from './audio-lab-core.mjs?build=audio018';
+import {SPECIES,FFT_SIZE,MIN_HZ} from './audio-lab-core.mjs?build=audio019';
 
 // Display-only thresholds on the strongest digital bin in each reference band.
 // They are NOT hearing thresholds, SPL, species sensitivity or a hearing test.
 export const CURIOUS_DB=-85, EXCITED_DB=-55;
-import {SPRITE_FRAMES} from './audio-lab-sprites.mjs?build=audio018';
+import {SPRITE_FRAMES} from './audio-lab-sprites.mjs?build=audio019';
 export const MASCOT={id:'jelly',name:'Whisper',icon:SPRITE_FRAMES.jelly[0]};
 // One scan returns both coordinates of the same FFT bin. No interpolation or peak hold.
 export function bandPeakReading(bins,rate,lo,hi,fftSize=FFT_SIZE){

@@ -1,5 +1,5 @@
-import {SPRITE_FRAMES} from './audio-lab-sprites.mjs?build=audio018';
-export const VERSION='audio-lab-0.1.8';
+import {SPRITE_FRAMES} from './audio-lab-sprites.mjs?build=audio019';
+export const VERSION='audio-lab-0.1.9';
 export const FFT_SIZE=8192, MIN_HZ=10, ATLAS_MAX_HZ=150000, FLOOR=-110;
 export const HISTORY_LENGTH=120, HISTORY_COLUMNS=576, INTERVAL_MS=100;
 export const SPECIES=[
@@ -47,12 +47,24 @@ export function groupBuckets(buckets,columns){
   for(let i=0;i<columns;i++)for(let j=i*span;j<(i+1)*span;j++)if(Number.isFinite(buckets[j]))out[i]=Math.max(out[i],buckets[j]);
   return out;
 }
-// Real elapsed-time slots; do not stretch sampled frames across missing time.
+// Nearest real snapshot, within 75 ms of each 100 ms display row. Small
+// scheduling jitter is visually held, never interpolated or added to exports.
+// Longer gaps remain visibly unmeasured. History is chronological.
 export function historyRows(history,length=HISTORY_LENGTH,interval=INTERVAL_MS){
   const rows=Array(length).fill(null),latest=history.at(-1)?.t;
   if(!Number.isFinite(latest))return rows;
-  for(let i=history.length-1;i>=0;i--){const frame=history[i],age=Math.round((latest-frame.t)/interval);if(age>=0&&age<length&&rows[age]===null)rows[age]=frame.db;}
+  let i=history.length-1;
+  for(let y=0;y<length;y++){
+    const target=latest-y*interval;
+    while(i>0&&Math.abs(history[i-1].t-target)<Math.abs(history[i].t-target))i--;
+    if(Math.abs(history[i].t-target)<=interval*.75)rows[y]=history[i].db;
+  }
   return rows;
+}
+// Deadline advances on the original cadence, not the late callback time.
+// Missed deadlines are skipped, never replayed as duplicate analyser reads.
+export function nextSampleDeadline(now,due,interval=INTERVAL_MS){
+  return Number.isFinite(due)?due+(Math.floor(Math.max(0,now-due)/interval)+1)*interval:now+interval;
 }
 export function updatePeakHold(hold,bins){for(let i=0;i<hold.length;i++)if(Number.isFinite(bins[i]))hold[i]=Math.max(hold[i],bins[i]);return hold;}
 export function pushHistory(history,frame,limit=HISTORY_LENGTH){history.push(frame);if(history.length>limit)history.splice(0,history.length-limit);return history;}

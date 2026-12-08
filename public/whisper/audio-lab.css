@@ -35,3 +35,30 @@
 /* Give the waterfall room to reveal frequency patterns, not just a history strip. */
 .waterfall{height:clamp(180px,32vw,280px)}
 @media(max-width:540px){.waterfall{height:clamp(150px,46vw,210px)}}
+
+/* One instrument, one fullscreen target. No capture or history state changes. */
+.instrument-shell{display:grid;gap:10px;min-width:0}
+.instrument-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+#focus-toggle{min-width:44px;min-height:48px;padding:6px;font-size:22px;line-height:1;color:var(--accent)}
+.chart-block{min-width:0;min-height:0}
+#instrument-shell[data-focus=true]{position:fixed;inset:0;z-index:100;background:var(--bg);width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));display:grid;grid-template-rows:auto minmax(0,1fr);gap:6px;overflow:auto;box-sizing:border-box}
+body:has(#instrument-shell[data-focus=true]){overflow:hidden}
+#instrument-shell[data-focus=true] .session-bar{position:static;padding:6px 8px;box-shadow:none}
+#instrument-shell[data-focus=true] .session-bar .eyebrow{display:none}
+#instrument-shell[data-focus=true] .session-bar h2{font-size:15px}
+#instrument-shell[data-focus=true] .instrument{display:grid;grid-template-rows:auto minmax(0,1fr) minmax(0,1fr);gap:6px;padding:6px;min-height:0;overflow:hidden}
+#instrument-shell[data-focus=true] .readings{margin:0;grid-template-columns:repeat(4,minmax(0,1fr))}
+#instrument-shell[data-focus=true] .readings>div{padding:4px 6px;border-bottom:0;border-right:1px solid var(--border)}
+#instrument-shell[data-focus=true] .readings>div:last-child{border-right:0}
+#instrument-shell[data-focus=true] .readings strong{font-size:clamp(10px,2.8vw,16px)}
+#instrument-shell[data-focus=true] .readings span{font-size:9px;line-height:1.25}
+#instrument-shell[data-focus=true] .chart-block{display:flex;flex-direction:column;gap:3px;min-height:0}
+#instrument-shell[data-focus=true] .plot-head{margin:0;flex-shrink:0}
+#instrument-shell[data-focus=true] .spectrum,#instrument-shell[data-focus=true] .waterfall{height:0;flex:1;min-height:0}
+#instrument-shell[data-focus=true] .plot-note{display:none}
+#instrument-shell[data-focus=true] .heat-legend{margin:0;flex-shrink:0}
+#instrument-shell[data-focus=true] .legend{font-size:9px}
+@media(max-width:360px){.session-bar h2{font-size:13px}.instrument-actions{gap:4px}#scan-toggle{min-width:85px}#instrument-shell[data-focus=true] .readings>div{padding:4px 3px}}
+@media(max-height:450px){#instrument-shell[data-focus=true] .session-bar .status{font-size:10px;margin-top:2px}#instrument-shell[data-focus=true] .session-bar{padding:2px 6px}#instrument-shell[data-focus=true] .instrument{gap:3px;padding:3px}#instrument-shell[data-focus=true] .heat-legend{display:none}}
+/* Keep supplementary content outside the focus area, even in CSS fallback. */
+#instrument-shell[data-focus=true] ~ details,#instrument-shell[data-focus=true] ~ footer{visibility:hidden}

@@ -9,44 +9,51 @@
   <meta name="description" content="A pocket sound atlas. Explore the frequencies around you and compare the hearing ranges of animals.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./audio-lab.css?build=audio018">
+  <link rel="stylesheet" href="./audio-lab.css?build=audio019">
 </head>
 <body>
 <main>
   <header class="masthead">
-    <div><p class="eyebrow">FIELD NOTES / 008</p><h1>WHISPER<span class="dot">.</span></h1><p class="subtitle">The world sounds different to everyone.</p></div>
-    <div class="edition"><span class="signal" aria-hidden="true">▂▅▇▃▆</span><br>AUDIO LAB<br>08 / PASSIVE</div>
+    <div><p class="eyebrow">FIELD NOTES / 009</p><h1>WHISPER<span class="dot">.</span></h1><p class="subtitle">The world sounds different to everyone.</p></div>
+    <div class="edition"><span class="signal" aria-hidden="true">▂▅▇▃▆</span><br>AUDIO LAB<br>09 / PASSIVE</div>
   </header>
+  <section id="instrument-shell" class="instrument-shell" aria-labelledby="instrument-title">
   <div class="session-bar" aria-labelledby="instrument-title">
-    <div class="panel-head"><div><p class="eyebrow">01 / LIVE INSTRUMENT</p><h2 id="instrument-title">Listen to the room.</h2></div><button id="scan-toggle" aria-pressed="false" type="button">SCAN <span aria-hidden="true">▶</span></button></div>
+    <div class="panel-head"><div><p class="eyebrow">01 / LIVE INSTRUMENT</p><h2 id="instrument-title">Listen to the room.</h2></div><div class="instrument-actions"><button id="scan-toggle" aria-pressed="false" type="button">SCAN <span aria-hidden="true">▶</span></button><button id="focus-toggle" type="button" aria-pressed="false" aria-label="Enter instrument fullscreen" title="Enter instrument fullscreen">⛶</button></div></div>
     <div class="status" role="status" id="status">IDLE — Microphone off.</div>
     <button id="resume-audio" type="button" hidden>RESUME AUDIO ▶</button>
   </div>
-  <section class="panel instrument" aria-labelledby="instrument-title">
+  <div class="panel instrument">
     <div class="readings">
       <div><span>Strongest bin</span><strong id="peak">—</strong></div>
       <div><span>Signal RMS</span><strong id="level">—</strong></div>
       <div><span>Sample rate</span><strong id="rate">—</strong></div>
       <div><span>Digital ceiling</span><strong id="ceiling">—</strong></div>
     </div>
+    <div class="chart-block">
     <div class="plot-head"><h3>SPECTRUM <small>/ dBFS</small></h3><span class="legend"><i></i> Level <i class="hold"></i> Session peak</span></div>
     <canvas id="spectrum" class="spectrum" aria-label="LED spectrum: maximum FFT level per logarithmic frequency band, with session peak markers.">Live frequency spectrum.</canvas>
     <p class="plot-note"><span id="spectrum-density">48</span> log bands · display −110 to −30 dBFS (higher values saturate) · not dB SPL.</p>
-    <div class="plot-head"><h3>SPECTROGRAM <small>/ recent history</small></h3><span>12 s · newest at top</span></div>
+    </div>
+    <div class="chart-block">
+    <div class="plot-head"><h3>SPECTROGRAM <small>/ recent history</small></h3><span>12 s · newest at top · gray = gap</span></div>
     <canvas id="waterfall" class="waterfall" aria-label="Recent frequency spectra, newest at top">Recent frequency history.</canvas>
-    <div class="heat-legend"><span>−110 dBFS</span><i></i><span>−30 dBFS</span></div><p class="plot-note">Gray rows = no snapshot. Narrow bands may reuse an FFT bin. Both plots share the same frequency axis.</p>
+    <div class="heat-legend"><span>−110 dBFS</span><i></i><span>−30 dBFS</span></div><p class="plot-note">Gray rows = missing snapshots. Small timing variations use the nearest measured row. Both plots share the same frequency axis.</p>
+    </div>
+  </div>
   </section>
-  <section class="panel atlas" aria-labelledby="atlas-title">
-    <p class="eyebrow">02 / SOUND ATLAS</p><h2 id="atlas-title">Other ears, other worlds.</h2>
+  <details id="atlas-panel" class="panel atlas tools"><summary>02 / SOUND ATLAS</summary>
+    <h2 id="atlas-title">Other ears, other worlds.</h2>
     <p>Each lit sprite shows the strongest captured frequency and its digital level within that animal’s reference hearing range.</p>
     <div id="species" class="species"></div>
     <div id="mascot" class="mascot"></div>
-    <p class="zoo-note">A bat or beluga can light up at ordinary audible frequencies. These are digital peaks, not animal hearing or behavior measurements.</p>
-    <aside class="note"><h3>YOUR MICROPHONE HAS LIMITS.</h3><p id="limit-copy">At 48 kHz, the theoretical digital ceiling is 24 kHz. Start a scan to see your device's analysis limit.</p><div class="mic-profile"><div class="profile-head"><h3>OBSERVED FREQUENCIES</h3><strong id="profile-range">No repeated peaks yet</strong></div><div id="profile-bands" class="profile-bands" aria-hidden="true"></div><div class="profile-axis"><span>10 Hz</span><span id="profile-axis-max">—</span></div><p id="profile-count">Start SCAN to build a profile.</p><p>Lit bands contain repeated prominent digital peaks. Dark bands are unverified, not inaudible. The endpoints do not imply continuous coverage.</p></div><p>Real microphone bandwidth may be narrower. Animal ranges are references, not evidence that an animal hears this sound. Bat ranges vary by species; beluga hearing is measured underwater.</p><p class="closing">A sound your device cannot detect may still be there.</p><p class="sources"><a href="https://www.cfr.lsu.edu/vetmed/deafness/hearingrange.php" rel="noopener noreferrer" target="_blank">Hearing range sources (LSU)</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK20366/" rel="noopener noreferrer" target="_blank">Human hearing</a></p></aside>
-  </section>
-  <details class="panel tools"><summary>03 / EXPORT &amp; DIAGNOSTICS</summary><p>Save the current charts or digital spectrum data. No raw audio recording, no uploads.</p><div class="actions"><button type="button" id="save-png" disabled>Save charts PNG</button><button type="button" id="export-json" disabled>Export JSON</button></div><div class="plot-head"><h3>WAVEFORM <small>/ last 20 ms</small></h3><span>Normalized amplitude</span></div><canvas id="waveform" class="waveform" aria-label="Recent microphone waveform">Microphone waveform.</canvas><pre id="diagnostics">No scan yet.</pre></details>
+    <p class="zoo-note">A bat or beluga can light up at ordinary audible frequencies. These are digital peaks, not animal hearing or behavior measurements. Hearing ranges are approximate; bat ranges vary by species and beluga hearing is measured underwater.</p>
+    <p class="sources"><a href="https://www.cfr.lsu.edu/vetmed/deafness/hearingrange.php" rel="noopener noreferrer" target="_blank">Hearing range sources (LSU)</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK20366/" rel="noopener noreferrer" target="_blank">Human hearing</a></p>
+  </details>
+  <details id="profile-panel" class="panel tools"><summary>03 / MICROPHONE PROFILE</summary><aside class="note"><h3>YOUR MICROPHONE HAS LIMITS.</h3><p id="limit-copy">At 48 kHz, the theoretical digital ceiling is 24 kHz. Start a scan to see your device's analysis limit.</p><div class="mic-profile"><div class="profile-head"><h3>OBSERVED FREQUENCIES</h3><strong id="profile-range">No repeated peaks yet</strong></div><div id="profile-bands" class="profile-bands" aria-hidden="true"></div><div class="profile-axis"><span>10 Hz</span><span id="profile-axis-max">—</span></div><p id="profile-count">Start SCAN to build a profile.</p><p>Lit bands contain repeated prominent digital peaks. Dark bands are unverified, not inaudible. The endpoints do not imply continuous coverage.</p></div><p>Real microphone bandwidth may be narrower. A sound your device cannot detect may still be there.</p></aside></details>
+  <details id="diagnostics-panel" class="panel tools"><summary>04 / EXPORT &amp; DIAGNOSTICS</summary><p>Save the current charts or digital spectrum data. No raw audio recording, no uploads.</p><div class="actions"><button type="button" id="save-png" disabled>Save charts PNG</button><button type="button" id="export-json" disabled>Export JSON</button></div><div class="plot-head"><h3>WAVEFORM <small>/ last 20 ms</small></h3><span>Normalized amplitude</span></div><canvas id="waveform" class="waveform" aria-label="Recent microphone waveform">Microphone waveform.</canvas><pre id="diagnostics">No scan yet.</pre></details>
   <footer><span>WHISPER / LOCAL FIRST</span><span id="offline">No audio leaves this page.</span></footer>
 </main>
-<script type="module" src="./audio-lab.mjs?build=audio018"></script>
+<script type="module" src="./audio-lab.mjs?build=audio019"></script>
 </body>
 </html>
