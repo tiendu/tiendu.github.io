@@ -6,7 +6,7 @@ import {PassiveCapture} from '../public/whisper/audio-lab-capture.mjs';
 const rate=48000;
 test('Nyquist follows actual sample rate, not a hardcoded phone bandwidth',()=>{assert.equal(nyquist(44100),22050);assert.equal(nyquist(48000),24000);assert.equal(nyquist(96000),48000);assert.equal(nyquist(null),null);});
 test('frequency axis is monotonic and invertible',()=>{for(const f of [10,16,20,100,1000,18500,24000,123000,150000])assert.ok(Math.abs(frequencyAt(logPosition(f))-f)<1e-8);assert.equal(frequencyAt(0),MIN_HZ);assert.equal(frequencyAt(1),ATLAS_MAX_HZ);});
-test('atlas has original, nonempty, distinct 16x16 binary sprites',()=>{assert.equal(SPECIES.length,6);for(const a of SPECIES){assert.equal(a.icon.length,16);assert.ok(a.icon.every(row=>/^[01]{16}$/.test(row)));assert.ok(a.icon.join('').includes('1'));assert.ok(a.lo>=MIN_HZ&&a.hi<=ATLAS_MAX_HZ&&a.lo<a.hi);}assert.equal(new Set(SPECIES.map(a=>a.icon.join(''))).size,6);});
+test('atlas has original, nonempty, distinct 24x24 binary sprites',()=>{assert.equal(SPECIES.length,6);for(const a of SPECIES){assert.equal(a.icon.length,24);assert.ok(a.icon.every(row=>/^[01]{24}$/.test(row)));assert.ok(a.icon.join('').includes('1'));assert.ok(a.lo>=MIN_HZ&&a.hi<=ATLAS_MAX_HZ&&a.lo<a.hi);}assert.equal(new Set(SPECIES.map(a=>a.icon.join(''))).size,6);});
 test('atlas range containment is independent of microphone ceiling',()=>{assert.deepEqual(matchingSpecies(18500),['human','dog','cat','bat','beluga']);assert.deepEqual(matchingSpecies(50000),['cat','bat','beluga']);assert.deepEqual(matchingSpecies(16),['elephant']);assert.deepEqual(matchingSpecies(150000),[]);});
 test('RMS digital level is not a calibrated SPL',()=>{assert.equal(rmsDb([1,-1]),0);assert.ok(Math.abs(rmsDb([.1,-.1])+20)<1e-10);assert.equal(rmsDb([0,0]),-Infinity);});
 test('strongest FFT bin identifies 18–19 kHz without inventing a peak in silence',()=>{const b=new Float32Array(FFT_SIZE/2).fill(-Infinity);assert.equal(strongestBin(b,rate),null);b[0]=0;b[30]=-120;assert.equal(strongestBin(b,rate),null);const k=Math.round(18500*FFT_SIZE/rate);b[k]=-48;const p=strongestBin(b,rate);assert.equal(p.index,k);assert.ok(Math.abs(p.hz-18500)<rate/FFT_SIZE);assert.equal(p.db,-48);});
@@ -19,7 +19,7 @@ test('STOP during pending permission closes late microphone stream',async()=>{co
 test('permission denial closes audio context',async()=>{const f=fixture({deny:true}),s=new PassiveCapture(f);await assert.rejects(s.start(),/denied/);assert.equal(s.context.state,'closed');assert.equal(s.closed,true);});
 test('resume failure cannot leak a later granted stream',async()=>{const f=fixture({wait:true,resumeFail:true}),s=new PassiveCapture(f);await assert.rejects(s.start(),/resume failed/);f.resolve();await new Promise(r=>setTimeout(r,0));assert.equal(f.track.stops,1);});
 test('device interruption notifies application, no callbacks after close',async()=>{const f=fixture();let reason;const s=new PassiveCapture({...f,onEnded:r=>{reason=r;s.close();}});await s.start();f.track.dispatchEvent(new Event('ended'));assert.equal(reason,'Microphone disconnected.');assert.equal(s.closed,true);f.track.dispatchEvent(new Event('mute'));assert.equal(reason,'Microphone disconnected.');});
-test('home, hidden legacy and cache wiring',()=>{const dir=new URL('../public/whisper/',import.meta.url),read=f=>readFileSync(new URL(f,dir),'utf8'),html=read('index.html'),app=read('audio-lab.mjs'),sw=read('sw.js'),ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);assert.equal(ids.length,new Set(ids).size);for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);assert.match(html,/audio-lab\.mjs\?build=audio015/);assert.doesNotMatch(html,/sonar-app\.mjs/);assert.match(read('sonar.html'),/sonar-app\.mjs/);assert.doesNotMatch(html,/sonar\.html|EXPERIMENT ARCHIVE|legacy\.html/);assert.match(html,/No raw audio recording, no uploads/);assert.match(sw,/audio-lab-015/);assert.match(sw,/'audio015'/);for(const f of ['audio-lab.css','audio-lab.mjs','audio-lab-core.mjs','audio-lab-capture.mjs','audio-lab-zoo.mjs']){assert.ok(sw.includes(`'./${f}'`),f);assert.ok(read(f).length);}assert.equal(JSON.parse(read('manifest.webmanifest')).name,'Whisper Audio Lab');});
+test('home, hidden legacy and cache wiring',()=>{const dir=new URL('../public/whisper/',import.meta.url),read=f=>readFileSync(new URL(f,dir),'utf8'),html=read('index.html'),app=read('audio-lab.mjs'),sw=read('sw.js'),ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);assert.equal(ids.length,new Set(ids).size);for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);assert.match(html,/audio-lab\.mjs\?build=audio016/);assert.doesNotMatch(html,/sonar-app\.mjs/);assert.match(read('sonar.html'),/sonar-app\.mjs/);assert.doesNotMatch(html,/sonar\.html|EXPERIMENT ARCHIVE|legacy\.html/);assert.match(html,/No raw audio recording, no uploads/);assert.match(sw,/audio-lab-016/);assert.match(sw,/'audio016'/);for(const f of ['audio-lab.css','audio-lab.mjs','audio-lab-core.mjs','audio-lab-capture.mjs','audio-lab-zoo.mjs','audio-lab-sprites.mjs','audio-lab-profile.mjs']){assert.ok(sw.includes(`'./${f}'`),f);assert.ok(read(f).length);}assert.equal(JSON.parse(read('manifest.webmanifest')).name,'Whisper Audio Lab');});
 
 test('LED levels are bounded, silence is dark and colors follow height',()=>{assert.equal(ledCount(-Infinity),0);assert.equal(ledCount(-110),0);assert.equal(ledCount(0),LED_ROWS);assert.equal(ledCount(10),LED_ROWS);assert.ok(ledCount(-40)>ledCount(-80));assert.notEqual(ledColor(0),ledColor(LED_ROWS-1));});
 test('LED matrix retains narrow tones and separate session peak',()=>{const b=new Float32Array(FFT_SIZE/2).fill(-Infinity),h=b.slice();assert.equal(ledBands(b,h,rate).length,LED_COLUMNS);assert.ok(ledBands(b,h,rate).every(v=>v.level===0&&v.peak===0));const k=Math.round(18500*FFT_SIZE/rate);b[k]=-50;h[k]=-25;const cols=ledBands(b,h,rate);assert.equal(Math.max(...cols.map(v=>v.level)),ledCount(-50));assert.equal(Math.max(...cols.map(v=>v.peak)),ledCount(-25));assert.deepEqual(ledBands(null,null,null),[]);});
@@ -74,11 +74,12 @@ test('application STOP freezes existing charts and never asks analyser for anoth
     assert.equal(frequencyReads,3);assert.equal(waveReads,3);assert.equal(stops,0);assert.equal(resume.hidden,true);
     const before=paints,peak=ids.get('peak').textContent,stale=pending.values().next().value;
     const zooBefore=JSON.stringify(ids.get('species').children),mascotBefore=JSON.stringify(ids.get('mascot').children);
+    const profileBefore=JSON.stringify(ids.get('profile-bands').children),rangeBefore=ids.get('profile-range').textContent;assert.equal(ids.get('profile-bands').children.length,48);assert.match(rangeBefore,/No repeated peaks/);
     assert.equal(ids.get('species').children.length,6);assert.equal(ids.get('species').children[0].dataset.mood,'sleeping');assert.equal(ids.get('species').children[2].dataset.mood,'excited');
     toggle.events.click();assert.equal(resume.hidden,true);assert.equal(pending.size,0);assert.equal(stops,1);assert.equal(paints,before);assert.equal(ids.get('peak').textContent,peak);
     stale(performance.now()+2000);document.hidden=true;docEvents.visibilitychange();assert.equal(timers.size,0);assert.equal(frequencyReads,3);assert.equal(waveReads,3);assert.equal(paints,before);assert.match(ids.get('status').textContent,/frozen/);
     assert.equal(JSON.parse(ids.get('diagnostics').textContent).frames,3);
-    assert.equal(JSON.stringify(ids.get('species').children),zooBefore);assert.equal(JSON.stringify(ids.get('mascot').children),mascotBefore);
+    assert.equal(JSON.stringify(ids.get('species').children),zooBefore);assert.equal(JSON.stringify(ids.get('mascot').children),mascotBefore);assert.equal(JSON.stringify(ids.get('profile-bands').children),profileBefore);assert.equal(ids.get('profile-range').textContent,rangeBefore);assert.equal(JSON.parse(ids.get('diagnostics').textContent).microphoneProfile.observedBands,0);
   }finally{for(const [k,d] of globals){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}}
 });
 
@@ -102,11 +103,60 @@ test('zoo reacts to each band independently and never claims beyond Nyquist',()=
 });
 test('mood hysteresis and silence',()=>{assert.equal(moodFor(-84),'curious');assert.equal(moodFor(-87,'curious'),'curious');assert.equal(moodFor(-90,'curious'),'sleeping');assert.equal(moodFor(-58,'excited'),'excited');assert.equal(moodFor(-60,'excited'),'curious');assert.equal(moodFor(-Infinity,'excited'),'sleeping');});
 test('all species and mascot have distinct pixel motion, static sleep and reduced motion',()=>{
-  for(const a of [...SPECIES,MASCOT]){const base=spritePath(a,'excited',0);assert.notEqual(base,spritePath(a,'excited',4),a.id);assert.equal(spritePath(a,'sleeping',0),spritePath(a,'sleeping',80));assert.equal(base,spritePath(a,'excited',80,true));for(const [,x,y] of spritePath(a,'excited',4).matchAll(/M(\d+) (\d+)/g)){assert.ok(+x<20&&+y<20);}}assert.notEqual(mascotMessage('excited',50),mascotMessage('excited',95));
+  for(const a of [...SPECIES,MASCOT]){const base=spritePath(a,'excited',0);assert.ok(Array.from({length:30},(_,i)=>spritePath(a,'excited',i)).some(p=>p!==base),a.id);assert.equal(spritePath(a,'sleeping',0),spritePath(a,'sleeping',80));assert.equal(base,spritePath(a,'excited',80,true));for(const [,x,y] of spritePath(a,'excited',4).matchAll(/M(\d+) (\d+)/g)){assert.ok(+x<24&&+y<24);}}assert.notEqual(mascotMessage('excited',50),mascotMessage('excited',95));
 });
 test('service worker installs only Audio Lab assets and bypasses legacy requests',async()=>{
   const source=readFileSync(new URL('../public/whisper/sw.js',import.meta.url),'utf8'),handlers={};let installed=[];const scope='https://example.test/whisper/';const self={registration:{scope},addEventListener:(n,fn)=>handlers[n]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{}}};const cache={addAll:async items=>{installed=items.map(r=>new URL(r.url).pathname);}};
-  runInNewContext(source,{self,URL,Request,Response,caches:{open:async()=>cache}});let promise;handlers.install({waitUntil:p=>promise=p});await promise;assert.equal(installed.length,9);assert.ok(installed.includes('/whisper/audio-lab-zoo.mjs'));assert.ok(installed.every(p=>/\/whisper\/(?:index\.html|audio-lab[^/]*|manifest\.webmanifest|icon\.svg)?$/.test(p)));let intercepted=false;handlers.fetch({request:{method:'GET',url:scope+'sonar.html'},respondWith:()=>intercepted=true});assert.equal(intercepted,false);handlers.fetch({request:{method:'GET',url:scope+'distributed-app.mjs?build=01101'},respondWith:()=>intercepted=true});assert.equal(intercepted,false);
+  runInNewContext(source,{self,URL,Request,Response,caches:{open:async()=>cache}});let promise;handlers.install({waitUntil:p=>promise=p});await promise;assert.equal(installed.length,11);assert.ok(installed.includes('/whisper/audio-lab-zoo.mjs'));assert.ok(installed.every(p=>/\/whisper\/(?:index\.html|audio-lab[^/]*|manifest\.webmanifest|icon\.svg)?$/.test(p)));let intercepted=false;handlers.fetch({request:{method:'GET',url:scope+'sonar.html'},respondWith:()=>intercepted=true});assert.equal(intercepted,false);handlers.fetch({request:{method:'GET',url:scope+'distributed-app.mjs?build=01101'},respondWith:()=>intercepted=true});assert.equal(intercepted,false);
 });
 
 test('temporary mute or interrupted context does not end a capture; permanent closure does',async()=>{const f=fixture();let ended=[];const s=new PassiveCapture({...f,onEnded:r=>ended.push(r)});await s.start();f.track.dispatchEvent(new Event('mute'));s.context.state='interrupted';s.context.dispatchEvent(new Event('statechange'));s.context.state='suspended';s.context.dispatchEvent(new Event('statechange'));assert.deepEqual(ended,[]);assert.equal(f.track.stops,0);s.context.state='closed';s.context.dispatchEvent(new Event('statechange'));assert.deepEqual(ended,['Audio context closed.']);s.close();assert.equal(f.track.stops,1);});
+
+import {SPRITE_FRAMES,SPRITE_SIZE} from '../public/whisper/audio-lab-sprites.mjs';
+import {PassiveProfile,PROFILE_BANDS,profileKey,salientPeaks} from '../public/whisper/audio-lab-profile.mjs';
+test('every animal pose is a complete connected 24×24 pixel silhouette',()=>{
+  assert.equal(SPRITE_SIZE,24);
+  for(const [id,poses] of Object.entries(SPRITE_FRAMES)){
+    assert.equal(poses.length,3,id);
+    for(const grid of poses){
+      assert.equal(grid.length,24,id);assert.ok(grid.every(row=>/^[01]{24}$/.test(row)),id);
+      const pixels=new Set();grid.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==='1')pixels.add(y*24+x);}));
+      assert.ok(pixels.size>20,id);
+      const first=pixels.values().next().value,seen=new Set([first]),q=[first];
+      while(q.length){const k=q.pop(),x=k%24,y=Math.floor(k/24);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy,n=ny*24+nx;if(nx>=0&&nx<24&&ny>=0&&ny<24&&pixels.has(n)&&!seen.has(n)){seen.add(n);q.push(n);}}}
+      assert.equal(seen.size,pixels.size,`${id}: detached pixels`);
+    }
+  }
+});
+const toneBins=(hz,db=-48,base=-115,r=rate)=>{const b=new Float32Array(FFT_SIZE/2).fill(base);for(const f of hz){const k=Math.round(f*FFT_SIZE/r);b[k]=db;b[k-1]=db-6;b[k+1]=db-6;b[k-2]=db-20;b[k+2]=db-20;}return b;};
+test('passive profile ignores silence, flat broadband noise, weak or transient peaks',()=>{
+  const p=new PassiveProfile(rate),silence=new Float32Array(FFT_SIZE/2).fill(-Infinity),flat=new Float32Array(FFT_SIZE/2).fill(-50);
+  for(let i=0;i<10;i++){p.observe(silence,i*100);p.observe(flat,1000+i*100);}
+  assert.equal(p.summary().observedBands,0);assert.equal(p.summary().highestObservedHz,null);
+  assert.deepEqual(salientPeaks(toneBins([18000],-95),rate),[]);
+  assert.deepEqual(salientPeaks(toneBins([18000],-50,-55),rate),[]);
+  p.observe(toneBins([18000]),2100);p.observe(flat,2200);p.observe(toneBins([18000]),2300);p.observe(flat,2400);
+  assert.equal(p.summary().observedBands,0);
+});
+test('three repeat observations yield sparse measured endpoints, not continuous bandwidth',()=>{
+  const p=new PassiveProfile(rate),b=toneBins([200,18500]);
+  p.observe(b,0);p.observe(b,100);assert.equal(p.summary().observedBands,0);p.observe(b,200);
+  const s=p.summary();assert.equal(s.observedBands,2);assert.equal(s.totalBands,PROFILE_BANDS);assert.ok(Math.abs(s.lowestObservedHz-200)<rate/FFT_SIZE);assert.ok(Math.abs(s.highestObservedHz-18500)<rate/FFT_SIZE);assert.ok(s.bands.filter(x=>!x.observed).every(x=>x.observedMinHz===null));assert.match(s.kind,/not microphone bandwidth/);
+});
+test('gaps and interruptions clear pending evidence without removing confirmed observations',()=>{
+  const p=new PassiveProfile(rate),b=toneBins([18000]);p.observe(b,0);p.observe(b,100);p.observe(b,1000);p.observe(b,1100);assert.equal(p.summary().observedBands,0);p.interrupt();p.observe(b,1200);p.observe(b,1300);assert.equal(p.summary().observedBands,0);p.observe(b,1400);assert.equal(p.summary().observedBands,1);p.interrupt();assert.equal(p.summary().observedBands,1);
+});
+test('sample rate controls profile axis and Nyquist boundary; invalid rates do not create evidence',()=>{
+  const r=44100,p=new PassiveProfile(r),b=toneBins([19000],-50,-115,r);for(let i=0;i<3;i++)p.observe(b,i*100);assert.equal(p.summary().observedBands,1);assert.ok(Math.abs(p.summary().bands.at(-1).hiHz-r/2)<1e-8);assert.ok(p.summary().highestObservedHz<r/2);assert.deepEqual(salientPeaks(b,0),[]);const q=new PassiveProfile(0);q.observe(b,100);assert.equal(q.summary().observedBands,0);
+});
+test('profile persists only for identified inputs, separated by rate and capture settings, no exported ID',()=>{
+  const data=new Map(),store={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)},settings={deviceId:'test-device-secret',sampleRate:48000,autoGainControl:false};
+  const p=new PassiveProfile(rate,settings,store),b=toneBins([18500]);for(let i=0;i<3;i++)p.observe(b,i*100);p.save(300);assert.equal(data.size,1);
+  const loaded=new PassiveProfile(rate,settings,store);assert.equal(loaded.summary().observedBands,1);assert.equal(loaded.summary().storage,'local device profile');assert.doesNotMatch(JSON.stringify(loaded.summary()),/test-device-secret/);
+  for(const [r,s] of [[44100,settings],[rate,{...settings,deviceId:'other'}],[rate,{...settings,autoGainControl:true}]])assert.equal(new PassiveProfile(r,s,store).summary().observedBands,0);
+  for(const s of [{},{deviceId:'default'},{deviceId:'communications'}]){assert.equal(profileKey(s,rate),null);const q=new PassiveProfile(rate,s,store);for(let i=0;i<3;i++)q.observe(b,i*100);q.save(300);assert.equal(q.summary().storage,'session only');}assert.equal(data.size,1);
+});
+test('bad or unavailable storage never invents a profile or breaks analysis',()=>{
+  const settings={deviceId:'x'},broken={getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}},b=toneBins([1000]);const p=new PassiveProfile(rate,settings,broken);assert.equal(p.summary().observedBands,0);for(let i=0;i<3;i++)p.observe(b,i*100);assert.equal(p.summary().observedBands,1);assert.equal(p.summary().storage,'session only');
+  for(const v of ['{bad',JSON.stringify(Array(PROFILE_BANDS).fill([30000,40000])),JSON.stringify(Array(PROFILE_BANDS).fill([100,100]))]){const q=new PassiveProfile(rate,settings,{getItem:()=>v});assert.ok(q.summary().observedBands<=1);}
+});
