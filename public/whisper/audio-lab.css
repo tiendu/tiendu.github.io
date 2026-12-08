@@ -3,3 +3,21 @@
 
 /* Pixel zoo: all motion is driven by captured analysis frames, never CSS timers. */
 .animal{position:relative;--animal-color:#b7e49b;padding:12px 2px 8px}.animal[data-species=elephant]{--animal-color:#b8bacf}.animal[data-species=human]{--animal-color:#a3e6b0}.animal[data-species=dog]{--animal-color:#f6ce82}.animal[data-species=cat]{--animal-color:#d7b5ef}.animal[data-species=bat]{--animal-color:#9aafff}.animal[data-species=beluga]{--animal-color:#81dbeb}.animal-id svg{width:52px;height:52px}.animal[data-match=true] svg{color:var(--animal-color);filter:none}.animal[data-mood=excited] svg{filter:drop-shadow(0 0 5px var(--animal-color))}.animal[data-match=true] .animal-name{color:var(--animal-color)}.animal[data-mood=curious] svg{opacity:.8}.animal-bubble{position:absolute;top:0;right:5px;font-size:10px;line-height:1.2;color:var(--muted)}.animal[data-match=true] .animal-bubble{color:var(--animal-color)}.mascot{display:flex;align-items:center;gap:10px;padding:8px 10px;border-top:1px solid var(--border);margin-top:4px;color:var(--muted)}.mascot svg{width:42px;height:42px;color:#80b9b5;flex:none}.mascot[data-mood=excited] svg{color:#a4e4df}.mascot-copy{display:grid;gap:2px;min-width:0;font-size:10px}.mascot-copy strong{font-weight:600;color:#a4e4df;letter-spacing:.04em}.zoo-note{font-size:10px!important;margin:2px 0 12px!important}.animal-range{white-space:normal}@media(max-width:540px){.animal-id svg{width:44px;height:44px}}
+
+/* Mobile-first capture controls; sticky outside the instrument so STOP remains reachable. */
+.session-bar{min-width:0;background:var(--panel);border:1px solid var(--border);padding:12px 16px}
+.session-bar .status{margin:6px 0 0;min-height:0;line-height:1.4}
+#resume-audio{min-height:44px;margin-top:8px;color:var(--accent);font-weight:700;border-color:var(--accent)}
+#resume-audio[hidden]{display:none}
+@media(max-width:600px){
+ main{padding-top:max(10px,env(safe-area-inset-top));gap:10px}
+ .masthead{padding:4px 2px 8px}.masthead .eyebrow{margin-bottom:3px}.subtitle{margin-top:4px}
+ .session-bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;padding:8px 10px;box-shadow:0 4px 12px #0005}
+ .session-bar .eyebrow{display:none}.session-bar h2{font-size:15px}.session-bar .status{font-size:11px}
+ #scan-toggle{min-width:100px;min-height:48px;padding:8px 10px}
+ .readings{margin-bottom:8px}.readings>div{padding:7px 8px}.plot-head{margin-top:10px;flex-wrap:wrap}
+ .spectrum{height:clamp(210px,54vw,320px)}.waterfall{height:80px}
+ .species{gap:4px;margin:10px 0}.animal-range{overflow-wrap:anywhere}.actions button{min-height:44px}
+ .tools summary{padding:10px 0}.note p{overflow-wrap:anywhere}
+}
+@media(max-height:450px) and (orientation:landscape){.session-bar{position:static}}

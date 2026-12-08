@@ -1,10 +1,10 @@
-import {VERSION,FFT_SIZE,MIN_HZ,FLOOR,HISTORY_COLUMNS,HISTORY_LENGTH,INTERVAL_MS,SPECIES,clamp,nyquist,logPosition,formatHz,rmsDb,strongestBin,logBuckets,updatePeakHold,pushHistory,jsonBins,LED_COLUMNS,LED_ROWS,ledBands,ledColor,DISPLAY_CEILING,phosphorColor} from './audio-lab-core.mjs?build=audio013';
-import {PassiveCapture} from './audio-lab-capture.mjs?build=audio013';
-import {zooReadings,spritePath,MASCOT,mascotMood,mascotMessage} from './audio-lab-zoo.mjs?build=audio013';
+import {VERSION,FFT_SIZE,MIN_HZ,FLOOR,HISTORY_COLUMNS,HISTORY_LENGTH,INTERVAL_MS,SPECIES,clamp,nyquist,logPosition,formatHz,rmsDb,strongestBin,logBuckets,updatePeakHold,pushHistory,jsonBins,LED_COLUMNS,LED_ROWS,ledBands,ledColor,DISPLAY_CEILING,phosphorColor} from './audio-lab-core.mjs?build=audio015';
+import {PassiveCapture} from './audio-lab-capture.mjs?build=audio015';
+import {zooReadings,spritePath,MASCOT,mascotMood,mascotMessage} from './audio-lab-zoo.mjs?build=audio015';
 const $=id=>document.getElementById(id);
-const charts=[$('spectrum'),$('waterfall'),$('waveform')],toggle=$('scan-toggle');
+const charts=[$('spectrum'),$('waterfall'),$('waveform')],toggle=$('scan-toggle'),resumeButton=$('resume-audio');
 const colors={bg:'#0c110e',grid:'#29382e',muted:'#a0b1a3',live:'#b7e49b',hold:'#658cff'};
-let capture=null,phase='idle',rate=null,settings={},bins=null,hold=null,wave=null,history=[],peak=null,level=-Infinity,raf=0,lastTick=-Infinity,started=null,ended=null,stopReason=null,frames=0,updatePending=false;
+let capture=null,phase='idle',rate=null,settings={},bins=null,hold=null,wave=null,history=[],peak=null,level=-Infinity,raf=0,timer=0,scheduleGeneration=0,visibilityRefresh=null,manualResume=null,lastTick=-Infinity,started=null,ended=null,stopReason=null,frames=0,updatePending=false;
 const svgNS='http://www.w3.org/2000/svg';
 const atlasRows=[];let mascotRow=null,zooMoods={};
 function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
@@ -69,15 +69,45 @@ function drawWaveform(){const {c,w,h}=prepare(charts[2]),g=geometry(w,h);c.strok
 function render(){drawSpectrum();drawWaterfall();drawWaveform();updateAtlas();$('peak').textContent=peak?formatHz(peak.hz):'—';$('level').textContent=dbText(level);$('rate').textContent=formatHz(rate);$('ceiling').textContent=formatHz(nyquist(rate));$('save-png').disabled=!frames;$('export-json').disabled=!rate;}
 function diagnostics(){return {version:VERSION,phase,started,ended,stopReason,frames,sampleRate:rate,nyquistHz:nyquist(rate),fftSize:FFT_SIZE,binSpacingHz:rate?rate/FFT_SIZE:null,settings:{sampleRate:settings.sampleRate??null,channelCount:settings.channelCount??null,echoCancellation:settings.echoCancellation??null,noiseSuppression:settings.noiseSuppression??null,autoGainControl:settings.autoGainControl??null},display:{minHz:MIN_HZ,floorDbFS:FLOOR,ceilingDbFS:DISPLAY_CEILING,historyDisplayFadeMax:0.18,historyColumns:HISTORY_COLUMNS,historyRows:HISTORY_LENGTH,nominalIntervalMs:INTERVAL_MS},peak,levelDbFS:Number.isFinite(level)?level:null,historyFrames:history.length,privacy:'No raw audio recorded or exported. No acoustic playback.'};}
 function updateDiagnostics(){$('diagnostics').textContent=JSON.stringify(diagnostics(),null,2);}
-function status(text){$('status').textContent=text;}
-function setPhase(p){phase=p;const busy=p==='live'||p==='starting';toggle.setAttribute('aria-pressed',String(busy));toggle.textContent=busy?'STOP ■':'SCAN ▶';toggle.disabled=updatePending;}
-function stop(reason='Stopped by user.'){if(!capture&&phase!=='starting'&&phase!=='live')return;const old=capture;capture=null;old?.close();cancelAnimationFrame(raf);raf=0;ended=new Date().toISOString();stopReason=reason;setPhase('stopped');status(`STOPPED — ${reason}${frames?' Last charts frozen.':''}`);updateDiagnostics();}
+function status(text){const node=$('status');if(node.textContent!==text)node.textContent=text;}
+function setPhase(p){phase=p;const busy=p==='live'||p==='starting';toggle.setAttribute('aria-pressed',String(busy));toggle.textContent=busy?'STOP ■':'SCAN ▶';toggle.disabled=updatePending;resumeButton.hidden=true;}
+function cancelTick(){scheduleGeneration++;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);raf=0;timer=0;}
+function stop(reason='Stopped by user.'){if(!capture&&phase!=='starting'&&phase!=='live')return;const old=capture;capture=null;old?.close();cancelTick();visibilityRefresh=null;manualResume=null;ended=new Date().toISOString();stopReason=reason;setPhase('stopped');status(`STOPPED — ${reason}${frames?' Last charts frozen.':''}`);updateDiagnostics();}
 function reset(){zooMoods={};rate=null;settings={};bins=null;hold=null;wave=null;history=[];peak=null;level=-Infinity;frames=0;lastTick=-Infinity;started=null;ended=null;stopReason=null;render();updateDiagnostics();}
-async function start(){if(updatePending||capture)return;reset();setPhase('starting');status('STARTING — Waiting for microphone permission.');const session=new PassiveCapture({onEnded:reason=>{if(capture===session)stop(reason);}});capture=session;try{await session.start();if(capture!==session){session.close();return;}rate=session.context.sampleRate;settings=session.settings;const analyser=session.analyser;const time=new Float32Array(analyser.fftSize);bins=new Float32Array(analyser.frequencyBinCount).fill(-Infinity);hold=new Float32Array(bins.length).fill(-Infinity);started=new Date().toISOString();const t0=performance.now();setPhase('live');status('LIVE — Microphone on. Listening only; no sound is played.');render();updateDiagnostics();const tick=now=>{if(capture!==session||phase!=='live')return;try{if(now-lastTick>=INTERVAL_MS){lastTick=now;analyser.getFloatFrequencyData(bins);analyser.getFloatTimeDomainData(time);updatePeakHold(hold,bins);level=rmsDb(time);peak=strongestBin(bins,rate);wave=time.slice(-Math.max(2,Math.round(rate*.02)));pushHistory(history,{t:Math.round(now-t0),db:logBuckets(bins,rate)});frames++;render();if(frames%10===1)updateDiagnostics();}raf=requestAnimationFrame(tick);}catch(e){stop(`Analysis failed: ${e.message}`);}};raf=requestAnimationFrame(tick);}catch(e){session.close();if(capture!==session)return;stop(e.name==='NotAllowedError'?'Microphone permission was denied.':e.message||'Microphone unavailable.');}}
+async function start(){if(updatePending||capture)return;reset();setPhase('starting');status('STARTING — Waiting for microphone permission.');const session=new PassiveCapture({onEnded:reason=>{if(capture===session)stop(reason);}});capture=session;try{await session.start();if(capture!==session){session.close();return;}rate=session.context.sampleRate;settings=session.settings;const analyser=session.analyser;const time=new Float32Array(analyser.fftSize);bins=new Float32Array(analyser.frequencyBinCount).fill(-Infinity);hold=new Float32Array(bins.length).fill(-Infinity);started=new Date().toISOString();const t0=performance.now();setPhase('live');status('LIVE — Listening. STOP releases the mic.');render();updateDiagnostics();
+    const schedule=()=>{const generation=++scheduleGeneration;const run=now=>{if(generation!==scheduleGeneration||capture!==session||phase!=='live')return;raf=0;timer=0;tick(now);};if(document.hidden)timer=setTimeout(()=>run(performance.now()),250);else raf=requestAnimationFrame(run);};
+    // Retry only while visible. A user gesture can retry even if an earlier resume promise hangs.
+    let attempts=0,lastAttempt=-Infinity;
+    const recover=(now,manual=false)=>{
+      if(capture!==session||phase!=='live'||document.hidden||session.context.state==='closed'||session.track.readyState==='ended')return;
+      if(session.context.state==='running')return;
+      if(!manual&&(attempts>=3||now-lastAttempt<2000))return;
+      attempts++;lastAttempt=now;
+      try{Promise.resolve(session.context.resume()).catch(()=>{});}catch{}
+    };
+    const tick=now=>{
+      if(capture!==session||phase!=='live')return;
+      try{
+        if(session.track.readyState==='ended'||session.context.state==='closed'){stop('Microphone disconnected.');return;}
+        if(session.track.muted||session.context.state!=='running'){
+          const interrupted=session.context.state!=='running';
+          status(interrupted?'PAUSED — Audio interrupted. Resume or STOP.':'PAUSED — Mic muted by browser. If it stays muted, STOP and SCAN.');
+          resumeButton.hidden=!!document.hidden||!interrupted;recover(now);schedule();return;
+        }
+        attempts=0;lastAttempt=-Infinity;resumeButton.hidden=true;
+        status('LIVE — Listening. STOP releases the mic.');
+        if(now-lastTick>=INTERVAL_MS){lastTick=now;analyser.getFloatFrequencyData(bins);analyser.getFloatTimeDomainData(time);updatePeakHold(hold,bins);level=rmsDb(time);peak=strongestBin(bins,rate);wave=time.slice(-Math.max(2,Math.round(rate*.02)));pushHistory(history,{t:Math.round(now-t0),db:logBuckets(bins,rate)});frames++;render();if(frames%10===1)updateDiagnostics();}
+        schedule();
+      }catch(e){stop(`Analysis failed: ${e.message}`);}
+    };
+    manualResume=()=>{if(capture!==session||phase!=='live')return;recover(performance.now(),true);};
+    visibilityRefresh=()=>{cancelTick();if(!document.hidden){attempts=0;lastAttempt=-Infinity;recover(performance.now());}schedule();};
+    schedule();}catch(e){session.close();if(capture!==session)return;stop(e.name==='NotAllowedError'?'Microphone permission was denied.':e.message||'Microphone unavailable.');}}
 function download(blob,name){const url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download=`whisper-${name}`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 function exportJSON(){if(!rate)return;const data={...diagnostics(),lastSpectrumDbFS:jsonBins(bins),peakHoldDbFS:jsonBins(hold),history:{axis:'log-frequency max bins (nearest FFT bin for undersampled display buckets)',minHz:MIN_HZ,maxHz:rate/2,columns:HISTORY_COLUMNS,frames:history.map(row=>({elapsedMs:row.t,dbFS:jsonBins(row.db)}))}};download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),`audio-lab-${Date.now()}.json`);}
 function exportPNG(){if(!frames)return;const out=document.createElement('canvas');out.width=1000;const width=960,heights=charts.map(c=>Math.round(width*c.height/c.width));out.height=130+heights.reduce((a,b)=>a+b,0)+charts.length*36;const c=out.getContext('2d');c.fillStyle=colors.bg;c.fillRect(0,0,out.width,out.height);c.fillStyle=colors.live;c.font='bold 26px monospace';c.fillText('WHISPER / AUDIO LAB',20,37);c.font='15px monospace';c.fillStyle=colors.muted;c.fillText(`${formatHz(rate)} sample rate / ${formatHz(rate/2)} digital ceiling / uncalibrated`,20,65);c.fillText(`${phase.toUpperCase()} / ${started??''} / ${frames} frames`,20,88);c.fillText('LED bands + session peak / recent history / normalized waveform',20,111);let y=130;charts.forEach((canvas,i)=>{c.fillStyle=colors.muted;c.font='15px monospace';c.fillText(['SPECTRUM (dBFS)','SPECTROGRAM (dBFS)','WAVEFORM (normalized)'][i],20,y+15);c.drawImage(canvas,20,y+22,width,heights[i]);y+=heights[i]+36;});out.toBlob(blob=>{if(blob)download(blob,`audio-lab-${Date.now()}.png`);},'image/png');}
-toggle.addEventListener('click',()=>{if(capture)stop();else start();});$('export-json').addEventListener('click',exportJSON);$('save-png').addEventListener('click',exportPNG);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stop('Page hidden.');});window.addEventListener('pagehide',()=>stop('Page closed.'));navigator.mediaDevices?.addEventListener?.('devicechange',()=>{if(capture)stop('Audio device changed.');});
+toggle.addEventListener('click',()=>{if(capture)stop();else start();});resumeButton.addEventListener('click',()=>manualResume?.());$('export-json').addEventListener('click',exportJSON);$('save-png').addEventListener('click',exportPNG);
+// Visibility changes only switch scheduling; they never stop or reacquire the mic.
+document.addEventListener('visibilitychange',()=>visibilityRefresh?.());window.addEventListener('pagehide',()=>stop('Page closed.'));navigator.mediaDevices?.addEventListener?.('devicechange',()=>{if(capture)stop('Audio device changed.');});
 initAtlas();render();updateDiagnostics();if('ResizeObserver' in window){const resize=new ResizeObserver(()=>{drawSpectrum();drawWaterfall();drawWaveform();});charts.forEach(c=>resize.observe(c));}else window.addEventListener('resize',render);
 if('serviceWorker' in navigator){let controlled=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(controlled){updatePending=true;stop('App update ready.');toggle.disabled=true;status('UPDATE READY — Reload to use the new version.');}controlled=true;});navigator.serviceWorker.register('./sw.js').then(r=>{r.update().catch(()=>{});return navigator.serviceWorker.ready;}).then(()=>{$('offline').textContent='Offline cache ready · no audio uploaded.';}).catch(()=>{$('offline').textContent='Offline cache unavailable · no audio uploaded.';});}

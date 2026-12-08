@@ -9,17 +9,20 @@
   <meta name="description" content="A pocket sound atlas. Explore the frequencies around you and compare the hearing ranges of animals.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./audio-lab.css?build=audio013">
+  <link rel="stylesheet" href="./audio-lab.css?build=audio015">
 </head>
 <body>
 <main>
   <header class="masthead">
-    <div><p class="eyebrow">FIELD NOTES / 004</p><h1>WHISPER<span class="dot">.</span></h1><p class="subtitle">The world sounds different to everyone.</p></div>
-    <div class="edition"><span class="signal" aria-hidden="true">▂▅▇▃▆</span><br>AUDIO LAB<br>04 / PASSIVE</div>
+    <div><p class="eyebrow">FIELD NOTES / 005</p><h1>WHISPER<span class="dot">.</span></h1><p class="subtitle">The world sounds different to everyone.</p></div>
+    <div class="edition"><span class="signal" aria-hidden="true">▂▅▇▃▆</span><br>AUDIO LAB<br>05 / PASSIVE</div>
   </header>
-  <section class="panel instrument" aria-labelledby="instrument-title">
+  <div class="session-bar" aria-labelledby="instrument-title">
     <div class="panel-head"><div><p class="eyebrow">01 / LIVE INSTRUMENT</p><h2 id="instrument-title">Listen to the room.</h2></div><button id="scan-toggle" aria-pressed="false" type="button">SCAN <span aria-hidden="true">▶</span></button></div>
-    <div class="status" role="status" id="status">IDLE — Microphone off. Press SCAN to listen.</div>
+    <div class="status" role="status" id="status">IDLE — Microphone off.</div>
+    <button id="resume-audio" type="button" hidden>RESUME AUDIO ▶</button>
+  </div>
+  <section class="panel instrument" aria-labelledby="instrument-title">
     <div class="readings">
       <div><span>Strongest bin</span><strong id="peak">—</strong></div>
       <div><span>Signal RMS</span><strong id="level">—</strong></div>
@@ -29,7 +32,7 @@
     <div class="plot-head"><h3>SPECTRUM <small>/ dBFS</small></h3><span class="legend"><i></i> Level <i class="hold"></i> Session peak</span></div>
     <canvas id="spectrum" class="spectrum" aria-label="LED spectrum: maximum FFT level per logarithmic frequency band, with session peak markers.">Live frequency spectrum.</canvas>
     <p class="plot-note">48 log bands · display −110 to −30 dBFS (higher values saturate) · not dB SPL.</p>
-    <div class="plot-head"><h3>SPECTROGRAM <small>/ recent history</small></h3><span>Newest at top · afterglow ↓</span></div>
+    <div class="plot-head"><h3>SPECTROGRAM <small>/ recent history</small></h3><span>Newest at top · gaps possible</span></div>
     <canvas id="waterfall" class="waterfall" aria-label="Recent frequency spectra, newest at top">Recent frequency history.</canvas>
     <div class="heat-legend"><span>−110 dBFS</span><i></i><span>−30 dBFS</span></div><p class="plot-note">Older rows fade slightly for display only; exported levels are unchanged.</p>
   </section>
@@ -44,6 +47,6 @@
   <details class="panel tools"><summary>03 / EXPORT &amp; DIAGNOSTICS</summary><p>Save the current charts or digital spectrum data. No raw audio recording, no uploads.</p><div class="actions"><button type="button" id="save-png" disabled>Save charts PNG</button><button type="button" id="export-json" disabled>Export JSON</button></div><div class="plot-head"><h3>WAVEFORM <small>/ last 20 ms</small></h3><span>Normalized amplitude</span></div><canvas id="waveform" class="waveform" aria-label="Recent microphone waveform">Microphone waveform.</canvas><pre id="diagnostics">No scan yet.</pre></details>
   <footer><span>WHISPER / LOCAL FIRST</span><span id="offline">No audio leaves this page.</span></footer>
 </main>
-<script type="module" src="./audio-lab.mjs?build=audio013"></script>
+<script type="module" src="./audio-lab.mjs?build=audio015"></script>
 </body>
 </html>

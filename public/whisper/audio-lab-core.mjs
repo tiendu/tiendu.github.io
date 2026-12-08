@@ -1,4 +1,4 @@
-export const VERSION='audio-lab-0.1.3';
+export const VERSION='audio-lab-0.1.5';
 export const FFT_SIZE=8192, MIN_HZ=10, ATLAS_MAX_HZ=150000, FLOOR=-110;
 export const HISTORY_LENGTH=120, HISTORY_COLUMNS=256, INTERVAL_MS=100;
 export const SPECIES=[

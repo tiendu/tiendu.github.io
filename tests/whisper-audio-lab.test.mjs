@@ -19,7 +19,7 @@ test('STOP during pending permission closes late microphone stream',async()=>{co
 test('permission denial closes audio context',async()=>{const f=fixture({deny:true}),s=new PassiveCapture(f);await assert.rejects(s.start(),/denied/);assert.equal(s.context.state,'closed');assert.equal(s.closed,true);});
 test('resume failure cannot leak a later granted stream',async()=>{const f=fixture({wait:true,resumeFail:true}),s=new PassiveCapture(f);await assert.rejects(s.start(),/resume failed/);f.resolve();await new Promise(r=>setTimeout(r,0));assert.equal(f.track.stops,1);});
 test('device interruption notifies application, no callbacks after close',async()=>{const f=fixture();let reason;const s=new PassiveCapture({...f,onEnded:r=>{reason=r;s.close();}});await s.start();f.track.dispatchEvent(new Event('ended'));assert.equal(reason,'Microphone disconnected.');assert.equal(s.closed,true);f.track.dispatchEvent(new Event('mute'));assert.equal(reason,'Microphone disconnected.');});
-test('home, hidden legacy and cache wiring',()=>{const dir=new URL('../public/whisper/',import.meta.url),read=f=>readFileSync(new URL(f,dir),'utf8'),html=read('index.html'),app=read('audio-lab.mjs'),sw=read('sw.js'),ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);assert.equal(ids.length,new Set(ids).size);for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);assert.match(html,/audio-lab\.mjs\?build=audio013/);assert.doesNotMatch(html,/sonar-app\.mjs/);assert.match(read('sonar.html'),/sonar-app\.mjs/);assert.doesNotMatch(html,/sonar\.html|EXPERIMENT ARCHIVE|legacy\.html/);assert.match(html,/No raw audio recording, no uploads/);assert.match(sw,/audio-lab-013/);assert.match(sw,/'audio013'/);for(const f of ['audio-lab.css','audio-lab.mjs','audio-lab-core.mjs','audio-lab-capture.mjs','audio-lab-zoo.mjs']){assert.ok(sw.includes(`'./${f}'`),f);assert.ok(read(f).length);}assert.equal(JSON.parse(read('manifest.webmanifest')).name,'Whisper Audio Lab');});
+test('home, hidden legacy and cache wiring',()=>{const dir=new URL('../public/whisper/',import.meta.url),read=f=>readFileSync(new URL(f,dir),'utf8'),html=read('index.html'),app=read('audio-lab.mjs'),sw=read('sw.js'),ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);assert.equal(ids.length,new Set(ids).size);for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);assert.match(html,/audio-lab\.mjs\?build=audio015/);assert.doesNotMatch(html,/sonar-app\.mjs/);assert.match(read('sonar.html'),/sonar-app\.mjs/);assert.doesNotMatch(html,/sonar\.html|EXPERIMENT ARCHIVE|legacy\.html/);assert.match(html,/No raw audio recording, no uploads/);assert.match(sw,/audio-lab-015/);assert.match(sw,/'audio015'/);for(const f of ['audio-lab.css','audio-lab.mjs','audio-lab-core.mjs','audio-lab-capture.mjs','audio-lab-zoo.mjs']){assert.ok(sw.includes(`'./${f}'`),f);assert.ok(read(f).length);}assert.equal(JSON.parse(read('manifest.webmanifest')).name,'Whisper Audio Lab');});
 
 test('LED levels are bounded, silence is dark and colors follow height',()=>{assert.equal(ledCount(-Infinity),0);assert.equal(ledCount(-110),0);assert.equal(ledCount(0),LED_ROWS);assert.equal(ledCount(10),LED_ROWS);assert.ok(ledCount(-40)>ledCount(-80));assert.notEqual(ledColor(0),ledColor(LED_ROWS-1));});
 test('LED matrix retains narrow tones and separate session peak',()=>{const b=new Float32Array(FFT_SIZE/2).fill(-Infinity),h=b.slice();assert.equal(ledBands(b,h,rate).length,LED_COLUMNS);assert.ok(ledBands(b,h,rate).every(v=>v.level===0&&v.peak===0));const k=Math.round(18500*FFT_SIZE/rate);b[k]=-50;h[k]=-25;const cols=ledBands(b,h,rate);assert.equal(Math.max(...cols.map(v=>v.level)),ledCount(-50));assert.equal(Math.max(...cols.map(v=>v.peak)),ledCount(-25));assert.deepEqual(ledBands(null,null,null),[]);});
@@ -27,22 +27,25 @@ test('compact atlas has no frequency slider or manual spectrum probe',()=>{const
 
 test('application STOP freezes existing charts and never asks analyser for another frame',async()=>{
   const html=readFileSync(new URL('../public/whisper/index.html',import.meta.url),'utf8');
-  let paints=0,frequencyReads=0,waveReads=0,stops=0,sequence=0;
+  let paints=0,frequencyReads=0,waveReads=0,stops=0,sequence=0,activeContext,clock=1000,resumeBlocked=false,resumeCalls=0;
+  const timers=new Map(),docEvents={};
   const pending=new Map(),ids=new Map(),globals=new Map();
   const context=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})},{get:(o,k)=>k in o?o[k]:(...args)=>{if(['fillRect','stroke','fillText','drawImage','putImageData'].includes(k))paints++;}});
   function node(){return {children:[],dataset:{},style:{},events:{},width:300,height:150,textContent:'',append(...xs){this.children.push(...xs);},setAttribute(k,v){this[k]=v;},addEventListener(k,f){this.events[k]=f;},getBoundingClientRect(){return {width:320,height:220};},getContext(){return context;}};}
   for(const [,id] of html.matchAll(/\bid="([^"]+)"/g))ids.set(id,node());
   const track=new EventTarget();track.readyState='live';track.getSettings=()=>({sampleRate:rate});track.stop=()=>{stops++;track.readyState='ended';};
   class Context extends EventTarget{
-    constructor(){super();this.state='suspended';this.sampleRate=rate;this.destination={};}
-    async resume(){this.state='running';}async close(){this.state='closed';}
+    constructor(){super();this.state='suspended';this.sampleRate=rate;this.destination={};activeContext=this;}
+    async resume(){resumeCalls++;if(resumeBlocked)throw Error('User gesture required');this.state='running';}async close(){this.state='closed';}
     createMediaStreamSource(){return {connect(){},disconnect(){}};}
     createGain(){return {gain:{value:1},connect(){},disconnect(){}};}
     createAnalyser(){return {frequencyBinCount:FFT_SIZE/2,connect(){},disconnect(){},getFloatFrequencyData(b){frequencyReads++;b.fill(-Infinity);b[3157]=-30;},getFloatTimeDomainData(t){waveReads++;t.fill(.01);}};}
   }
   function install(k,v){globals.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{configurable:true,writable:true,value:v});}
   try{
-    install('document',{getElementById:id=>ids.get(id),createElement:node,createElementNS:node,addEventListener(){}});
+    install('document',{hidden:false,getElementById:id=>ids.get(id),createElement:node,createElementNS:node,addEventListener(n,fn){docEvents[n]=fn;}});
+    install('performance',{now:()=>clock});
+    install('setTimeout',fn=>{timers.set(++sequence,fn);return sequence;});install('clearTimeout',id=>timers.delete(id));
     install('window',{addEventListener(){}});install('navigator',{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[track],getAudioTracks:()=>[track]})}});
     install('AudioContext',Context);install('devicePixelRatio',1);install('requestAnimationFrame',fn=>{pending.set(++sequence,fn);return sequence;});install('cancelAnimationFrame',id=>pending.delete(id));
     await import('../public/whisper/audio-lab.mjs');
@@ -50,12 +53,31 @@ test('application STOP freezes existing charts and never asks analyser for anoth
     assert.match(ids.get('status').textContent,/LIVE/);assert.equal(pending.size,1);
     const [id,fn]=pending.entries().next().value;pending.delete(id);fn(performance.now());
     assert.equal(frequencyReads,1);assert.equal(waveReads,1);assert.match(ids.get('peak').textContent,/kHz/);
+    // Tab hide keeps the stream and replaces rAF with a background timer.
+    const staleVisible=pending.values().next().value;document.hidden=true;docEvents.visibilitychange();
+    assert.equal(stops,0);assert.equal(pending.size,0);assert.equal(timers.size,1);
+    staleVisible(performance.now()+1000);assert.equal(frequencyReads,1);assert.equal(timers.size,1);
+    const [firstTimer,firstBackground]=timers.entries().next().value;timers.delete(firstTimer);clock+=250;firstBackground();
+    assert.equal(frequencyReads,2);assert.equal(waveReads,2);assert.equal(stops,0);assert.equal(timers.size,1);
+    const [timerId,background]=timers.entries().next().value;timers.delete(timerId);clock+=250;
+    track.muted=true;track.dispatchEvent(new Event('mute'));activeContext.state='interrupted';activeContext.dispatchEvent(new Event('statechange'));
+    background();assert.equal(stops,0);assert.equal(frequencyReads,2);assert.match(ids.get('status').textContent,/PAUSED/);
+    const staleHidden=timers.values().next().value;track.muted=false;resumeBlocked=true;document.hidden=false;docEvents.visibilitychange();
+    assert.equal(activeContext.state,'interrupted');assert.equal(timers.size,0);assert.equal(pending.size,1);
+    const resume=ids.get('resume-audio');const [pausedId,paused]=pending.entries().next().value;pending.delete(pausedId);paused(clock);
+    assert.equal(resume.hidden,false);assert.equal(frequencyReads,2);assert.equal(resumeCalls,2);
+    for(let i=0;i<4;i++){clock+=2100;const [retryId,retry]=pending.entries().next().value;pending.delete(retryId);retry(clock);}
+    assert.equal(resumeCalls,4);assert.equal(frequencyReads,2);assert.equal(stops,0);
+    resumeBlocked=false;resume.events.click();assert.equal(activeContext.state,'running');assert.equal(resumeCalls,5);
+    staleHidden();assert.equal(frequencyReads,2);
+    const [nextId,next]=pending.entries().next().value;pending.delete(nextId);next(performance.now()+1000);
+    assert.equal(frequencyReads,3);assert.equal(waveReads,3);assert.equal(stops,0);assert.equal(resume.hidden,true);
     const before=paints,peak=ids.get('peak').textContent,stale=pending.values().next().value;
     const zooBefore=JSON.stringify(ids.get('species').children),mascotBefore=JSON.stringify(ids.get('mascot').children);
     assert.equal(ids.get('species').children.length,6);assert.equal(ids.get('species').children[0].dataset.mood,'sleeping');assert.equal(ids.get('species').children[2].dataset.mood,'excited');
-    toggle.events.click();assert.equal(pending.size,0);assert.equal(stops,1);assert.equal(paints,before);assert.equal(ids.get('peak').textContent,peak);
-    stale(performance.now()+1000);assert.equal(frequencyReads,1);assert.equal(waveReads,1);assert.equal(paints,before);assert.match(ids.get('status').textContent,/frozen/);
-    assert.equal(JSON.parse(ids.get('diagnostics').textContent).frames,1);
+    toggle.events.click();assert.equal(resume.hidden,true);assert.equal(pending.size,0);assert.equal(stops,1);assert.equal(paints,before);assert.equal(ids.get('peak').textContent,peak);
+    stale(performance.now()+2000);document.hidden=true;docEvents.visibilitychange();assert.equal(timers.size,0);assert.equal(frequencyReads,3);assert.equal(waveReads,3);assert.equal(paints,before);assert.match(ids.get('status').textContent,/frozen/);
+    assert.equal(JSON.parse(ids.get('diagnostics').textContent).frames,3);
     assert.equal(JSON.stringify(ids.get('species').children),zooBefore);assert.equal(JSON.stringify(ids.get('mascot').children),mascotBefore);
   }finally{for(const [k,d] of globals){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}}
 });
@@ -86,3 +108,5 @@ test('service worker installs only Audio Lab assets and bypasses legacy requests
   const source=readFileSync(new URL('../public/whisper/sw.js',import.meta.url),'utf8'),handlers={};let installed=[];const scope='https://example.test/whisper/';const self={registration:{scope},addEventListener:(n,fn)=>handlers[n]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{}}};const cache={addAll:async items=>{installed=items.map(r=>new URL(r.url).pathname);}};
   runInNewContext(source,{self,URL,Request,Response,caches:{open:async()=>cache}});let promise;handlers.install({waitUntil:p=>promise=p});await promise;assert.equal(installed.length,9);assert.ok(installed.includes('/whisper/audio-lab-zoo.mjs'));assert.ok(installed.every(p=>/\/whisper\/(?:index\.html|audio-lab[^/]*|manifest\.webmanifest|icon\.svg)?$/.test(p)));let intercepted=false;handlers.fetch({request:{method:'GET',url:scope+'sonar.html'},respondWith:()=>intercepted=true});assert.equal(intercepted,false);handlers.fetch({request:{method:'GET',url:scope+'distributed-app.mjs?build=01101'},respondWith:()=>intercepted=true});assert.equal(intercepted,false);
 });
+
+test('temporary mute or interrupted context does not end a capture; permanent closure does',async()=>{const f=fixture();let ended=[];const s=new PassiveCapture({...f,onEnded:r=>ended.push(r)});await s.start();f.track.dispatchEvent(new Event('mute'));s.context.state='interrupted';s.context.dispatchEvent(new Event('statechange'));s.context.state='suspended';s.context.dispatchEvent(new Event('statechange'));assert.deepEqual(ended,[]);assert.equal(f.track.stops,0);s.context.state='closed';s.context.dispatchEvent(new Event('statechange'));assert.deepEqual(ended,['Audio context closed.']);s.close();assert.equal(f.track.stops,1);});
