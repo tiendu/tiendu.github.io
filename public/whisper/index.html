@@ -1,8 +1,49 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#101917"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Whisper — Talk without talking</title><link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"></head>
-<body class="room-page"><main>
-<header><div class="top"><span class="wordmark">◉ WHISPER <small>DISTRIBUTED / 01101</small></span><span class="pill" id="offline">Checking offline cache…</span></div><h1>Talk without talking<span class="accent">.</span></h1><p class="intro">Open Whisper on nearby devices. Start listening. Type a short message and broadcast it. No room or connection.</p></header>
-<section class="room-card"><div class="section-head"><h2>Nearby chat</h2><span class="pill" id="connection">Stopped</span></div><label for="nickname">Nickname (1–8 UTF-8 bytes)</label><input id="nickname" maxlength="8" value="Guest" autocomplete="off"><div class="actions"><button id="start" class="primary">Start listening</button><button id="stop" disabled>Stop microphone</button></div><p class="muted">Keep devices nearby. Public, unencrypted, best-effort messages. High-frequency sound may be audible; keep volume low and stop if people or animals are disturbed.</p></section>
-<section class="room-card chat-panel"><div class="section-head"><h2>Messages</h2><button id="clear">Clear</button></div><div id="chat" role="log" aria-live="polite"></div><p id="repair-status" class="muted" aria-live="polite"></p><label for="payload">Message</label><textarea id="payload" rows="2" placeholder="Whisper something…"></textarea><div class="section-head"><span id="bytes" class="mono">0 / 64 B</span><span id="queue-count" class="muted">0 / 16 queued</span></div><button id="send" class="primary" disabled>Broadcast</button><p class="muted">You can queue more messages while the radio is busy. Broadcast completed means local playback finished, not that anyone received it.</p></section>
-<div class="status" role="status" aria-live="polite"><span id="status-dot"></span><span id="status">Start listening on each device.</span></div><button id="resume-audio" class="primary" hidden>Resume audio</button>
-<details><summary>Advanced &amp; diagnostics</summary><p id="metrics" class="mono"></p><p id="timings" class="muted"></p><label for="profile">PHY profile (before starting)</label><select id="profile"><option value="auto" selected>Auto · conservative start</option><option value="0">Robust · 28 ms</option><option value="1">Balanced · 21 ms</option><option value="2">Fast · 14 ms</option></select><label for="gap">Extra receive interval after each frame (before starting)</label><select id="gap"><option value="350" selected>0.35 s · baseline</option><option value="1500">1.5 s</option><option value="3000">3 s · timing test</option></select><label class="room-check"><input type="checkbox" id="capture-failures"> Keep up to two failed-frame PCM clips (opt-in)</label><p class="muted">Clips may contain speech; never shared automatically. No clip when a header is never acquired.</p><button id="export-clip" disabled>Export last failed frame WAV</button><button id="discard-clips" disabled>Discard clips</button><button id="export">Export diagnostics</button><p class="muted">Protected frame identity, profile, bank, FEC corrections, combining and airtime outcomes are reported in JSON. For acoustic measurements, stop chat on both devices and open the Research lab.</p><p>18–18.875 kHz frequency-diverse 4-FSK · hybrid PHY · erasure coding · bounded replica repair · CRC32 + soft SECDED · no automatic volume increase. Listen-before-talk is advisory; simultaneous or unheard senders may still collide. Background audio is best effort. Other people can listen. History and queued messages are RAM only.</p><p><a href="lab.html">Research lab &amp; archived experiments →</a></p></details><footer>WHISPER 0.11.1 · FREQUENCY-DIVERSE BROADCAST</footer></main><script type="module" src="distributed-app.mjs?build=01101"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101917">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Whisper — Echo Sketch</title>
+  <link rel="stylesheet" href="sonar.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+</head>
+<body>
+<main>
+  <header><div class="eyebrow">◉ WHISPER <span>SONAR / 0.1</span><a href="lab.html">Research lab ↗</a></div>
+    <h1>Echo sketch<span>.</span></h1><p class="intro">Paint the space around you with sound. One speaker, one microphone. No camera.</p></header>
+  <section class="panel">
+    <div class="tabs" role="group" aria-label="Scan mode"><button id="stationary" aria-pressed="true">At rest</button><button id="mapping" aria-pressed="false">2D sketch</button></div>
+    <div class="stage-head"><span id="stage-label">RANGE PORTRAIT</span><span id="stage-count">No scan yet</span></div>
+    <canvas id="painting" width="720" height="540" role="img" aria-label="Acoustic scan visualization; no data yet"></canvas>
+    <p id="caption" class="small">At rest: echoes appear as rings. One microphone cannot measure their direction.</p>
+    <div class="metrics"><div><span>Band</span><strong id="band">—</strong></div><div><span>Reference</span><strong id="quality">—</strong></div><div><span>Resolution*</span><strong id="resolution">—</strong></div></div>
+    <p class="tiny">*Ideal bandwidth-limited range resolution, not measured accuracy.</p>
+  </section>
+  <section class="panel control">
+    <div id="map-guide" hidden>
+      <div class="field"><label for="spacing">Station spacing</label><select id="spacing"><option value="0.2">20 cm</option><option value="0.25" selected>25 cm</option><option value="0.3">30 cm</option><option value="0.4">40 cm</option><option value="0.5">50 cm</option></select></div>
+      <canvas id="route" width="400" height="145" role="img" aria-label="Five measurement stations in an L-shaped path"></canvas>
+      <p id="instruction">Place the device at A, on a flat surface. Keep it facing the same way at every station.</p>
+      <p class="small">Use a ruler or marked table. Move the entire device only between scans. Keep height, orientation, volume and audio route fixed. Positive Y points away from you.</p>
+    </div>
+    <p id="status" role="status" aria-live="polite">Ready. Use built-in speakers and microphone.</p>
+    <p class="small">Short ultrasonic pulses at the selected low gain. Stop if audible or uncomfortable. Do not increase system volume.</p>
+    <progress id="progress" max="1" value="0" hidden></progress>
+    <div class="actions"><button id="scan" class="primary">Scan</button><button id="stop" disabled>Stop</button><button id="clear">Clear</button></div>
+    <div class="actions secondary"><button id="png" disabled>Save sketch</button><button id="export" disabled>Export JSON</button></div>
+    <details><summary>Scan settings &amp; limitations</summary>
+      <div class="field"><label for="gain">Digital gain (not system volume)</label><select id="gain"><option value="0.005" selected>0.5% · lowest</option><option value="0.01">1%</option><option value="0.02">2% · limit</option></select></div>
+      <p class="small">Only 20.2 kHz and above, tapered 30 ms pulses, under 10% transmit duty cycle during a probe. Automatic band selection never raises gain or falls back to audible frequencies.</p>
+      <p class="small">High-frequency audio is not guaranteed inaudible or safe for every person or animal. The microphone cannot certify SPL or inaudibility. Use short scans in an appropriate space, stop at any audible sound or discomfort. No headphones, Bluetooth audio or external audio routing. Never turn up system volume to compensate.</p>
+      <p class="small">Experimental reflectivity visualization, not a photograph, occupancy map, security system or concrete scanner. A strongest stable echo is assumed to be the direct-path reference; false peaks, multipath and blind spots are possible. 2D assumes manually measured device positions and approximately collocated speaker/mic.</p>
+      <p class="small">Microphone data is processed locally in RAM; no raw PCM or speech is exported. Scans automatically stop and release the microphone. Background/hidden tabs stop immediately.</p>
+      <p id="diagnostics" class="small mono">No diagnostics yet.</p>
+    </details>
+  </section>
+  <footer><span>WHISPER · EXPERIMENTAL ACOUSTIC IMAGING</span><span id="offline">Offline cache: checking</span></footer>
+</main><script type="module" src="sonar-ui.mjs"></script>
+</body></html>
