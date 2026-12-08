@@ -19,7 +19,7 @@ test('STOP during pending permission closes late microphone stream',async()=>{co
 test('permission denial closes audio context',async()=>{const f=fixture({deny:true}),s=new PassiveCapture(f);await assert.rejects(s.start(),/denied/);assert.equal(s.context.state,'closed');assert.equal(s.closed,true);});
 test('resume failure cannot leak a later granted stream',async()=>{const f=fixture({wait:true,resumeFail:true}),s=new PassiveCapture(f);await assert.rejects(s.start(),/resume failed/);f.resolve();await new Promise(r=>setTimeout(r,0));assert.equal(f.track.stops,1);});
 test('device interruption notifies application, no callbacks after close',async()=>{const f=fixture();let reason;const s=new PassiveCapture({...f,onEnded:r=>{reason=r;s.close();}});await s.start();f.track.dispatchEvent(new Event('ended'));assert.equal(reason,'Microphone disconnected.');assert.equal(s.closed,true);f.track.dispatchEvent(new Event('mute'));assert.equal(reason,'Microphone disconnected.');});
-test('home, hidden legacy and cache wiring',()=>{const dir=new URL('../public/whisper/',import.meta.url),read=f=>readFileSync(new URL(f,dir),'utf8'),html=read('index.html'),app=read('audio-lab.mjs'),sw=read('sw.js'),ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);assert.equal(ids.length,new Set(ids).size);for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);assert.match(html,/audio-lab\.mjs\?build=audio016/);assert.doesNotMatch(html,/sonar-app\.mjs/);assert.match(read('sonar.html'),/sonar-app\.mjs/);assert.doesNotMatch(html,/sonar\.html|EXPERIMENT ARCHIVE|legacy\.html/);assert.match(html,/No raw audio recording, no uploads/);assert.match(sw,/audio-lab-016/);assert.match(sw,/'audio016'/);for(const f of ['audio-lab.css','audio-lab.mjs','audio-lab-core.mjs','audio-lab-capture.mjs','audio-lab-zoo.mjs','audio-lab-sprites.mjs','audio-lab-profile.mjs']){assert.ok(sw.includes(`'./${f}'`),f);assert.ok(read(f).length);}assert.equal(JSON.parse(read('manifest.webmanifest')).name,'Whisper Audio Lab');});
+test('home, hidden legacy and cache wiring',()=>{const dir=new URL('../public/whisper/',import.meta.url),read=f=>readFileSync(new URL(f,dir),'utf8'),html=read('index.html'),app=read('audio-lab.mjs'),sw=read('sw.js'),ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);assert.equal(ids.length,new Set(ids).size);for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),id);assert.match(html,/audio-lab\.mjs\?build=audio017/);assert.doesNotMatch(html,/sonar-app\.mjs/);assert.match(read('sonar.html'),/sonar-app\.mjs/);assert.doesNotMatch(html,/sonar\.html|EXPERIMENT ARCHIVE|legacy\.html/);assert.match(html,/No raw audio recording, no uploads/);assert.match(sw,/audio-lab-017/);assert.match(sw,/'audio017'/);for(const f of ['audio-lab.css','audio-lab.mjs','audio-lab-core.mjs','audio-lab-capture.mjs','audio-lab-zoo.mjs','audio-lab-sprites.mjs','audio-lab-profile.mjs']){assert.ok(sw.includes(`'./${f}'`),f);assert.ok(read(f).length);}assert.equal(JSON.parse(read('manifest.webmanifest')).name,'Whisper Audio Lab');});
 
 test('LED levels are bounded, silence is dark and colors follow height',()=>{assert.equal(ledCount(-Infinity),0);assert.equal(ledCount(-110),0);assert.equal(ledCount(0),LED_ROWS);assert.equal(ledCount(10),LED_ROWS);assert.ok(ledCount(-40)>ledCount(-80));assert.notEqual(ledColor(0),ledColor(LED_ROWS-1));});
 test('LED matrix retains narrow tones and separate session peak',()=>{const b=new Float32Array(FFT_SIZE/2).fill(-Infinity),h=b.slice();assert.equal(ledBands(b,h,rate).length,LED_COLUMNS);assert.ok(ledBands(b,h,rate).every(v=>v.level===0&&v.peak===0));const k=Math.round(18500*FFT_SIZE/rate);b[k]=-50;h[k]=-25;const cols=ledBands(b,h,rate);assert.equal(Math.max(...cols.map(v=>v.level)),ledCount(-50));assert.equal(Math.max(...cols.map(v=>v.peak)),ledCount(-25));assert.deepEqual(ledBands(null,null,null),[]);});
@@ -76,6 +76,8 @@ test('application STOP freezes existing charts and never asks analyser for anoth
     const zooBefore=JSON.stringify(ids.get('species').children),mascotBefore=JSON.stringify(ids.get('mascot').children);
     const profileBefore=JSON.stringify(ids.get('profile-bands').children),rangeBefore=ids.get('profile-range').textContent;assert.equal(ids.get('profile-bands').children.length,48);assert.match(rangeBefore,/No repeated peaks/);
     assert.equal(ids.get('species').children.length,6);assert.equal(ids.get('species').children[0].dataset.mood,'sleeping');assert.equal(ids.get('species').children[2].dataset.mood,'excited');
+    const bySpecies=Object.fromEntries(ids.get('species').children.map(row=>[row.dataset.species,row.children[2].children.map(n=>n.textContent)]));
+    assert.deepEqual(bySpecies.elephant,['—','—']);assert.deepEqual(bySpecies.bat,['18.50 kHz','-30.0 dBFS']);assert.deepEqual(bySpecies.beluga,bySpecies.bat);
     toggle.events.click();assert.equal(resume.hidden,true);assert.equal(pending.size,0);assert.equal(stops,1);assert.equal(paints,before);assert.equal(ids.get('peak').textContent,peak);
     stale(performance.now()+2000);document.hidden=true;docEvents.visibilitychange();assert.equal(timers.size,0);assert.equal(frequencyReads,3);assert.equal(waveReads,3);assert.equal(paints,before);assert.match(ids.get('status').textContent,/frozen/);
     assert.equal(JSON.parse(ids.get('diagnostics').textContent).frames,3);
@@ -95,7 +97,7 @@ test('phosphor palette clamps and fades toward black by age only',()=>{
   const row={t:0,db:new Float32Array([-75,-30])};phosphorColor(row.db[0],1);assert.deepEqual(jsonBins(row.db),[-75,-30]);
 });
 
-import {bandPeak,moodFor,zooReadings,spritePath,MASCOT,mascotMessage} from '../public/whisper/audio-lab-zoo.mjs';
+import {bandPeak,bandPeakReading,moodFor,zooReadings,spritePath,MASCOT,mascotMessage} from '../public/whisper/audio-lab-zoo.mjs';
 import {runInNewContext} from 'node:vm';
 test('zoo reacts to each band independently and never claims beyond Nyquist',()=>{
   const b=new Float32Array(FFT_SIZE/2).fill(-Infinity);b[Math.round(18500*FFT_SIZE/rate)]=-40;b[Math.round(200*FFT_SIZE/rate)]=-75;
@@ -159,4 +161,28 @@ test('profile persists only for identified inputs, separated by rate and capture
 test('bad or unavailable storage never invents a profile or breaks analysis',()=>{
   const settings={deviceId:'x'},broken={getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}},b=toneBins([1000]);const p=new PassiveProfile(rate,settings,broken);assert.equal(p.summary().observedBands,0);for(let i=0;i<3;i++)p.observe(b,i*100);assert.equal(p.summary().observedBands,1);assert.equal(p.summary().storage,'session only');
   for(const v of ['{bad',JSON.stringify(Array(PROFILE_BANDS).fill([30000,40000])),JSON.stringify(Array(PROFILE_BANDS).fill([100,100]))]){const q=new PassiveProfile(rate,settings,{getItem:()=>v});assert.ok(q.summary().observedBands<=1);}
+});
+
+
+test('in-band frequency and level come from the exact same bin, including audible bat and beluga triggers',()=>{
+  const b=new Float32Array(FFT_SIZE/2).fill(-Infinity),step=rate/FFT_SIZE;
+  const low=Math.round(320/step),mid=Math.round(4200/step),high=Math.round(18500/step);
+  b[low]=-40;b[mid]=-65;b[high]=-75;
+  const r=Object.fromEntries(zooReadings(b,rate).map(x=>[x.id,x]));
+  assert.equal(r.human.hz,low*step);assert.equal(r.human.db,-40);
+  for(const id of ['bat','beluga']){assert.equal(r[id].hz,mid*step);assert.equal(r[id].db,-65);assert.equal(r[id].mood,'curious');}
+  b[high]=-35;const next=zooReadings(b,rate).find(x=>x.id==='bat');assert.equal(next.hz,high*step);assert.equal(next.db,-35);assert.equal(next.mood,'excited');
+});
+test('peak readout respects sample rate, finite bins and hearing boundaries; equal maxima choose lowest bin',()=>{
+  const b=new Float32Array(4097).fill(-Infinity);b[0]=0;b[1]=NaN;b[500]=Infinity;b[1000]=-60;b[1001]=-60;b[4096]=0;
+  const peak=bandPeakReading(b,48000,1000,123000);assert.deepEqual(peak,{hz:1000*48000/8192,db:-60});
+  assert.equal(bandPeak(b,48000,1000,123000),peak.db);
+  assert.deepEqual(bandPeakReading(b,48000,24000,123000),{hz:null,db:-Infinity});
+  assert.deepEqual(bandPeakReading(null,null,20,20000),{hz:null,db:-Infinity});
+  assert.equal(bandPeakReading(b,44100,1000,123000).hz,1000*44100/8192);
+});
+test('readout level stays paired with current peak even during mood hysteresis',()=>{
+  const b=new Float32Array(FFT_SIZE/2).fill(-Infinity);b[700]=-58;
+  const a=zooReadings(b,rate,{bat:'excited'}).find(x=>x.id==='bat');assert.equal(a.mood,'excited');assert.equal(a.db,-58);assert.equal(a.hz,700*rate/FFT_SIZE);
+  b[700]=-Infinity;const silent=zooReadings(b,rate,{bat:'excited'}).find(x=>x.id==='bat');assert.equal(silent.hz,null);assert.equal(silent.mood,'sleeping');
 });

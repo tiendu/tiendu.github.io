@@ -1,4 +1,4 @@
-import {FFT_SIZE,MIN_HZ,logPosition,frequencyAt,nyquist} from './audio-lab-core.mjs?build=audio016';
+import {FFT_SIZE,MIN_HZ,logPosition,frequencyAt,nyquist} from './audio-lab-core.mjs?build=audio017';
 
 // Observations of persistent narrowband digital peaks, NOT a calibrated microphone response.
 export const PROFILE_BANDS=48, MIN_PEAK_DB=-90, MIN_CONTRAST_DB=12, REQUIRED_FRAMES=3, MAX_GAP_MS=650;

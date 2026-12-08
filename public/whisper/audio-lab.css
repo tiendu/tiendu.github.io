@@ -24,3 +24,10 @@
 
 /* Small, passive microphone observation strip, no scrolling or controls. */
 .mic-profile{margin:12px 0;padding:10px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}.profile-head,.profile-axis{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}.profile-head strong{color:var(--accent);font-size:12px;overflow-wrap:anywhere}.profile-bands{display:grid;grid-template-columns:repeat(48,minmax(0,1fr));gap:2px;margin:8px 0 3px}.profile-cell{height:15px;background:#303d34}.profile-cell[data-observed=true]{background:var(--accent)}.profile-axis{font-size:10px;color:var(--muted)}.animal-id svg{width:60px;height:60px}@media(max-width:540px){.animal-id svg{width:48px;height:48px}.profile-bands{gap:1px}.profile-head{flex-direction:column;gap:2px}}
+
+/* Live in-band peak, distinct from the reference hearing range. Keep height stable when idle. */
+.animal-peak{display:grid;gap:2px;margin-top:7px;line-height:1.3;font-variant-numeric:tabular-nums;min-width:0}
+.animal-peak-frequency{font-weight:700;font-size:12px;color:var(--muted);white-space:nowrap}
+.animal-peak-db{font-size:10px;color:var(--muted);white-space:nowrap}
+.animal[data-match=true] .animal-peak-frequency{color:var(--fg)}
+@media(max-width:360px){.animal-peak-frequency{font-size:11px}.animal-peak-db{font-size:9px}}

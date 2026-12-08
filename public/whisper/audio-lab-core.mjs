@@ -1,5 +1,5 @@
-import {SPRITE_FRAMES} from './audio-lab-sprites.mjs?build=audio016';
-export const VERSION='audio-lab-0.1.6';
+import {SPRITE_FRAMES} from './audio-lab-sprites.mjs?build=audio017';
+export const VERSION='audio-lab-0.1.7';
 export const FFT_SIZE=8192, MIN_HZ=10, ATLAS_MAX_HZ=150000, FLOOR=-110;
 export const HISTORY_LENGTH=120, HISTORY_COLUMNS=256, INTERVAL_MS=100;
 export const SPECIES=[
