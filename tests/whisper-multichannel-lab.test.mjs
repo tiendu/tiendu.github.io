@@ -1,0 +1,13 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {Receiver,makeFrame,mixFrames,FRAME_SECONDS,TONES} from '../public/whisper/multichannel-lab.mjs';
+function receive(x,rate=48000,chunk=4096){const events=[],r=new Receiver(rate,e=>events.push(e));const all=new Float32Array(x.length+Math.round(rate*.15));all.set(x);for(let i=0;i<all.length;i+=chunk)r.push(all.slice(i,i+chunk));return events;}
+const valid=es=>es.filter(e=>e.type==='rx').map(e=>[e.channel,e.token,e.seq]).sort((a,b)=>a[0]-b[0]||a[2]-b[2]);
+function noise(x,amp=.015){let s=13;return Float32Array.from(x,v=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return v+amp*(2*s/2**32-1);});}
+for(const rate of [44100,48000])for(const ch of [0,1])test(`single channel ${ch} at ${rate}`,()=>assert.deepEqual(valid(receive(makeFrame(ch,1234,7,rate),rate,1733)),[[ch,1234,7]]));
+for(const offset of [0,.137,-.381])for(const db of [0,-20,20])test(`dual offset ${offset}s, relative ${db}dB`,()=>{const a=makeFrame(0,100,1),b=makeFrame(1,200,9);const mix=mixFrames(a,b,Math.round(offset*48000),db);assert.deepEqual(valid(receive(noise(mix,.003))),[[0,100,1],[1,200,9]]);});
+test('consecutive independent frames, arbitrary chunking',()=>{const a=makeFrame(0,100,1),b=makeFrame(0,100,2),x=new Float32Array(a.length+b.length);x.set(a);x.set(b,a.length);assert.deepEqual(valid(receive(x,48000,997)),[[0,100,1],[0,100,2]]);});
+test('silence and seeded noise cannot deliver a packet',()=>assert.deepEqual(valid(receive(noise(new Float32Array(48000*5),.03))),[]));
+test('invalid inputs',()=>{assert.throws(()=>makeFrame(2,1,1));assert.throws(()=>makeFrame(0,0,1));assert.equal(TONES.length,2);assert.ok(FRAME_SECONDS<3.1);});
+test('same-channel equal-power collision is not guaranteed; no invented payload',()=>{const a=makeFrame(0,100,1),b=makeFrame(0,200,2),es=valid(receive(mixFrames(a,b,0,0)));for(const e of es)assert.ok(JSON.stringify(e)==='[0,100,1]'||JSON.stringify(e)==='[0,200,2]');});
+test('48 kHz transmitter into 44.1 kHz receiver after resampling',()=>{const a=mixFrames(makeFrame(0,333,4),makeFrame(1,444,5),7777,-10),ratio=48000/44100;const b=Float32Array.from({length:Math.floor(a.length/ratio)},(_,i)=>{const t=i*ratio,j=Math.floor(t),f=t-j;return a[j]*(1-f)+(a[j+1]??0)*f;});assert.deepEqual(valid(receive(b,44100,2048)),[[0,333,4],[1,444,5]]);});
+test('delayed dual-channel acquisition in a continuous stream',()=>{const a=makeFrame(0,333,4),b=makeFrame(1,444,5),mix=mixFrames(a,b,Math.round(.73*48000),-15),x=new Float32Array(48000+mix.length);x.set(mix,48000);const es=receive(noise(x,.002),48000,333);assert.deepEqual(valid(es),[[0,333,4],[1,444,5]]);const rx=es.filter(e=>e.type==='rx');assert.ok(Math.abs((rx[1].startSample-rx[0].startSample)/48000-.73)<.02);});

@@ -1,0 +1,3 @@
+import {Receiver} from './multichannel-lab.mjs';
+let rx=null,expected=null,origin=0;
+self.onmessage=({data:d})=>{try{if(d.kind==='start'){rx=new Receiver(d.rate,event=>self.postMessage({kind:'event',event:{...event,startSample:event.startSample+origin}}));expected=null;origin=0;return;}if(d.kind!=='pcm'||!rx)return;if(expected===null)origin=d.start;else if(d.start!==expected){self.postMessage({kind:'event',event:{type:'capture-gap',samples:d.start-expected}});rx.reset();origin=d.start;}expected=d.start+d.samples.length;rx.push(d.samples);}catch(e){self.postMessage({kind:'error',message:String(e)});}};
