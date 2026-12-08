@@ -1,4 +1,4 @@
-export const VERSION='audio-lab-0.1.0';
+export const VERSION='audio-lab-0.1.1';
 export const FFT_SIZE=8192, MIN_HZ=10, ATLAS_MAX_HZ=150000, FLOOR=-110;
 export const HISTORY_LENGTH=120, HISTORY_COLUMNS=256, INTERVAL_MS=100;
 export const SPECIES=[
@@ -30,3 +30,18 @@ export function logBuckets(bins,rate,columns=HISTORY_COLUMNS,fftSize=FFT_SIZE){c
 export function updatePeakHold(hold,bins){for(let i=0;i<hold.length;i++)if(Number.isFinite(bins[i]))hold[i]=Math.max(hold[i],bins[i]);return hold;}
 export function pushHistory(history,frame,limit=HISTORY_LENGTH){history.push(frame);if(history.length>limit)history.splice(0,history.length-limit);return history;}
 export const jsonBins=values=>Array.from(values??[],v=>Number.isFinite(v)?Math.round(v*100)/100:null);
+
+// LED geometry is independent of screen size, so a frozen scan has the same bands on resize.
+export const LED_COLUMNS=48, LED_ROWS=24;
+export function ledCount(db,rows=LED_ROWS){
+  return Number.isFinite(db)?Math.ceil(clamp((db-FLOOR)/-FLOOR,0,1)*rows):0;
+}
+export function ledColor(row,rows=LED_ROWS){
+  const t=(row+.5)/rows;
+  return t<.5?'#27e5a0':t<.72?'#f5d65b':'#ff526e';
+}
+export function ledBands(bins,hold,rate){
+  if(!bins||!hold||!nyquist(rate))return [];
+  const live=logBuckets(bins,rate,LED_COLUMNS),peaks=logBuckets(hold,rate,LED_COLUMNS);
+  return Array.from(live,(db,i)=>({level:ledCount(db),peak:ledCount(peaks[i])}));
+}

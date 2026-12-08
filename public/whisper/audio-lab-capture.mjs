@@ -1,4 +1,4 @@
-import {FFT_SIZE} from './audio-lab-core.mjs?build=audio010';
+import {FFT_SIZE} from './audio-lab-core.mjs?build=audio011';
 // A single-use capture instance. A stopped instance may never acquire a late stream.
 export class PassiveCapture {
   constructor({Context=globalThis.AudioContext||globalThis.webkitAudioContext,media=globalThis.navigator?.mediaDevices,onEnded=()=>{}}={}){this.Context=Context;this.media=media;this.onEnded=onEnded;this.closed=false;this.ready=false;}
