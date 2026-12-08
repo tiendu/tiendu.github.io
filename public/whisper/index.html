@@ -193,9 +193,9 @@
 <body>
   <div class="wrap">
     <header class="hero">
-      <div class="eyebrow"><span class="dot"></span> Whisper / Sonar / 0.2</div>
+      <div class="eyebrow"><span class="dot"></span> Whisper / Sonar / 0.2.2</div>
       <h1>Echo Sketch</h1>
-      <p class="sub">One button only. Tap <strong>SCAN</strong>, let Whisper pulse a short near-ultrasonic chirp in the 18–20 kHz region, then paint a dotted sketch from the echoes it can actually hear. <strong>STOP</strong> freezes the sketch and releases the microphone.</p>
+      <p class="sub">Tap <strong>SCAN</strong> to test near-ultrasonic echoes (18–19 kHz, fixed low gain). <strong>STOP</strong> freezes the sketch and releases the microphone. Sound may be audible: use only in an appropriate space, without headphones, and stop if anyone or any animal is disturbed. Never raise system volume to compensate. Sessions end after 45 seconds.</p>
     </header>
 
     <section class="card">
@@ -212,8 +212,8 @@
       <div class="meta">
         <div class="metric"><div class="k">Band</div><div class="v" id="metric-band">—</div></div>
         <div class="metric"><div class="k">Frames</div><div class="v" id="metric-frames">0</div></div>
-        <div class="metric"><div class="k">Best echo</div><div class="v" id="metric-echo">—</div></div>
-        <div class="metric"><div class="k">Sketch mode</div><div class="v" id="metric-mode">Arc</div></div>
+        <div class="metric"><div class="k">Candidate range</div><div class="v" id="metric-echo">—</div></div>
+        <div class="metric"><div class="k">Sketch mode</div><div class="v" id="metric-mode">Range only</div></div>
       </div>
 
       <div class="canvas-wrap">
@@ -221,8 +221,8 @@
       </div>
 
       <div class="legend">
-        <span class="chip"><span class="swatch dotty"></span>Dotted reflectivity</span>
-        <span class="chip"><span class="swatch soft"></span>Confidence bloom</span>
+        <span class="chip"><span class="swatch dotty"></span>Echo candidates</span>
+        <span class="chip"><span class="swatch soft"></span>Repeated echo support</span>
         <span class="chip"><span class="swatch"></span>Range rings and origin</span>
         <span class="chip"><button class="linklike" id="save-png" type="button">Save PNG</button></span>
         <span class="chip"><button class="linklike" id="export-json" type="button">Export JSON</button></span>
@@ -236,16 +236,10 @@
         </div>
       </details>
 
-      <p class="hint">Tip: for a stronger sketch, place the device still on a desk facing the area you want to probe, or slowly rotate / move it while scanning. Whisper will stay honest: if calibration fails, it stops instead of painting fake data.</p>
+      <p class="hint">Keep the device still while scanning. Rings show separated excess-path candidates, not bearing, object identity or a 2D room map. The dashed inner circle marks unresolved near-field range. No reliable reference = no painting. No raw audio leaves the device. <a href="lab.html">Hardware lab</a>.</p>
     </section>
   </div>
 
-  <script>
-    // Avoid stale old UI if an old service worker was previously installed.
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
-    }
-  </script>
   <script type="module" src="./sonar-app.mjs"></script>
 </body>
 </html>

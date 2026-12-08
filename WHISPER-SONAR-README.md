@@ -1,24 +1,9 @@
-# Whisper Sonar / Echo Sketch
+# Whisper Echo Sketch 0.2.2
 
-This update turns `/whisper/` into a one-button sonar toy.
+Open `/whisper/`, read the acoustic warning, and use SCAN / STOP. Keep the device still. A scan lasts at most 45 seconds. The experimental 18–19 kHz pulses may be audible; use only in an appropriate space, without headphones, at normal system volume. Stop on audible sound or discomfort. No automatic gain increases. Neither digital gain nor a microphone measurement certifies inaudibility or acoustic safety.
 
-## Main ideas
+The previous implementation disconnected its worklet and smoothed signed, decimated correlation. This repair reuses the sample-timed worklet, worker and analytic FFT matched filter. It uses 18–19 kHz only at 0.5% digital gain. Each probe uses 60 ms tapered pulses and a period of at least 640 ms. Frequency weighting suppresses noise and sidelobes; this widens the main lobe. The receiver compares against silence and requires repeated stable reference peaks. A stable strongest peak is only a direct-path proxy. Under 18–19 kHz, nominal bandwidth-limited range resolution is about 17 cm before tapering and hardware limitations. The Hann frequency taper and conservative guard mask excess ranges below about 38 cm. Complex least-squares replica subtraction reduces the reference autocorrelation before magnitude detection; noise gating and separated peak selection suppress other false candidates. Real device response and multipath can still produce false returns, and the strongest reference need not be the true direct path. Raw and residual normalized profiles are exported for each successful probe (no PCM). The old iPhone log cannot be replayed because it contains only selected peaks.
 
-- One main button only: `SCAN` / `STOP`
-- Keep the UI product-like, not lab-like
-- Prefer the 18–20 kHz region because earlier findings showed it was the most reliable
-- Stay honest: if calibration fails, stop instead of painting fake data
-- Paint a dotted reflectivity sketch rather than pretending to show an exact picture
+A single microphone and unknown speaker geometry do not provide bearing. The current page paints range-only rings, not a true 2D map. Moving the device does not establish global positions. No raw PCM is exported. If reference lock fails, export JSON; per-band and per-frame levels, silence comparison, correlation contrast and reference stability distinguish several failure modes. The earlier cross-device sweep does not establish same-device sonar support.
 
-## Files added / replaced
-
-- `public/whisper/index.html`
-- `public/whisper/sonar-app.mjs`
-- `public/whisper/sonar-core.mjs`
-- `public/whisper/sonar-capture-processor.js`
-- `tests/whisper-sonar.test.mjs`
-
-## Notes
-
-This is a practical prototype, not a validated instrument.
-If the pulses are audible or uncomfortable, stop immediately.
+Run `node --test tests/whisper-sonar.test.mjs` before deploying. The tests use simulated signals and mocked audio lifecycle, not real acoustic hardware. Old research files remain available.

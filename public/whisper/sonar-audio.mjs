@@ -2,7 +2,7 @@ import {periodFor, bandsFor, chirp, GAIN_OPTIONS} from './sonar.mjs';
 // A session owns all resources. Closing invalidates pending permission, jobs, and playback.
 export class SonarSession {
   constructor(onProgress=()=>{}) { this.onProgress=onProgress; this.closed=false; this.nextId=0; }
-  check() { if(this.closed)throw new Error('Scan stopped.'); }
+  check() { if(this.closed)throw new Error(this.reason||'Scan stopped.'); }
   async open() {
     if(!globalThis.isSecureContext || !navigator.mediaDevices?.getUserMedia)throw new Error('Microphone needs HTTPS or localhost.');
     const AC=globalThis.AudioContext||globalThis.webkitAudioContext;
@@ -21,6 +21,7 @@ export class SonarSession {
       this.settings=Object.fromEntries(['sampleRate','channelCount','echoCancellation','noiseSuppression','autoGainControl','voiceIsolation','latency'].filter(k=>k in settings).map(k=>[k,settings[k]]));
       if(['echoCancellation','noiseSuppression','autoGainControl','voiceIsolation'].some(k=>settings[k]===true))throw new Error('Audio processing remains enabled on this route. Try another browser or built-in microphone.');
       track.onended=()=>this.close('Microphone disconnected.');
+      track.onmute=()=>this.close('Microphone muted.');
       await this.ctx.audioWorklet.addModule('./sonar-capture.mjs');this.check();
       this.worker=new Worker(new URL('./sonar-worker.mjs',import.meta.url),{type:'module'});
       this.worker.onmessage=({data:m})=>{
@@ -31,6 +32,7 @@ export class SonarSession {
       this.worker.onerror=()=>this.close('Signal processing worker failed.');
       this.mic=this.ctx.createMediaStreamSource(stream);
       this.capture=new AudioWorkletNode(this.ctx,'whisper-sonar-capture',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],channelCount:1,channelCountMode:'explicit',processorOptions:{period:this.period}});
+      this.capture.onprocessorerror=()=>this.close('AudioWorklet processor failed.');
       this.capture.port.onmessage=({data:m})=>{
         if(!this.job||this.closed)return;
         if(m.gap){this.worker.postMessage({type:'gap',id:this.job.id});return;}
@@ -79,8 +81,8 @@ export class SonarSession {
     return {ok:false,reason:attempts.at(-1)?.reason||'No compatible ultrasonic band.',attempts,gain,trackSettings:this.settings};
   }
   close(reason='Scan stopped.') {
-    if(this.closed)return;this.closed=true;this.finish(new Error(reason));
-    this.worker?.terminate();this.stream?.getTracks().forEach(t=>{t.onended=null;t.stop();});
+    if(this.closed)return;this.closed=true;this.reason=reason;this.finish(new Error(reason));
+    this.worker?.terminate();this.stream?.getTracks().forEach(t=>{t.onended=null;t.onmute=null;t.stop();});
     try{this.capture?.disconnect();this.mic?.disconnect();}catch{}
     if(this.ctx){this.ctx.onstatechange=null;this.ctx.close().catch(()=>{});}
   }

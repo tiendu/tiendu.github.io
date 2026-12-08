@@ -5,7 +5,8 @@ self.onmessage=({data:m})=>{
   if(!job||m.id!==job.id)return;
   if(m.type==='gap') {self.postMessage({id:job.id,error:'Microphone capture interrupted.'});job=null;return;}
   if(m.type!=='frame')return;
-  const end=m.start+m.samples.length;
+  if(m.samples.length!==job.period || (job.previousEnd!==undefined && m.start!==job.previousEnd)){self.postMessage({id:job.id,error:'Non-contiguous capture frames.'});job=null;return;}
+  const end=m.start+m.samples.length;job.previousEnd=end;
   if(m.start>=job.quietStart&&end<=job.txStart)job.silence.push(m.samples);
   if(m.start>=job.txStart+job.period&&end<=job.txEnd) {
     job.active.push(m.samples);
