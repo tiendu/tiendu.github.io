@@ -1,7 +1,7 @@
-import {PassiveProfile,PROFILE_BANDS,localProfileStorage} from './audio-lab-profile.mjs?build=audio020';
-import {VERSION,FFT_SIZE,MIN_HZ,FLOOR,HISTORY_COLUMNS,HISTORY_LENGTH,INTERVAL_MS,SPECIES,clamp,nyquist,logPosition,formatHz,rmsDb,strongestBin,logBuckets,updatePeakHold,pushHistory,jsonBins,LED_ROWS,ledColumnsForWidth,historyRows,nextSampleDeadline,ledBands,ledColor,DISPLAY_CEILING,phosphorColor} from './audio-lab-core.mjs?build=audio020';
-import {PassiveCapture} from './audio-lab-capture.mjs?build=audio020';
-import {zooReadings,spritePath,MASCOT,mascotMood,mascotMessage} from './audio-lab-zoo.mjs?build=audio020';
+import {PassiveProfile,PROFILE_BANDS,localProfileStorage} from './audio-lab-profile.mjs?build=audio021';
+import {VERSION,FFT_SIZE,MIN_HZ,FLOOR,HISTORY_COLUMNS,HISTORY_LENGTH,INTERVAL_MS,SPECIES,clamp,nyquist,logPosition,formatHz,rmsDb,strongestBin,logBuckets,updatePeakHold,pushHistory,jsonBins,LED_ROWS,ledColumnsForWidth,historyRows,nextSampleDeadline,ledBands,ledCellColor,DISPLAY_CEILING,colorCss,waterfallColor} from './audio-lab-core.mjs?build=audio021';
+import {PassiveCapture} from './audio-lab-capture.mjs?build=audio021';
+import {zooReadings,spritePath,MASCOT,mascotMood,mascotMessage} from './audio-lab-zoo.mjs?build=audio021';
 const $=id=>document.getElementById(id);
 const charts=[$('spectrum'),$('waterfall'),$('waveform')],toggle=$('scan-toggle'),resumeButton=$('resume-audio');
 const colors={bg:'#0c110e',grid:'#29382e',muted:'#a0b1a3',live:'#b7e49b',hold:'#658cff'};
@@ -44,7 +44,7 @@ function drawSpectrum(){
   for(let i=0;i<columns;i++)for(let j=0;j<LED_ROWS;j++){
     const x=g.left+i*dx+gapX/2,y=g.top+g.height-(j+1)*dy+gapY/2;
     const lit=j<(bands[i]?.level??0);
-    c.fillStyle=lit?ledColor(j):'#16201e';
+    c.fillStyle=lit?ledCellColor(j,bands[i]):'#16201e';
     // No per-cell glow: dense grids stay crisp and cheaper to paint.
     c.shadowBlur=0;
     c.fillRect(x,y,dx-gapX,dy-gapY);
@@ -61,8 +61,17 @@ function drawSpectrum(){
   if(!bands.length)placeholder(c,g,'MIC OFF / NO DATA');
 }
 const heatCanvas=document.createElement('canvas');heatCanvas.width=HISTORY_COLUMNS;heatCanvas.height=HISTORY_LENGTH;const heatCtx=heatCanvas.getContext('2d');
-// Precompute the colors for integer dBFS and history age; no extra audio reads.
-const palette=Array.from({length:HISTORY_LENGTH},(_,y)=>Array.from({length:DISPLAY_CEILING-FLOOR+1},(_,i)=>phosphorColor(i+FLOOR,y/(HISTORY_LENGTH-1))));
+// Build the shared legend from the same lookup as both charts, once.
+function initIntensityScale(){
+  const scale=$('intensity-scale'),count=DISPLAY_CEILING-FLOOR+1;
+  scale.setAttribute('viewBox',`0 0 ${count} 8`);
+  for(let i=0;i<count;i++){
+    const cell=document.createElementNS(svgNS,'rect');
+    cell.setAttribute('x',String(i));cell.setAttribute('y','0');
+    cell.setAttribute('width','1');cell.setAttribute('height','8');
+    cell.setAttribute('fill',colorCss(FLOOR+i));scale.append(cell);
+  }
+}
 function drawWaterfall(){
   const {c,w,h}=prepare(charts[1]),g=geometry(w,h),max=nyquist(rate)??24000;
   axis(c,g,max,false);
@@ -71,7 +80,7 @@ function drawWaterfall(){
   for(let y=0;y<HISTORY_LENGTH;y++){
     const row=rows[y];
     for(let x=0;x<HISTORY_COLUMNS;x++){
-      const db=row?.[x],rgb=row?palette[y][clamp(Math.round((Number.isFinite(db)?db:FLOOR)-FLOOR),0,DISPLAY_CEILING-FLOOR)]:[25,32,28],at=4*(y*HISTORY_COLUMNS+x);
+      const rgb=waterfallColor(row,x),at=4*(y*HISTORY_COLUMNS+x);
       image.data[at]=rgb[0];image.data[at+1]=rgb[1];image.data[at+2]=rgb[2];image.data[at+3]=255;
     }
   }
@@ -85,7 +94,7 @@ let focusMode=false,nativeFocus=false,focusRequest=0;
 function auxiliaryVisible(panel){return !focusMode&&panel.open;}
 function renderCharts(){if(document.hidden)return;drawSpectrum();drawWaterfall();if(auxiliaryVisible(diagnosticsPanel))drawWaveform();}
 function render(){if(document.hidden)return;renderCharts();if(auxiliaryVisible(atlasPanel))updateAtlas();if(auxiliaryVisible(profilePanel))renderProfile();$('peak').textContent=peak?formatHz(peak.hz):'—';$('level').textContent=dbText(level);$('rate').textContent=formatHz(rate);$('ceiling').textContent=formatHz(nyquist(rate));$('save-png').disabled=!frames;$('export-json').disabled=!rate;}
-function diagnostics(){return {version:VERSION,phase,started,ended,stopReason,frames,sampleRate:rate,nyquistHz:nyquist(rate),fftSize:FFT_SIZE,binSpacingHz:rate?rate/FFT_SIZE:null,settings:{sampleRate:settings.sampleRate??null,channelCount:settings.channelCount??null,echoCancellation:settings.echoCancellation??null,noiseSuppression:settings.noiseSuppression??null,autoGainControl:settings.autoGainControl??null},display:{minHz:MIN_HZ,floorDbFS:FLOOR,ceilingDbFS:DISPLAY_CEILING,historyDisplayFadeMax:0.18,ledColumns:Number($('spectrum-density').textContent),historyColumns:HISTORY_COLUMNS,historyRows:HISTORY_LENGTH,historyTimeAxis:'100 ms elapsed rows; nearest actual snapshot within 75 ms; longer gaps unmeasured',nominalIntervalMs:INTERVAL_MS},peak,levelDbFS:Number.isFinite(level)?level:null,historyFrames:history.length,microphoneProfile:profile?.summary()??null,privacy:'No raw audio recorded or exported. No acoustic playback.'};}
+function diagnostics(){return {version:VERSION,phase,started,ended,stopReason,frames,sampleRate:rate,nyquistHz:nyquist(rate),fftSize:FFT_SIZE,binSpacingHz:rate?rate/FFT_SIZE:null,settings:{sampleRate:settings.sampleRate??null,channelCount:settings.channelCount??null,echoCancellation:settings.echoCancellation??null,noiseSuppression:settings.noiseSuppression??null,autoGainControl:settings.autoGainControl??null},display:{minHz:MIN_HZ,floorDbFS:FLOOR,ceilingDbFS:DISPLAY_CEILING,historyDisplayFadeMax:0,colorScale:'shared fixed 1 dB palette',ledColumns:Number($('spectrum-density').textContent),historyColumns:HISTORY_COLUMNS,historyRows:HISTORY_LENGTH,historyTimeAxis:'100 ms elapsed rows; nearest actual snapshot within 75 ms; longer gaps unmeasured',nominalIntervalMs:INTERVAL_MS},peak,levelDbFS:Number.isFinite(level)?level:null,historyFrames:history.length,microphoneProfile:profile?.summary()??null,privacy:'No raw audio recorded or exported. No acoustic playback.'};}
 function updateDiagnostics(force=false){if(force||(!document.hidden&&auxiliaryVisible(diagnosticsPanel)))$('diagnostics').textContent=JSON.stringify(diagnostics(),null,2);}
 function status(text){const node=$('status');if(node.textContent!==text)node.textContent=text;}
 function setPhase(p){phase=p;const busy=p==='live'||p==='starting';toggle.setAttribute('aria-pressed',String(busy));toggle.textContent=busy?'STOP ■':'SCAN ▶';toggle.disabled=updatePending;resumeButton.hidden=true;}
@@ -157,6 +166,6 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&focusMode&&
 atlasPanel.addEventListener('toggle',()=>{if(auxiliaryVisible(atlasPanel))updateAtlas();});
 profilePanel.addEventListener('toggle',()=>{if(auxiliaryVisible(profilePanel))renderProfile();});
 diagnosticsPanel.addEventListener('toggle',()=>{if(auxiliaryVisible(diagnosticsPanel)){drawWaveform();updateDiagnostics();}});
-initAtlas();initProfile();render();updateDiagnostics(true);
+initAtlas();initProfile();initIntensityScale();render();updateDiagnostics(true);
 if('ResizeObserver' in window){const resize=new ResizeObserver(renderCharts);charts.forEach(c=>resize.observe(c));}else window.addEventListener('resize',renderCharts);
 if('serviceWorker' in navigator){let controlled=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(controlled){updatePending=true;stop('App update ready.');toggle.disabled=true;status('UPDATE READY — Reload to use the new version.');}controlled=true;});navigator.serviceWorker.register('./sw.js').then(r=>{r.update().catch(()=>{});return navigator.serviceWorker.ready;}).then(()=>{$('offline').textContent='Offline cache ready · no audio uploaded.';}).catch(()=>{$('offline').textContent='Offline cache unavailable · no audio uploaded.';});}

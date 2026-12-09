@@ -9,13 +9,13 @@
   <meta name="description" content="A pocket sound atlas. Explore the frequencies around you and compare the hearing ranges of animals.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./audio-lab.css?build=audio020">
+  <link rel="stylesheet" href="./audio-lab.css?build=audio021">
 </head>
 <body>
 <main>
   <header class="masthead">
-    <div><p class="eyebrow">FIELD NOTES / 010</p><h1>WHISPER<span class="dot">.</span></h1><p class="subtitle">The world sounds different to everyone.</p></div>
-    <div class="edition"><span class="signal" aria-hidden="true">▂▅▇▃▆</span><br>AUDIO LAB<br>10 / UNIFIED</div>
+    <div><p class="eyebrow">FIELD NOTES / 011</p><h1>WHISPER<span class="dot">.</span></h1><p class="subtitle">The world sounds different to everyone.</p></div>
+    <div class="edition"><span class="signal" aria-hidden="true">▂▅▇▃▆</span><br>AUDIO LAB<br>11 / UNIFIED</div>
   </header>
   <section id="instrument-shell" class="instrument-shell" aria-labelledby="instrument-title">
   <div class="session-bar" aria-labelledby="instrument-title">
@@ -31,14 +31,14 @@
       <div><span>Digital ceiling</span><strong id="ceiling">—</strong></div>
     </div>
     <div class="chart-block">
-    <div class="plot-head"><h3>SPECTRUM <small>/ dBFS</small></h3><span class="legend"><i></i> Unified intensity <i class="hold"></i> Session peak</span></div>
+    <div class="plot-head"><h3>SPECTRUM <small>/ dBFS</small></h3><span class="legend"><i class="hold" aria-hidden="true"></i> Session peak</span></div>
     <canvas id="spectrum" class="spectrum" aria-label="LED spectrum: maximum FFT level per logarithmic frequency band, with session peak markers.">Live frequency spectrum.</canvas>
-    <p class="plot-note"><span id="spectrum-density">48</span> log bands · same dBFS palette as the spectrogram · blue dots = session peak · not dB SPL.</p>
+    <p class="plot-note"><span id="spectrum-density">48</span> log bands · shared −110 to −30 dBFS scale · higher levels saturate · not dB SPL.</p>
     </div>
     <div class="chart-block">
-    <div class="plot-head"><h3>SPECTROGRAM <small>/ recent history</small></h3><span>12 s · newest at top · shared palette · gray = gap</span></div>
+    <div class="plot-head"><h3>SPECTROGRAM <small>/ recent history</small></h3><span>12 s · newest at top</span></div>
     <canvas id="waterfall" class="waterfall" aria-label="Recent frequency spectra, newest at top">Recent frequency history.</canvas>
-    <div class="heat-legend"><span>Shared intensity scale</span><span>−110 dBFS</span><i></i><span>−30 dBFS</span></div><p class="plot-note">Spectrum and spectrogram now use the same dBFS palette. Gray rows = missing snapshots. Older spectrogram rows may still dim slightly for display only. Both plots share the same frequency axis.</p>
+    <div class="heat-legend" aria-label="Shared spectrum and spectrogram intensity, minus 110 to minus 30 dBFS"><span>Shared dBFS</span><span>−110</span><svg id="intensity-scale" preserveAspectRatio="none" aria-hidden="true" shape-rendering="crispEdges"></svg><span>−30</span></div><p class="plot-note">Same dBFS = same color, regardless of time. Gray rows = missing snapshots. Blue markers = session peaks. Both plots share the frequency axis.</p>
     </div>
   </div>
   </section>
@@ -54,6 +54,6 @@
   <details id="diagnostics-panel" class="panel tools"><summary>04 / EXPORT &amp; DIAGNOSTICS</summary><p>Save the current charts or digital spectrum data. No raw audio recording, no uploads.</p><div class="actions"><button type="button" id="save-png" disabled>Save charts PNG</button><button type="button" id="export-json" disabled>Export JSON</button></div><div class="plot-head"><h3>WAVEFORM <small>/ last 20 ms</small></h3><span>Normalized amplitude</span></div><canvas id="waveform" class="waveform" aria-label="Recent microphone waveform">Microphone waveform.</canvas><pre id="diagnostics">No scan yet.</pre></details>
   <footer><span>WHISPER / LOCAL FIRST</span><span id="offline">No audio leaves this page.</span></footer>
 </main>
-<script type="module" src="./audio-lab.mjs?build=audio020"></script>
+<script type="module" src="./audio-lab.mjs?build=audio021"></script>
 </body>
 </html>

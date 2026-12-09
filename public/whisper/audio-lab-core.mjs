@@ -1,5 +1,5 @@
-import {SPRITE_FRAMES} from './audio-lab-sprites.mjs?build=audio020';
-export const VERSION='audio-lab-0.2.0';
+import {SPRITE_FRAMES} from './audio-lab-sprites.mjs?build=audio021';
+export const VERSION='audio-lab-0.2.1';
 export const FFT_SIZE=8192, MIN_HZ=10, ATLAS_MAX_HZ=150000, FLOOR=-110;
 export const HISTORY_LENGTH=120, HISTORY_COLUMNS=576, INTERVAL_MS=100;
 export const SPECIES=[
@@ -79,22 +79,35 @@ export function displayFraction(db){
 export function ledCount(db,rows=LED_ROWS){return Math.ceil(displayFraction(db)*rows);}
 export function ledColor(row,rows=LED_ROWS){
   const db=FLOOR+((row+.5)/rows)*(DISPLAY_CEILING-FLOOR);
-  const [r,g,b]=phosphorColor(db,0);
-  return `rgb(${r},${g},${b})`;
+  return colorCss(db);
 }
 export function ledBands(bins,hold,rate,columns=LED_COLUMNS,liveBuckets=null){
   if(!bins||!hold||!nyquist(rate))return [];
   const live=groupBuckets(liveBuckets??logBuckets(bins,rate),columns),peaks=groupBuckets(logBuckets(hold,rate),columns);
-  return Array.from(live,(db,i)=>({level:ledCount(db),peak:ledCount(peaks[i])}));
+  return Array.from(live,(db,i)=>({db,level:ledCount(db),peak:ledCount(peaks[i])}));
 }
-// Shared intensity palette for both plots. Spectrogram history may still dim older rows for display only.
-export const PHOSPHOR_STOPS=[
-  [0,[6,10,9]], [.22,[18,42,29]], [.45,[48,112,72]],
-  [.68,[135,179,102]], [.88,[222,191,115]], [1,[255,242,214]],
+// One fixed dBFS palette. Each stop is an actual level, not a time or row index.
+export const INTENSITY_STOPS=[
+  [-110,[8,13,10]], [-100,[22,79,61]], [-90,[33,155,104]],
+  [-80,[56,223,149]], [-70,[200,236,85]], [-60,[255,187,67]],
+  [-50,[255,112,78]], [-30,[255,66,110]],
 ];
-export function phosphorColor(db,age=0){
-  const t=displayFraction(db),i=PHOSPHOR_STOPS.findIndex(([at])=>at>=t);
-  const [lo,a]=PHOSPHOR_STOPS[Math.max(0,i-1)], [hi,b]=PHOSPHOR_STOPS[i];
-  const f=hi===lo?0:(t-lo)/(hi-lo),base=PHOSPHOR_STOPS[0][1],fade=1-.18*clamp(age,0,1);
-  return a.map((v,k)=>Math.round(base[k]+(v+(b[k]-v)*f-base[k])*fade));
+export const GAP_COLOR=[49,52,54];
+function interpolateColor(db){
+  const i=INTENSITY_STOPS.findIndex(([at])=>at>=db);
+  const [lo,a]=INTENSITY_STOPS[Math.max(0,i-1)], [hi,b]=INTENSITY_STOPS[i];
+  const f=hi===lo?0:(db-lo)/(hi-lo);
+  return a.map((v,k)=>Math.round(v+(b[k]-v)*f));
 }
+// Both charts and the legend use the same small 1 dB lookup table.
+const INTENSITY_COLORS=Array.from({length:DISPLAY_CEILING-FLOOR+1},(_,i)=>interpolateColor(FLOOR+i));
+export function colorForDb(db){
+  return INTENSITY_COLORS[clamp(Math.round((Number.isFinite(db)?db:FLOOR)-FLOOR),0,DISPLAY_CEILING-FLOOR)];
+}
+export function colorCss(db){return `rgb(${colorForDb(db).join(',')})`;}
+// Interior cells indicate their level; the top lit cell represents the measured
+// band maximum, so its color matches the hottest pixel in the same waterfall band.
+export function ledCellColor(row,band,rows=LED_ROWS){
+  return row===band.level-1?colorCss(band.db):ledColor(row,rows);
+}
+export function waterfallColor(row,column){return row?colorForDb(row[column]):GAP_COLOR;}
