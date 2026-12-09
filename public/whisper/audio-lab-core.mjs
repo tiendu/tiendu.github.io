@@ -1,5 +1,5 @@
-import {SPRITE_FRAMES} from './audio-lab-sprites.mjs?build=audio019';
-export const VERSION='audio-lab-0.1.9';
+import {SPRITE_FRAMES} from './audio-lab-sprites.mjs?build=audio020';
+export const VERSION='audio-lab-0.2.0';
 export const FFT_SIZE=8192, MIN_HZ=10, ATLAS_MAX_HZ=150000, FLOOR=-110;
 export const HISTORY_LENGTH=120, HISTORY_COLUMNS=576, INTERVAL_MS=100;
 export const SPECIES=[
@@ -78,15 +78,16 @@ export function displayFraction(db){
 }
 export function ledCount(db,rows=LED_ROWS){return Math.ceil(displayFraction(db)*rows);}
 export function ledColor(row,rows=LED_ROWS){
-  const t=(row+.5)/rows;
-  return t<.25?'#27e5a0':t<.375?'#d7f75b':t<.625?'#ffb347':t<.85?'#ff6b57':'#ff4fa3';
+  const db=FLOOR+((row+.5)/rows)*(DISPLAY_CEILING-FLOOR);
+  const [r,g,b]=phosphorColor(db,0);
+  return `rgb(${r},${g},${b})`;
 }
 export function ledBands(bins,hold,rate,columns=LED_COLUMNS,liveBuckets=null){
   if(!bins||!hold||!nyquist(rate))return [];
   const live=groupBuckets(liveBuckets??logBuckets(bins,rate),columns),peaks=groupBuckets(logBuckets(hold,rate),columns);
   return Array.from(live,(db,i)=>({level:ledCount(db),peak:ledCount(peaks[i])}));
 }
-// Muted phosphor heatmap. Age affects only display brightness, not stored dBFS.
+// Shared intensity palette for both plots. Spectrogram history may still dim older rows for display only.
 export const PHOSPHOR_STOPS=[
   [0,[6,10,9]], [.22,[18,42,29]], [.45,[48,112,72]],
   [.68,[135,179,102]], [.88,[222,191,115]], [1,[255,242,214]],

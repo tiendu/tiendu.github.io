@@ -1,7 +1,7 @@
-import {PassiveProfile,PROFILE_BANDS,localProfileStorage} from './audio-lab-profile.mjs?build=audio019';
-import {VERSION,FFT_SIZE,MIN_HZ,FLOOR,HISTORY_COLUMNS,HISTORY_LENGTH,INTERVAL_MS,SPECIES,clamp,nyquist,logPosition,formatHz,rmsDb,strongestBin,logBuckets,updatePeakHold,pushHistory,jsonBins,LED_ROWS,ledColumnsForWidth,historyRows,nextSampleDeadline,ledBands,ledColor,DISPLAY_CEILING,phosphorColor} from './audio-lab-core.mjs?build=audio019';
-import {PassiveCapture} from './audio-lab-capture.mjs?build=audio019';
-import {zooReadings,spritePath,MASCOT,mascotMood,mascotMessage} from './audio-lab-zoo.mjs?build=audio019';
+import {PassiveProfile,PROFILE_BANDS,localProfileStorage} from './audio-lab-profile.mjs?build=audio020';
+import {VERSION,FFT_SIZE,MIN_HZ,FLOOR,HISTORY_COLUMNS,HISTORY_LENGTH,INTERVAL_MS,SPECIES,clamp,nyquist,logPosition,formatHz,rmsDb,strongestBin,logBuckets,updatePeakHold,pushHistory,jsonBins,LED_ROWS,ledColumnsForWidth,historyRows,nextSampleDeadline,ledBands,ledColor,DISPLAY_CEILING,phosphorColor} from './audio-lab-core.mjs?build=audio020';
+import {PassiveCapture} from './audio-lab-capture.mjs?build=audio020';
+import {zooReadings,spritePath,MASCOT,mascotMood,mascotMessage} from './audio-lab-zoo.mjs?build=audio020';
 const $=id=>document.getElementById(id);
 const charts=[$('spectrum'),$('waterfall'),$('waveform')],toggle=$('scan-toggle'),resumeButton=$('resume-audio');
 const colors={bg:'#0c110e',grid:'#29382e',muted:'#a0b1a3',live:'#b7e49b',hold:'#658cff'};
