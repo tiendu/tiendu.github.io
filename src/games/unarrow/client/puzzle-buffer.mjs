@@ -1,4 +1,4 @@
-import { buildPuzzle, isImmediate, newSeed, starterSeed } from '../puzzle-v6.mjs';
+import { buildPuzzle, isImmediate, newSeed, starterSeed } from '../puzzle-v7.mjs';
 function worker(){return new Worker(new URL('./puzzle-worker.mjs',import.meta.url),{type:'module'});}
 // Single background producer, two completed boards max. Foreground navigation
 // has its own worker and cancellation, so stale loads cannot replace a round.
@@ -22,6 +22,6 @@ export function createPuzzleBuffer(){
     const finish=(p,e)=>{if(foreground!==w)return;w.terminate();foreground=null;if(p)done(p);else fail(e??Error('Worker failed'));fill();};
     w.onmessage=({data})=>finish(data.seed===seed?data.puzzle:null,data.error);w.onerror=()=>finish(null,Error('Puzzle worker failed'));w.postMessage(seed);
   }
-  function next(exclude){const p=ready.find(p=>p.seed!==exclude);return p?.seed??(failed||!exclude||!exclude.startsWith('U6-')||exclude==='U6-T'?starterSeed(exclude):newSeed());}
+  function next(exclude){const p=ready.find(p=>p.seed!==exclude);return p?.seed??(failed||!exclude||!exclude.startsWith('U7-')||typeof Worker==='undefined'?starterSeed(exclude):newSeed());}
   return {fill,load,next,cancel};
 }

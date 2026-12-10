@@ -139,8 +139,8 @@ body:has([data-unarrow]) > .page-content, .game-page:has([data-unarrow]) {
 }
 
 /* U6 keeps the old seed geometry/stroke unchanged and uses denser paper ink. */
-.unarrow[data-version="6"] .unarrow-arrow .shaft,
-.unarrow[data-version="6"] .unarrow-arrow .head { stroke-width: .23; }
+.unarrow:is([data-version="6"], [data-version="7"]) .unarrow-arrow .shaft,
+.unarrow:is([data-version="6"], [data-version="7"]) .unarrow-arrow .head { stroke-width: .23; }
 .unarrow[data-loading="true"] [data-board] { pointer-events: none; opacity: .35; }
 .unarrow[data-loading="true"] [data-start],
 .unarrow[data-loading="true"] [data-restart],

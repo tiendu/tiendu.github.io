@@ -1,4 +1,4 @@
-import { canEscape, occupancy, dailySeed, normalizeSeed, displaySeed, isTutorial, TUTORIAL, PENALTY } from '../puzzle-v6.mjs';
+import { canEscape, occupancy, dailySeed, normalizeSeed, displaySeed, isTutorial, TUTORIAL, PENALTY } from '../puzzle-v7.mjs';
 import { createPuzzleBuffer } from './puzzle-buffer.mjs';
 import { segment, roundedPath, sweep, readyJobs, collisionTravel } from '../motion.mjs';
 const NS='http://www.w3.org/2000/svg', PROGRESS='unarrow:u2:tutorial', BEST='unarrow:u2:best', SAVE='unarrow:v3:round', STATS='unarrow:v3:stats', SOUND='unarrow:v3:sound';
@@ -33,7 +33,7 @@ export function mountUnarrow(){
   function soundLabel(){$('sound').textContent=`Sound: ${sound?'on':'off'}`;$('sound').setAttribute('aria-pressed',String(sound));}
   function updateStats(){const s=stats();$('stats').textContent=`${s.clears} clears · ${s.perfect} perfect · Fastest ${s.fastest===null?'—':time(s.fastest)} · Average ${s.clears?time(s.total/s.clears):'—'}`;$('recent').textContent=s.recent.length?'Recent: '+s.recent.map(time).join(' · '):'No timed clears yet.';}
   function updateRecord(){const r=record()[puzzle.seed];$('record').textContent=!tutorial()&&Number.isFinite(r)?`Best ${time(r)}`:'';}
-  function render(){board.replaceChildren();board.setAttribute('viewBox',`-.48 -.48 ${puzzle.size-.04} ${puzzle.size-.04}`);root.dataset.version=puzzle.seed.startsWith('U6-')?'6':'legacy';
+  function render(){board.replaceChildren();board.setAttribute('viewBox',`-.48 -.48 ${puzzle.size-.04} ${puzzle.size-.04}`);root.dataset.version=puzzle.seed.startsWith('U7-')?'7':puzzle.seed.startsWith('U6-')?'6':'legacy';
     for(const a of active){const g=svg('g',{class:'unarrow-arrow',tabindex:'0',role:'button','aria-label':`Arrow ${a.id+1}, points ${a.direction[0]===1?'right':a.direction[0]===-1?'left':a.direction[1]===1?'down':'up'}`});g.append(svg('path',{class:'hit'}),svg('path',{class:'shaft'}),svg('path',{class:'head'}));shape(g,a.cells,a.direction);g.addEventListener('click',()=>fire(a,g));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fire(a,g);}});board.append(g);}
   }
   function showReady(yes){$('ready').hidden=!yes;board.style.visibility=yes?'hidden':'';board.inert=yes;}
