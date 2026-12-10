@@ -1,0 +1,1389 @@
+{
+  "description": "120 selected outputs from the final selection and difficulty lab; SHA-256 of JSON.stringify of arrows, metrics, connectivity.",
+  "reference": "Node.js 22.16.0",
+  "stats": {
+    "easy": {
+      "baseline": {
+        "n": 30,
+        "generated": 30,
+        "uniqueStructural": 30,
+        "medianMs": 1240.4531535,
+        "p95Ms": 1668.9173718499999,
+        "meanPairwise": 0.4083554376657824,
+        "minPairwise": 0.038461538461538436,
+        "meanNearest": 0.20384615384615382,
+        "meanMidConnectivity": 0.6166666666666667,
+        "meanLateConnectivity": 0.4333333333333334,
+        "fullyMid": 3,
+        "fullyLate": 2,
+        "meanUnlock": 2.575,
+        "normalizedUnlock": 0.23409090909090904,
+        "initialFree": 3.6333333333333333,
+        "depth": 4.966666666666667,
+        "depthRatio": 0.41388888888888875,
+        "meanDeep": 0.0421875,
+        "meanFD": 0.2,
+        "meanMidSearch": 3.128798608838537,
+        "normalizedMidSearch": 0.2607332174032113,
+        "meanMidCoverage": 0.4973958333333333,
+        "meanContact": 0.37529963135758587,
+        "meanForced": 0.07063802083333333,
+        "meanChoicesMid": 2.310258356452904,
+        "capped": 0,
+        "medianSelectionMs": null
+      },
+      "pool": {
+        "n": 30,
+        "generated": 30,
+        "uniqueStructural": 28,
+        "medianMs": 1082.9164194999998,
+        "p95Ms": 1371.4419739999998,
+        "meanPairwise": 0.3587533156498684,
+        "minPairwise": 0,
+        "meanNearest": 0.06474358974358974,
+        "meanMidConnectivity": 0.7055555555555556,
+        "meanLateConnectivity": 0.5000000000000001,
+        "fullyMid": 7,
+        "fullyLate": 0,
+        "meanUnlock": 2.677777777777778,
+        "normalizedUnlock": 0.24343434343434342,
+        "initialFree": 3.8666666666666667,
+        "depth": 4.866666666666666,
+        "depthRatio": 0.4055555555555554,
+        "meanDeep": 0.06979166666666667,
+        "meanFD": 0.20885416666666667,
+        "meanMidSearch": 3.226145318531142,
+        "normalizedMidSearch": 0.26884544321092835,
+        "meanMidCoverage": 0.5197916666666667,
+        "meanContact": 0.3920275476422468,
+        "meanForced": 0.08905436197916666,
+        "meanChoicesMid": 2.13498907678898,
+        "capped": 0,
+        "medianSelectionMs": null
+      },
+      "refined": {
+        "n": 30,
+        "generated": 30,
+        "uniqueStructural": 30,
+        "medianMs": 1109.9574885000002,
+        "p95Ms": 1408.2070080499998,
+        "meanPairwise": 0.41056587091069846,
+        "minPairwise": 0.15384615384615385,
+        "meanNearest": 0.14166666666666666,
+        "meanMidConnectivity": 0.3888888888888889,
+        "meanLateConnectivity": 0.35555555555555557,
+        "fullyMid": 0,
+        "fullyLate": 0,
+        "meanUnlock": 1.741666666666667,
+        "normalizedUnlock": 0.15833333333333333,
+        "initialFree": 4.4,
+        "depth": 4.266666666666667,
+        "depthRatio": 0.3555555555555557,
+        "meanDeep": 0.029166666666666667,
+        "meanFD": 0.16770833333333332,
+        "meanMidSearch": 2.5713661786327635,
+        "normalizedMidSearch": 0.2142805148860636,
+        "meanMidCoverage": 0.44375,
+        "meanContact": 0.3299198916396261,
+        "meanForced": 0.0333984375,
+        "meanChoicesMid": 2.7340028347982455,
+        "capped": 0,
+        "medianSelectionMs": 28.976412500000038
+      }
+    },
+    "medium": {
+      "baseline": {
+        "n": 30,
+        "generated": 30,
+        "uniqueStructural": 30,
+        "medianMs": 1533.910408,
+        "p95Ms": 2034.4099331,
+        "meanPairwise": 0.4319876647042328,
+        "minPairwise": 0.012195121951219523,
+        "meanNearest": 0.1296747967479675,
+        "meanMidConnectivity": 0.8740740740740743,
+        "meanLateConnectivity": 0.5933333333333335,
+        "fullyMid": 8,
+        "fullyLate": 3,
+        "meanUnlock": 5.4111111111111105,
+        "normalizedUnlock": 0.3183006535947712,
+        "initialFree": 3.5,
+        "depth": 8.466666666666667,
+        "depthRatio": 0.47037037037037044,
+        "meanDeep": 0.07233333333333336,
+        "meanFD": 0.21833333333333338,
+        "meanMidSearch": 5.700820035502426,
+        "normalizedMidSearch": 0.3167122241945792,
+        "meanMidCoverage": 0.48533333333333334,
+        "meanContact": 0.39531537002584455,
+        "meanForced": 0.19597284226190476,
+        "meanChoicesMid": 1.9712484025924677,
+        "capped": 0,
+        "medianSelectionMs": null
+      },
+      "pool": {
+        "n": 30,
+        "generated": 30,
+        "uniqueStructural": 27,
+        "medianMs": 1530.4599265,
+        "p95Ms": 1879.7238729,
+        "meanPairwise": 0.32932436220913924,
+        "minPairwise": 0,
+        "meanNearest": 0.06422764227642279,
+        "meanMidConnectivity": 0.9185185185185187,
+        "meanLateConnectivity": 0.5533333333333331,
+        "fullyMid": 16,
+        "fullyLate": 4,
+        "meanUnlock": 5.6833333333333345,
+        "normalizedUnlock": 0.33431372549019606,
+        "initialFree": 4.2,
+        "depth": 7.866666666666666,
+        "depthRatio": 0.4370370370370372,
+        "meanDeep": 0.06900000000000003,
+        "meanFD": 0.2166666666666667,
+        "meanMidSearch": 5.73864606602655,
+        "normalizedMidSearch": 0.3188136703348082,
+        "meanMidCoverage": 0.5446666666666666,
+        "meanContact": 0.4390911891100794,
+        "meanForced": 0.2072916666666667,
+        "meanChoicesMid": 1.6448686515589979,
+        "capped": 0,
+        "medianSelectionMs": null
+      },
+      "refined": {
+        "n": 30,
+        "generated": 30,
+        "uniqueStructural": 30,
+        "medianMs": 1575.103113,
+        "p95Ms": 1930.89338735,
+        "meanPairwise": 0.4109055228483314,
+        "minPairwise": 0.14634146341463417,
+        "meanNearest": 0.12804878048780496,
+        "meanMidConnectivity": 0.7777777777777781,
+        "meanLateConnectivity": 0.4933333333333334,
+        "fullyMid": 8,
+        "fullyLate": 3,
+        "meanUnlock": 4.9759259259259245,
+        "normalizedUnlock": 0.29270152505446617,
+        "initialFree": 4,
+        "depth": 8.233333333333333,
+        "depthRatio": 0.4574074074074075,
+        "meanDeep": 0.06566666666666669,
+        "meanFD": 0.20700000000000002,
+        "meanMidSearch": 5.5557242338541535,
+        "normalizedMidSearch": 0.3086513463252309,
+        "meanMidCoverage": 0.468,
+        "meanContact": 0.38854333754334996,
+        "meanForced": 0.1794968377976191,
+        "meanChoicesMid": 1.9409396208988512,
+        "capped": 0,
+        "medianSelectionMs": 35.5429079999999
+      }
+    },
+    "hard": {
+      "baseline": {
+        "n": 30,
+        "generated": 28,
+        "uniqueStructural": 28,
+        "medianMs": 2978.324533,
+        "p95Ms": 3465.3133519499997,
+        "meanPairwise": 0.41982758620689836,
+        "minPairwise": 0,
+        "meanNearest": 0.04702380952380951,
+        "meanMidConnectivity": 0.9904761904761904,
+        "meanLateConnectivity": 0.8333333333333334,
+        "fullyMid": 26,
+        "fullyLate": 8,
+        "meanUnlock": 11.036904761904763,
+        "normalizedUnlock": 0.4087742504409171,
+        "initialFree": 2.3333333333333335,
+        "depth": 16.7,
+        "depthRatio": 0.5964285714285713,
+        "meanDeep": 0.17806122448979586,
+        "meanFD": 0.1840136054421769,
+        "meanMidSearch": 9.408047734651385,
+        "normalizedMidSearch": 0.33600170480897806,
+        "meanMidCoverage": 0.5341836734693877,
+        "meanContact": 0.4608338836617215,
+        "meanForced": 0.32820366753472224,
+        "meanChoicesMid": 1.5460366371289453,
+        "capped": 0,
+        "medianSelectionMs": null
+      },
+      "pool": {
+        "n": 30,
+        "generated": 30,
+        "uniqueStructural": 24,
+        "medianMs": 3247.8114429999996,
+        "p95Ms": 3824.9116207499997,
+        "meanPairwise": 0.23300492610837403,
+        "minPairwise": 0,
+        "meanNearest": 0.015873015873015865,
+        "meanMidConnectivity": 0.9928571428571428,
+        "meanLateConnectivity": 0.9000000000000001,
+        "fullyMid": 27,
+        "fullyLate": 18,
+        "meanUnlock": 10.922619047619047,
+        "normalizedUnlock": 0.4045414462081129,
+        "initialFree": 2.9,
+        "depth": 16.533333333333335,
+        "depthRatio": 0.5904761904761905,
+        "meanDeep": 0.17670068027210883,
+        "meanFD": 0.1874149659863946,
+        "meanMidSearch": 9.058646633229868,
+        "normalizedMidSearch": 0.3235230940439238,
+        "meanMidCoverage": 0.5248299319727894,
+        "meanContact": 0.4699876928560734,
+        "meanForced": 0.33406304253472224,
+        "meanChoicesMid": 1.9764861923152224,
+        "capped": 0,
+        "medianSelectionMs": null
+      },
+      "refined": {
+        "n": 30,
+        "generated": 30,
+        "uniqueStructural": 29,
+        "medianMs": 3356.9022145,
+        "p95Ms": 3923.74307745,
+        "meanPairwise": 0.3438697318007673,
+        "minPairwise": 0,
+        "meanNearest": 0.029365079365079365,
+        "meanMidConnectivity": 1,
+        "meanLateConnectivity": 0.9761904761904763,
+        "fullyMid": 30,
+        "fullyLate": 25,
+        "meanUnlock": 11.171428571428574,
+        "normalizedUnlock": 0.41375661375661377,
+        "initialFree": 2.4,
+        "depth": 16.933333333333334,
+        "depthRatio": 0.6047619047619047,
+        "meanDeep": 0.1782312925170068,
+        "meanFD": 0.1860544217687075,
+        "meanMidSearch": 9.462728261995672,
+        "normalizedMidSearch": 0.33795458078555984,
+        "meanMidCoverage": 0.5326530612244899,
+        "meanContact": 0.4759484678870502,
+        "meanForced": 0.3384358723958333,
+        "meanChoicesMid": 1.7983090252943692,
+        "capped": 0,
+        "medianSelectionMs": 103.84839550000015
+      }
+    },
+    "evil": {
+      "refined": {
+        "n": 30,
+        "generated": 30,
+        "uniqueStructural": 30,
+        "medianMs": 5953.7009455,
+        "p95Ms": 7319.3717098499965,
+        "meanPairwise": 0.2147061221162471,
+        "minPairwise": 0.0035460992907800915,
+        "meanNearest": 0.019030732860520094,
+        "meanMidConnectivity": 1,
+        "meanLateConnectivity": 1,
+        "fullyMid": 30,
+        "fullyLate": 30,
+        "meanUnlock": 17.255555555555553,
+        "normalizedUnlock": 0.4208672086720867,
+        "initialFree": 2.533333333333333,
+        "depth": 24.533333333333335,
+        "depthRatio": 0.584126984126984,
+        "meanDeep": 0.18137860082304527,
+        "meanFD": 0.18004115226337447,
+        "meanMidSearch": 13.863418317824566,
+        "normalizedMidSearch": 0.33008138851963253,
+        "meanMidCoverage": 0.5311728395061729,
+        "meanContact": 0.4658236507490837,
+        "meanForced": 0.34517029879385963,
+        "meanChoicesMid": 2.1442654476817458,
+        "capped": 0,
+        "medianSelectionMs": 133.76343450000013
+      }
+    }
+  },
+  "catalogueStats": {
+    "easy": {
+      "n": 12,
+      "minDistance": 0.34615384615384615,
+      "meanDistance": 0.4239510489510491,
+      "origins": [
+        "smoke 400 71323",
+        "smoke 400 79242",
+        "smoke 400 87161",
+        "smoke 1200 79242",
+        "smoke 1200 95080",
+        "offline 226337025",
+        "offline 211648865",
+        "offline 217252615",
+        "offline 217274376",
+        "offline 232186086",
+        "smoke 1200 102999",
+        "offline 216607225"
+      ]
+    },
+    "medium": {
+      "n": 12,
+      "minDistance": 0.41463414634146345,
+      "meanDistance": 0.46101256467110135,
+      "origins": [
+        "smoke 400 71323",
+        "smoke 400 79242",
+        "offline 248307968",
+        "smoke 1200 95080",
+        "offline 232532786",
+        "offline 237918799",
+        "offline 244712557",
+        "offline 231242265",
+        "offline 237779430",
+        "smoke 1200 102999",
+        "offline 232405456",
+        "offline 242300685"
+      ]
+    },
+    "hard": {
+      "n": 12,
+      "minDistance": 0.125,
+      "meanDistance": 0.4457070707070707,
+      "origins": [
+        "U7 catalogue 0",
+        "U7 catalogue 2",
+        "U7 catalogue 1",
+        "smoke 400 87161",
+        "U7 catalogue 6",
+        "offline 218935704",
+        "U7 catalogue 4",
+        "U7 catalogue 7",
+        "U7 catalogue 8",
+        "offline 222374048",
+        "offline 216898082",
+        "offline 230272135"
+      ]
+    }
+  },
+  "rows": [
+    {
+      "seed": "U8-E-98JN44",
+      "source": "generated",
+      "arrows": "0ee6aa24a33cba8d517084fc70a6a56bf3c856668984d8c835aa9cf8f38e2802",
+      "metrics": "37fb0279cbbc6f35448a3e6339b5460c235066e3d31098fa8a281cb5de2199f4",
+      "connectivity": "2c5427ef8f5661b54a68dcbce449b247e4c63f038eda6af5cc693cec06fc9615",
+      "referenceMs": 970.708553
+    },
+    {
+      "seed": "U8-E-996H8N",
+      "source": "generated",
+      "arrows": "7e0a57504ad5d72c2d6608b48b108e0376ed9b641b9f0481c894accdbc05c32b",
+      "metrics": "1605e88ab2cae6e987d336f785e7ad54f3145e247e2edde82b0586a5ec140cb9",
+      "connectivity": "40af22e6fcaa887804a939f967b5533dbed26c87c849dce585e2c88e61ba8dae",
+      "referenceMs": 1113.85446
+    },
+    {
+      "seed": "U8-E-9A8JGM",
+      "source": "generated",
+      "arrows": "f59a8606ae15c23001a75a6b1b4b3e1ece0e09d77487cd6fc4d72810fa49618e",
+      "metrics": "8cba70ad595765e212714ab8e82b8494f40176421ea22611790e8d4e18144ef9",
+      "connectivity": "32ed4d5e74e0ddbd564f9d92e033965b126c245d627b481814f57cf4d98d9ca8",
+      "referenceMs": 1035.0579109999999
+    },
+    {
+      "seed": "U8-E-9BCDQT",
+      "source": "generated",
+      "arrows": "82baadedebbf618e80dca70df4639a85d08f2f800fe27de90fda97aa6a1a0a98",
+      "metrics": "1b9e732599583e0c64babf26befe8cadd298315ca9a4c04f70f233d4f9d639f2",
+      "connectivity": "3db71639ef7f0ce12b6cb09aba9db3f5dac30b7dec685c0c52469d4c0c407299",
+      "referenceMs": 1320.525795
+    },
+    {
+      "seed": "U8-E-9S4JFF",
+      "source": "generated",
+      "arrows": "4cf3d9bae23183ddb2592db14a7698cdd736821e30d0a18eed201b8b8f289864",
+      "metrics": "c1d2d19a9bb12229c15928d63eac06917a0652b99230a8c5c09b1b0ed998bab1",
+      "connectivity": "9a23c7aef0fe430e9090c938e53cedf70a0c224c333da212797c577bf906845c",
+      "referenceMs": 1114.61294
+    },
+    {
+      "seed": "U8-E-A3BZQ7",
+      "source": "generated",
+      "arrows": "5030c712127e647228ffa69910beb2b69791ed2bddacd44ac9b799b4df598ed2",
+      "metrics": "dc302aadc2e00db0eda033616e3cf5376ac41c430e0f38a8b4cb8d1244c16781",
+      "connectivity": "db0a600a7e688681357fcbcf30ee79fc0fea9c9310954bf68f0f5ad810caac16",
+      "referenceMs": 1335.2890140000002
+    },
+    {
+      "seed": "U8-E-A3CH5D",
+      "source": "generated",
+      "arrows": "5771b992f7656f32c894ed99dc656f1cf8b6f1d398bdd0c4af56795a5dfb14cd",
+      "metrics": "4bf5a367f89398888ca7f2192f34c2531bdb70c61408d8efe748e84eb97be7ea",
+      "connectivity": "08b4500b2118a5e2c50d9adce83afc6ac1ee94e4e52e7f0f531b662e94c435d4",
+      "referenceMs": 886.7498340000001
+    },
+    {
+      "seed": "U8-E-A56QK5",
+      "source": "generated",
+      "arrows": "6a5574a00fd491c4d819845418b0a3589a74e9ee759b1e68352ce02f47dd48b1",
+      "metrics": "1f7144e0157587064fe73afe9c62c66c06c567586e7324c27a10937a1521a0a0",
+      "connectivity": "04a30fde1018897fe3ca5faec738afb970d487f5124bf0003891d6d79d4ac909",
+      "referenceMs": 1577.1307779999997
+    },
+    {
+      "seed": "U8-E-A58FG9",
+      "source": "generated",
+      "arrows": "4e41c58ecc478089d0571c361b12cb2959668dd64353161ec4f24ac6afdc68e4",
+      "metrics": "80e27d59d924fc489d38af91e265e6798b4ae1be0eebcc74294c59dbe188bc6c",
+      "connectivity": "837e646592c91895ca69979bf9af1a37a146073d8e0410a7903c382b85170c9e",
+      "referenceMs": 1016.9356370000002
+    },
+    {
+      "seed": "U8-E-A5T8VT",
+      "source": "generated",
+      "arrows": "b63a80eecb43d8ea4f4cc1e71d43505a8561566bc8abb41e5c6d5a37a77af21b",
+      "metrics": "8e879af4ceb42c9826a517b41bc179e0d58c105f3738adfc3b760a6894f45a91",
+      "connectivity": "45a4b385a4e80ed9bb73423cfa6880249bc616e80a97b5d1330d624bc7f74e46",
+      "referenceMs": 1317.105769
+    },
+    {
+      "seed": "U8-E-A61AZE",
+      "source": "generated",
+      "arrows": "6b87189690fc95166321ee37c251ec004c14ba57fc1fb8e555eb4940d1feb379",
+      "metrics": "f3cdf79ce9edd6f05b3fc4d2ca8a12cd39caa42c9fb445e124f35938467900c4",
+      "connectivity": "9549ad30458c9c7154927ac78bcf4cf58d23b9a57cda690f14da6f71d4873ed1",
+      "referenceMs": 1334.290394
+    },
+    {
+      "seed": "U8-E-A8EBEM",
+      "source": "generated",
+      "arrows": "d1533978500e2115c66faf49227bbe48afe2d459c18d7ee335106792c68b811d",
+      "metrics": "ec0abd5c2f0820a27f050a01fc72754e4b0744945990550a7a1b83ebf6768851",
+      "connectivity": "7df966942b1ea51e97f73e1efe1454d10e23f701490812bc65a1c1760bd4095a",
+      "referenceMs": 1266.707371
+    },
+    {
+      "seed": "U8-E-A8QKN8",
+      "source": "generated",
+      "arrows": "1e48e153999094630771f08b055254c29b762e2fafc93e08de2305f161a61936",
+      "metrics": "9f9ad4ab42a818a949b14e7237e4ae629256291601bc47c1b880e0a24ead8943",
+      "connectivity": "a9515a0de2c1beea6e78397396368588357d3101bcb7633e3f9897e916dd11e9",
+      "referenceMs": 1202.733408
+    },
+    {
+      "seed": "U8-E-AA5ZJ0",
+      "source": "generated",
+      "arrows": "dd3f31a797e7f08eddeee7c7347d43e15857ab8e53376073c9f3b531cdba9c82",
+      "metrics": "cccf8fa874972fe1ff27f663b8a8fc4ed86b678258a1f83a3326157079d978b0",
+      "connectivity": "a35d0e0cd4cbf1c8d5d3f539c8d8194f3419eb2b678198bb897bbc9528b364e5",
+      "referenceMs": 1106.0605170000003
+    },
+    {
+      "seed": "U8-E-AC0N59",
+      "source": "generated",
+      "arrows": "13c8954a1d6283d68e070e9bf44374c37bfcf27f6ec6ee55886fc01c34d0adf3",
+      "metrics": "887e621bcd20c9c58c3b2973b6fc4fb7e095204b42abecd12a8695ab9eae5c8f",
+      "connectivity": "00d74a7e55f8f606cd5a0299d5c49127ea5616eb39c4b749062036942c2c6a3e",
+      "referenceMs": 890.218274
+    },
+    {
+      "seed": "U8-E-AGVSAJ",
+      "source": "generated",
+      "arrows": "07465d8fefd0cdd681051c51e172f3cb4d012331004b824e6ac121b9c7d9a926",
+      "metrics": "59f8ac47effb94ad05e7d30d251f9f36773de2a214724307cb04337c6e44f51b",
+      "connectivity": "bf369cb566bd50e484debf45065a9f3294fb75bd333b9a4e88da0145ebd05baf",
+      "referenceMs": 1124.7230249999998
+    },
+    {
+      "seed": "U8-E-AHJE7B",
+      "source": "generated",
+      "arrows": "a5ac23df5c134559872b849626bc914cdf0679b8ee48b49d4678e3a5a48dbfe9",
+      "metrics": "006dda9909ad93fee6c4fcc6005794dac4142d08df6efebb6b648c9bb6ca63a3",
+      "connectivity": "6dfe66c1eeed2e68dfb533afd462fc5ddf86d2a3e2eec738f554c9e07fbc6d91",
+      "referenceMs": 1195.379852
+    },
+    {
+      "seed": "U8-E-AJ16YV",
+      "source": "generated",
+      "arrows": "e79cf5e4c2b59b68ca1fa98a635b0e8d65e5819d604de6553cb3fe3a262d57c7",
+      "metrics": "24dda49a23f7ecf4e064e88ee9879d6d9eab4a151cb055a52e6007fcb7de07e7",
+      "connectivity": "c46cb121e6ed806d172d92d2044c527c2ca48cb62450f26106db1eac35233fde",
+      "referenceMs": 1089.0262699999998
+    },
+    {
+      "seed": "U8-E-AJ3FSA",
+      "source": "generated",
+      "arrows": "6fee85ad0324ab78892eac94204254ef4b023febed19662d581077985ef01afc",
+      "metrics": "78b6330a88dff78124e7bc3d230177a321b97784984ebdaa650fe208018bef60",
+      "connectivity": "74385e74564848f6566b19e9b7e5d5bdd8d070f63650b07b1f95bc717c0dbc36",
+      "referenceMs": 1045.4486769999999
+    },
+    {
+      "seed": "U8-E-ANAG1G",
+      "source": "generated",
+      "arrows": "bbbda619b05ade8ae3a0c71702d0f1db308adcc70dabc1f9aaa2b0088ebe7749",
+      "metrics": "c98221cd9b3a597e10674da577acac703af8f0f30a56c0abbac6947e0bb70a3d",
+      "connectivity": "b44ddd58fe1e496f9497b4079df859b171bc976cd6dc545a0a21d07b09fff64b",
+      "referenceMs": 1077.7323840000001
+    },
+    {
+      "seed": "U8-E-APDZRS",
+      "source": "generated",
+      "arrows": "c8fea0145d63f942586b9301ead7b808789a16cc608f3aad20ca04a6f68a2ce6",
+      "metrics": "fea39480c586795bea7e12bdf7027ae89222763cb7bbc477ae3a1fb8429f8fbd",
+      "connectivity": "f24de585b9e09a99c3aecb2055ca4a0bc992c29ff905da5213085095608fd75b",
+      "referenceMs": 1018.6346789999998
+    },
+    {
+      "seed": "U8-E-ASE2FQ",
+      "source": "generated",
+      "arrows": "65efe6367e4f0211b4ef83965b982b3b17ee65336ce84d60cf5f27331ea1eb04",
+      "metrics": "0e04b54b6a416b22d1d3100eb4d0077017866d9f7a69fff70236b369ba3cd672",
+      "connectivity": "7d0b3fb63c180ed7c907d04b017337a568c8105f0ce99a38e91be3d40d5d5333",
+      "referenceMs": 979.8479329999999
+    },
+    {
+      "seed": "U8-E-ASS9PY",
+      "source": "generated",
+      "arrows": "a9eb64f20c4accfece7d3168ea6e671ee2caad2b55b3818e0f09a15129d9d95a",
+      "metrics": "7eccefbbf019914a5651b90a5d4097409d40c21bbf3a0999c61b94d3cc03c023",
+      "connectivity": "f064917290e3a9dcfbf34e60b62471a97a4ad99b360612a54602829dba2d9c28",
+      "referenceMs": 1467.867185
+    },
+    {
+      "seed": "U8-E-AWW4VR",
+      "source": "generated",
+      "arrows": "b2b68be8639460a2ebfbce044f892c95d59770368eaf4a9a1b0be5c115183ef8",
+      "metrics": "480c39b944a09842aae249e4f47f2d58e7d0858fa6298c3b76d2a8b3bbc2069f",
+      "connectivity": "44b614bd6127de4233e608e0378cb61ff0ceba542bed08aa0bd572356dfecf72",
+      "referenceMs": 1118.899804
+    },
+    {
+      "seed": "U8-E-B1D4NY",
+      "source": "generated",
+      "arrows": "27800526cd4a57ec5bc0d5f659aa119f8bf2167948e801d42084b663e585e599",
+      "metrics": "7df442d631360766e615510940ed6269dd9d6ec4b3ce8d9556f500eec3e5411e",
+      "connectivity": "3e9e2bb5ba86721131bea4c193d6b20e9682ce66578bde1ca3f76b6a4808ea12",
+      "referenceMs": 1181.6251209999998
+    },
+    {
+      "seed": "U8-E-B40RDP",
+      "source": "generated",
+      "arrows": "bd3b9fdaaf744e0de160a8e8519784066608513aafab04aefee87e3d4f75e606",
+      "metrics": "01eac7ce4e480587f282377fdbdd49472cb8be73b23b8ce93222ff5d858e68da",
+      "connectivity": "c6b4b9f4edfce78dfda9aadf26732d50aa777611c22dbf90765b21d2346b9cd8",
+      "referenceMs": 987.5128770000001
+    },
+    {
+      "seed": "U8-E-B69DYG",
+      "source": "generated",
+      "arrows": "b7a0f4d7ce958ab5fb28830e2c0007ea4042d7cab6e8cc763049b916d57d8f6f",
+      "metrics": "37bc72ca575a291ac254e061167b5024cc2175a0df80602b0790dcd132c958cd",
+      "connectivity": "ec86ca8fdd798ab0abba61affc2c577331487b0731b6ab9c212bf5fd97c28d63",
+      "referenceMs": 1050.871566
+    },
+    {
+      "seed": "U8-E-B9ZY7V",
+      "source": "generated",
+      "arrows": "a7827fc4ed604f83dd2733853e0dccb2ac57f2d420bfb71aeb0f043f20a0fa94",
+      "metrics": "fccc3e2ab9491f5faede8afdc770a1655362a3228e11eacfdbfa50eecf296f71",
+      "connectivity": "cbac82c0d0342294a0e5ccc2711514eb8765105667a4fe3dd96b524b2c41ae39",
+      "referenceMs": 1056.836261
+    },
+    {
+      "seed": "U8-E-BB4YN0",
+      "source": "generated",
+      "arrows": "3c99663a3d0dc6bb92c5122471d93f32992f11a772716a8a6f581da640395ca2",
+      "metrics": "1540c7c4f16ca8b7ebe8662977f7470920e75682f9527f26ce8b90b5dde0408d",
+      "connectivity": "0796e842af3e47cf79fa900508a8264c8b6388e97256a1da548e751af5e5e3c5",
+      "referenceMs": 1164.3455270000002
+    },
+    {
+      "seed": "U8-E-BGGW28",
+      "source": "generated",
+      "arrows": "94071166b41428287b2fc1d03cdccf536e3a601ca0ab06ab0e9698615a3a12e8",
+      "metrics": "5ffb1592d50542c56b0e51e8cd831756ec3ea2ea8320849db7b3879affe08eb4",
+      "connectivity": "65243cfc10b92c27358e8e51b121178edf4fcc15ef8f7f69dc922cc18d3048ad",
+      "referenceMs": 1028.845932
+    },
+    {
+      "seed": "U8-H-98JN44",
+      "source": "generated",
+      "arrows": "b204bb37a79d22ec2ec01c3189d0319ae0f35cf710c6a22f7ad9a834f641d5f8",
+      "metrics": "145cce8159928dc6ae204eae4f2abccd65d067b36f6b42b66048dbdc9ecfef4d",
+      "connectivity": "7198f9f030fc312da111fcc148dd13e9942edf6ea3f4761b91734ee49f923a73",
+      "referenceMs": 3259.2619769999997
+    },
+    {
+      "seed": "U8-H-996H8N",
+      "source": "generated",
+      "arrows": "7e0d8b73a102aba6c15f8b0472963f1ad45e9e1d079f14886e33659393f1098c",
+      "metrics": "1fad58615d8008b083b36cd997f8497d753e980e6d0c5273c6f383274e5f6893",
+      "connectivity": "86fa13c037d6f5b073aec39c954e3e660c3e114c2c945e360f4d8c1a9b53f678",
+      "referenceMs": 3944.8579320000003
+    },
+    {
+      "seed": "U8-H-9A8JGM",
+      "source": "generated",
+      "arrows": "1e1e69712e8d2fff8b406d0a451a61b34fa3d3a91928732089c052209b03a4d4",
+      "metrics": "7aa47f99c6c45af274ad9e8c655211679fbfa84a0c9846510ec54a68d9e23cdc",
+      "connectivity": "6a5bfe629722f294a49b6b70fe1507cd02417110755814b5a91db59f06f874a4",
+      "referenceMs": 3398.477692
+    },
+    {
+      "seed": "U8-H-9BCDQT",
+      "source": "generated",
+      "arrows": "3405b506a9ea54d171dae37535e2b40ffe261d8b77d80479c37b3f5509b3a6a1",
+      "metrics": "f5bf32bdf1660f333e5c7371bfc25206f0260b95a8291612ceb67fdf5543abcc",
+      "connectivity": "edd526e819da1fe330ae460093c1a17d6c6cd7db13e3f4cf5b94e91bf8a0f20c",
+      "referenceMs": 2988.250648
+    },
+    {
+      "seed": "U8-H-9S4JFF",
+      "source": "generated",
+      "arrows": "9e0249bba0bbd1e301ef2e942d152abb31ebba4b5aa4761495074d599c320813",
+      "metrics": "8a00ce64538f98e067d3c96d0d19554a5402170cfa11d59a67faf8e5a1372d36",
+      "connectivity": "297d6dfa4b3705d69d8ffd595c8f67125c154c16380b56d84b14608a1d952c54",
+      "referenceMs": 4262.148104999999
+    },
+    {
+      "seed": "U8-H-A3BZQ7",
+      "source": "generated",
+      "arrows": "55daad605a26efa00b7e36785bca12445997619ac90e4675b59c4296bfc04701",
+      "metrics": "24fb4a9e690a7ea26ddd53deed458e05d7944679e7b3925261eb3dac102d5e6e",
+      "connectivity": "c20ccf2dad7c7f5a10800a86e14b42a8b63e5f766d0641af0d753118eb214334",
+      "referenceMs": 3712.4967350000006
+    },
+    {
+      "seed": "U8-H-A3CH5D",
+      "source": "generated",
+      "arrows": "9f01978583a9140b463fed462655fc9b2a497cb10e44d5da8842d8f81fbae6fc",
+      "metrics": "44e74c2f2b0819ef80d546ce39fc3f9dd4b2ad7a240bcba811619376b2c6e912",
+      "connectivity": "fbb8942ea037719ddea956c377025c064dcde57355bc7125fe60851e22824bea",
+      "referenceMs": 3353.5610599999995
+    },
+    {
+      "seed": "U8-H-A56QK5",
+      "source": "generated",
+      "arrows": "679d72f489f04a24bddb616068bf479229a676957dd7183485e560058bc310d9",
+      "metrics": "df60d716aaa3b55b423ca80b554047e85486ed2f990564ccceac6fcef5340b24",
+      "connectivity": "c55eb9970e269677b17b8bfe30ec9baae3a7ef4052cc57b0524270bcf432a466",
+      "referenceMs": 3722.285909
+    },
+    {
+      "seed": "U8-H-A58FG9",
+      "source": "generated",
+      "arrows": "5dc09e9f480bc9119bd5ce9110b70c187cf922f181e4091d829da8a89803c751",
+      "metrics": "19148af77fcfc43a923a4ee3f30d3a60c1b11c39cb24a87f50770db913195ac0",
+      "connectivity": "31a2e02b3899502b0f8be613615e10338f7db16ffdd271a3982c78d62e83fdd4",
+      "referenceMs": 3455.6657739999996
+    },
+    {
+      "seed": "U8-H-A5T8VT",
+      "source": "generated",
+      "arrows": "2e98baeeeac9a47ea38b04b1156e0a95743571dbc706bc15e0924d57af8ac986",
+      "metrics": "b3991211d8141bf045fb742ae42dd75b022b44ca6e0d7c68aacab0a72ae23218",
+      "connectivity": "64e48ce9ebfd1e20649ddfb5011b2908c55e1c503e793d99b807dc7b4aeb273c",
+      "referenceMs": 3175.256635
+    },
+    {
+      "seed": "U8-H-A61AZE",
+      "source": "generated",
+      "arrows": "1d13cdd44846fcaccda4b436b67639cc6ccd355d5ec2f0036af0da414b0963ba",
+      "metrics": "1ca09295c78e6151b8c82b1d7921ac85eeaa4590df6b954b8cdca5ff82e03ba6",
+      "connectivity": "b364d16c3a212715b2073b0730ed174910c59ec3a77a15128ae06ca1745bd822",
+      "referenceMs": 3267.755935
+    },
+    {
+      "seed": "U8-H-A8EBEM",
+      "source": "generated",
+      "arrows": "649e228b93a2e61e5830d8a4773f24b4d5ab42afdf9d9a67982f93eeacf052e5",
+      "metrics": "38b70eeef793c8ae76029c90c74fa35ae58a24e16b25a1a603e52845fc3cf032",
+      "connectivity": "70d164998b3d92031e6a7de657ccfca8485e2c417fb3c5dc8f308a7d440104c7",
+      "referenceMs": 3668.975713
+    },
+    {
+      "seed": "U8-H-A8QKN8",
+      "source": "generated",
+      "arrows": "5e2760cf2f45656da1155160bbd308c81026d970ff62243e36af0f6895becbc0",
+      "metrics": "6256371f8a8288d24c44fdd1139d978349e7798faf4a76b7bbf2c7b35c464059",
+      "connectivity": "c513c42e9b7a7700cab9b91ee0558dccfb4c1d81d04c73bdff95565f03b76536",
+      "referenceMs": 3388.3280029999996
+    },
+    {
+      "seed": "U8-H-AA5ZJ0",
+      "source": "generated",
+      "arrows": "fbf2a6bffb17e95975d4f8e97821a67aa98afdca577fcb34d518fc244ec67dc4",
+      "metrics": "6b3be24d03a4558293c71e071db6c8a4f7702acbc9cef2e12e0ec7580eb5530c",
+      "connectivity": "23052e5ae721afb0c1935ca3d56f9526929999eeab8288e7940621329bb1e6f9",
+      "referenceMs": 3353.164819
+    },
+    {
+      "seed": "U8-H-AC0N59",
+      "source": "generated",
+      "arrows": "9fa7a98069789ec6843e0800a5e67f9c46c3ccad1802dc45700a3592d4067528",
+      "metrics": "429ec5f73ab08dbe32144a5d9ef5379af3d560848b1521d1821a928cf0d6a7b5",
+      "connectivity": "f4e0f49ec1b8f795cfcdcc08cbe9c0844d56e4034e552427e3d487eed080d6e5",
+      "referenceMs": 3543.6905970000003
+    },
+    {
+      "seed": "U8-H-AGVSAJ",
+      "source": "generated",
+      "arrows": "cafce0572253af153168a21b1b48cd26e2cd877e57ab4d1c1e40130d25635c64",
+      "metrics": "2def91e15c4bfc6da329cefa705b0f09df36ae99ed5cdf150a6049da89938c41",
+      "connectivity": "a784bcf219f28ccce33f8866eabc6bfaf6ff8493621a2bc4913d9deab7b7031e",
+      "referenceMs": 3632.0917199999994
+    },
+    {
+      "seed": "U8-H-AHJE7B",
+      "source": "generated",
+      "arrows": "3f3cb01e3a6c723c72382d41a9e93fe61dc1421378400ec9244bddb76801011f",
+      "metrics": "e8487f140279ea4446ae3b66028b3d8a2da4422cd3073fc918169010149e32bb",
+      "connectivity": "11bce6e3b4878f5fff8f27c5e301f9571d680c6bb8ebc289bb980febd535f711",
+      "referenceMs": 1680.182921
+    },
+    {
+      "seed": "U8-H-AJ16YV",
+      "source": "generated",
+      "arrows": "bae8a0b4b7e390b8dcb84a96024c1ba1fd4c344e6e946d75fff7a1778bbd558d",
+      "metrics": "1eda6252f2e81b08348281c00330a6debd0f883c5cea8a313b02a57cf2b6756f",
+      "connectivity": "adf4c79776cd62d2468c843f54768fb1b1883ca07376820cb02813742a4435fc",
+      "referenceMs": 3360.243369
+    },
+    {
+      "seed": "U8-H-AJ3FSA",
+      "source": "generated",
+      "arrows": "af269f632cfcb374ff3cd81c05cee55770063d636f05cfcd261dd545e09527be",
+      "metrics": "b4811106c03c374a5d1cb697162cb44eff920bb34d6951f5539c708c042c2a43",
+      "connectivity": "b0567b437a03efe0aabc5915b692f556a4980a14977124b3ceb27fded4e6a9a8",
+      "referenceMs": 3493.6327929999998
+    },
+    {
+      "seed": "U8-H-ANAG1G",
+      "source": "generated",
+      "arrows": "d44d098951c121ff46c9ab499f5a9453a33280c5e04eb2eec0191cef63712124",
+      "metrics": "3c98bcf19ec59f82ac140358e2169bba6d65cfcc249652ec280cb9132df14102",
+      "connectivity": "467b543214f8e603fa803fa8e26ff64acc39b1f93ad252b0188048299797b7a2",
+      "referenceMs": 3628.1365360000004
+    },
+    {
+      "seed": "U8-H-APDZRS",
+      "source": "generated",
+      "arrows": "3c2eaeca8fc83a553361298b1221bfa18c97e0143fb8772e3d8fbf5facf9fbb1",
+      "metrics": "9f0638bcbc43bb867287976fed626028afc3a40709ab7242edf525e6bab6d23b",
+      "connectivity": "6a1822f8ebf20d2b073ad9ca6626e79d3114d7d82498bc933b86a58db1751146",
+      "referenceMs": 3325.8684000000003
+    },
+    {
+      "seed": "U8-H-ASE2FQ",
+      "source": "generated",
+      "arrows": "241f764624458849a40148e498f118364ca9b1ef992b9a8441d2e64828046435",
+      "metrics": "9ad454765323a23a219d9dc1d7d752cbb71ac8d9facc54f35f7b7f55f9d0ad7f",
+      "connectivity": "9aab13d25499ad9cd9bc0e0ffdf2ce719d1a215b1fe0226bac9dfbe7119d8b60",
+      "referenceMs": 3897.936033
+    },
+    {
+      "seed": "U8-H-ASS9PY",
+      "source": "generated",
+      "arrows": "4484d79801789a03bca9ec56ffa93d0475a6d286b29ac8f0da20417e8ff0d069",
+      "metrics": "5802e4385ed9f8b31acbc5644cd350f7186f9dba8d363a24feaaf0e611975826",
+      "connectivity": "49053523db9e362847936c47c999440f701db9cf05c2a9851a3595207ae0a5ec",
+      "referenceMs": 3127.9503200000004
+    },
+    {
+      "seed": "U8-H-AWW4VR",
+      "source": "generated",
+      "arrows": "ffb7cd535502513bf0dd8a010543820f5bc55c662fdbd8b957ea7ae5fdff1985",
+      "metrics": "6e8e39e11274d1a0982c8fe2efffa1c7f61c7f97cdeab6046e466f45b7661bb0",
+      "connectivity": "9531d26101112e5cdf6bdad8bac457e310535c2e525e22f4aeef2ae0a7ba7b73",
+      "referenceMs": 2672.203893
+    },
+    {
+      "seed": "U8-H-B1D4NY",
+      "source": "generated",
+      "arrows": "ab554b7ff209bed1161f969dc8d6dedffe3e0823782309c9b0b502debf5ecb49",
+      "metrics": "bfe30f4631d2940f0771aa0c71b042ff9a1069cf82aa5854cde2672a5dd0de70",
+      "connectivity": "0f811c6135fc62ece4fb85c36fae2aed8dfc6576c0e3f60237f0c471cdbe7453",
+      "referenceMs": 3517.2555719999996
+    },
+    {
+      "seed": "U8-H-B40RDP",
+      "source": "generated",
+      "arrows": "5bc0b5a2feb4ffe3ef78207a0311e8dd20625a15d4c7bcba37508d906c299d21",
+      "metrics": "230a8cf54af51e5906801fe9e59406da4ee8ca01cb8f00509672cb8ee7ca1a06",
+      "connectivity": "87f2d276f4041d97d2432abc6ebda0b316187586a3bf97067863c09cefa369e5",
+      "referenceMs": 3004.812294
+    },
+    {
+      "seed": "U8-H-B69DYG",
+      "source": "generated",
+      "arrows": "e9bcf1e5953cf63a7f2dc4bab33aafd773676c6aee691bdf7ec15ebc69c9daad",
+      "metrics": "bba879ed167a2aa3514b306a2242e2da82af1f3e1bac5dafdfaf964be2753529",
+      "connectivity": "49a99115897e3414893f82ca7c11ed0e357d44a3f8c38248852d5ffffd6a33b1",
+      "referenceMs": 3236.6889800000004
+    },
+    {
+      "seed": "U8-H-B9ZY7V",
+      "source": "generated",
+      "arrows": "91536904c069f5d3d69fd51acbdefd798bfe658a084a50e72a7453d057b1c117",
+      "metrics": "12f93dfc333590d75afd5598f623dbff66abed9a5f9b17e7eef7508ae447bb6f",
+      "connectivity": "c7e1bdceb3995213d27295586c69b0269532d956f2ba4a38e6199ce538b0b29a",
+      "referenceMs": 3292.839323
+    },
+    {
+      "seed": "U8-H-BB4YN0",
+      "source": "generated",
+      "arrows": "e8dc3f4e6266b7c68da377abde5cb2fcafa58c24ca5cb5db20b5f6d7e16d6df0",
+      "metrics": "d91e1a14b81e1f65e2b459645a826f0b99998fa4bad8f828c8acd7883f4ee109",
+      "connectivity": "4829f3fcd88a8c675cda2d6bb738708004e7bf34c9540c70683435ce655e1070",
+      "referenceMs": 3110.933641
+    },
+    {
+      "seed": "U8-H-BGGW28",
+      "source": "generated",
+      "arrows": "3937782c32e217ec1991b5f693956a0626d906532a72639533155e76c793c713",
+      "metrics": "6e2b53ba2fc46381e230cd61b029a09bc9d3e3b0807548005917751948b866be",
+      "connectivity": "5dd77c43e2c8659b816559daac29736a94de20cbc2b8123a2c241f6d4a0548b3",
+      "referenceMs": 2964.292471
+    },
+    {
+      "seed": "U8-M-98JN44",
+      "source": "generated",
+      "arrows": "f28256b0f7c8c0ebabece00e6d19e4695f3f74ffce6bc41e46008cc2a17ffaf3",
+      "metrics": "420060f967c8aab92efdc73054f79fac659a770674538060e1161135ac1aef24",
+      "connectivity": "49af0a76494ea74d59da5eadbc4337135ebc61eb48542b0d72032aef5ab4efc1",
+      "referenceMs": 1671.470225
+    },
+    {
+      "seed": "U8-M-996H8N",
+      "source": "generated",
+      "arrows": "29897212fcec7550d0b62b5223da3c0c3460ea3dfefa1b2cdc9f3451a5903798",
+      "metrics": "25767433d3db27339dd9abc88e1faa69aa0753e860d1ea0cd976a3d36d88425c",
+      "connectivity": "05bee5aa1fcd4e62b26a250060c3c958ce9f210e4704601da8fa6da1aa75d92f",
+      "referenceMs": 1830.874714
+    },
+    {
+      "seed": "U8-M-9A8JGM",
+      "source": "generated",
+      "arrows": "adf49217256d9e52637d0a83d9e294279aaad946eec2b0d4f10c59c5b0d51ebe",
+      "metrics": "864eac3268b13d24ccfb013f7b6c9077f945a98f65e791ef0b903900dafd1201",
+      "connectivity": "162d00c978bfd4b99b653e2fff6ef5376e292c1bb750c4d2ff4f43517a780715",
+      "referenceMs": 1636.884276
+    },
+    {
+      "seed": "U8-M-9BCDQT",
+      "source": "generated",
+      "arrows": "ecc611b78efd146c327109a58c698f42cacf5cb6a9f1b0af394904db2bd15f1b",
+      "metrics": "b49e5af85b706045631e0d493c54d8c80c2556beae3441a46afccbb6dc93c9ec",
+      "connectivity": "c810183f2ad448235e8caffca0f5ddae93eaf31d076b70f58de989a90e91a408",
+      "referenceMs": 1935.578966
+    },
+    {
+      "seed": "U8-M-9S4JFF",
+      "source": "generated",
+      "arrows": "4cacc312188c8839daf8eff9efe94e2b9153e2c83c6a135e8f5d8a62ad9cc52c",
+      "metrics": "77fc585fe23199e4901fb3026202ffb2bada157a110ce1282359eb6eb7761295",
+      "connectivity": "91869b2d2247bdb337ae11ccec6bea722f9105261f2a06ed4af35ef378361b97",
+      "referenceMs": 1364.9019950000002
+    },
+    {
+      "seed": "U8-M-A3BZQ7",
+      "source": "generated",
+      "arrows": "07213ac9073151e2bd50a0a3bf9c3361fdae8e5167546898d040bfd224b94d38",
+      "metrics": "018e6eb8434e45192877103899162a3506982503bb2c7f4335e770d35378843c",
+      "connectivity": "2241472197c1e527f42844d7474bafc46b221b8d483f1e2bf7da2bdd7c76af76",
+      "referenceMs": 1392.5006259999998
+    },
+    {
+      "seed": "U8-M-A3CH5D",
+      "source": "generated",
+      "arrows": "3d392491a238c640ea60fc862392e5e32c2978734dc33ce972f460e90de8a2f2",
+      "metrics": "27d49c5908c8ed023d7770ea8f30eda2062e79cb4005b228b460fdcc42fdfbdd",
+      "connectivity": "644d38303fc1a3d6b6b570ad1c8062ed50cb9032f5b591b0260f90195a60e93f",
+      "referenceMs": 1566.734449
+    },
+    {
+      "seed": "U8-M-A56QK5",
+      "source": "generated",
+      "arrows": "ab1bd616914d11f94c0e9d050e7936397f8416930122791d365c86605e22b74a",
+      "metrics": "9a8ce3fb1bef8e0b19091f49681359518364da0f4f60f72240dfb0a01e6fcce8",
+      "connectivity": "fc0d55b00a360677864cf0b47151e1af5ce6a7c89e296e34dce23e1793b4d436",
+      "referenceMs": 2137.9258680000003
+    },
+    {
+      "seed": "U8-M-A58FG9",
+      "source": "generated",
+      "arrows": "3a4a450e0abcab6c77fa0b54296007e9aa047f3e10c38a5e337e6f347dedb90b",
+      "metrics": "27b08a61a59b5c736614ffa3e6769ca04d22f399d20d70b00519f3c3d4bde067",
+      "connectivity": "f8a80544e0fd2282ee2db53fd1414cf747dcb9393776f898c908205f502129d9",
+      "referenceMs": 1470.7485380000003
+    },
+    {
+      "seed": "U8-M-A5T8VT",
+      "source": "generated",
+      "arrows": "05e689dbc9e8f04b1dd169f78fcdd91f4aeb5cf6025572ede3abe5f7766cd5c7",
+      "metrics": "b424ce45895842696f9326c93be1f57b527b7bf6ad0644a5204775dcc3876ea0",
+      "connectivity": "da42c310dda7eac693428186d9f13df91a29d5d0fcaab3b12274304592533e97",
+      "referenceMs": 1578.5631979999998
+    },
+    {
+      "seed": "U8-M-A61AZE",
+      "source": "generated",
+      "arrows": "c35f94aaa5d880407bcfd6821c492e1675a53e9106b19b5e92e7e7b1a6e750d8",
+      "metrics": "37a6cf299033524f35c726aba55a68de1d3d15fdfeacd2c36ed878826d783885",
+      "connectivity": "2269f1fc0e0c8a0fc2d064683a7af13c3a6af3df0a3aa99c3568ec847b426b7d",
+      "referenceMs": 1925.166569
+    },
+    {
+      "seed": "U8-M-A8EBEM",
+      "source": "generated",
+      "arrows": "36d0392d6a2e0da31d46fd8bbaf443e75a68ea25fcc920f6d15e120eb3c45757",
+      "metrics": "816b7323fd514485532372cb74ec1b340b10b400d57a86f008476656fcca981a",
+      "connectivity": "e35c908a552f21e500406b18ca10932777fa7f27b94b58685eec8d1e4d6e0ba9",
+      "referenceMs": 1679.639285
+    },
+    {
+      "seed": "U8-M-A8QKN8",
+      "source": "generated",
+      "arrows": "3107e82381d092bed1b5adf58286f0b6814e1455b26ebc0f7a2708faef9467b6",
+      "metrics": "6371c972bd1099b893cbff1f8bf9bd72833eef5170eec59603b9f22720372698",
+      "connectivity": "3b4fa6c8d0bea6ce2c4a52187df3e2a19472ed38e301651c5678a460a28bee9d",
+      "referenceMs": 1457.404011
+    },
+    {
+      "seed": "U8-M-AA5ZJ0",
+      "source": "generated",
+      "arrows": "bc25088941e53951db91ccc694a4cce1ba9e190577f6bc1f889cc69161bcaa72",
+      "metrics": "3f59621f1c14472c4a927303c27b3436a05f86fb19c3ecc4ad0e37199a3636bc",
+      "connectivity": "e8b5c4a4c0f45ea3907377025dc3b212127046212e3d599c0f61b2d8c47fb197",
+      "referenceMs": 1466.0368639999997
+    },
+    {
+      "seed": "U8-M-AC0N59",
+      "source": "generated",
+      "arrows": "ae08e0819107bb96c064cfeb915aa0484fde377d2fa336c5f5f70bf7227bbfdd",
+      "metrics": "18a500915968cee77ef1cedd6fbf7690524e5ecba3316cf45dd13f19ab7e4d35",
+      "connectivity": "15ed18a27b589ae4c6b06e23839199b78008fddc5b64b5c2ed4e572aaf7f5532",
+      "referenceMs": 1452.534393
+    },
+    {
+      "seed": "U8-M-AGVSAJ",
+      "source": "generated",
+      "arrows": "cd7b239de378342d1b73d405c48e43dd280a858cad2f40138a5bf63d99319100",
+      "metrics": "fa1b7218b06328a19d701f857d0e158008b60affd32bcb9dbbcd4747a681d84a",
+      "connectivity": "efab051a4340706566d9cdcc19d2e193f9065f36fd41f4e6ea7e0c43f89cae7b",
+      "referenceMs": 1581.367873
+    },
+    {
+      "seed": "U8-M-AHJE7B",
+      "source": "generated",
+      "arrows": "c03e2a47e8ac26d7b06b7aeacbdf617341ba07039cee1b04e7515d36ded02265",
+      "metrics": "907260761af0645d6f2cb9fb9fd51ca964f85fd1c48c24ab1ed87091c389edfb",
+      "connectivity": "fc405f228f9842045a1a022edc3b2bd390184339b6346de37c80d3557ecb238d",
+      "referenceMs": 1620.146412
+    },
+    {
+      "seed": "U8-M-AJ16YV",
+      "source": "generated",
+      "arrows": "aa140df83dc04f6e7c0477bf75778081ff1c5ea561d7b7f79fc3dedb26f233bd",
+      "metrics": "aa273b4e4dd9f7203533a3f57069acd4126ae7c57f5ca5456c190d2dbf88f7c3",
+      "connectivity": "17e173f1ce131b118a7107807869a85ec8b64080707b3c61bf56592b24ef4edd",
+      "referenceMs": 1529.715798
+    },
+    {
+      "seed": "U8-M-AJ3FSA",
+      "source": "generated",
+      "arrows": "d8cd4cbb689df7567fcceb4a79a82ebe70757ed33e49c20a5beb8651868cbd44",
+      "metrics": "b3a36dc1b674dba1b6e0c638317866065093ab79ce2d505b4e99aafb47543eae",
+      "connectivity": "419f963c6de3f0d00db0969ece03df134d86da1975c272db191d01b15949df75",
+      "referenceMs": 1503.625372
+    },
+    {
+      "seed": "U8-M-ANAG1G",
+      "source": "generated",
+      "arrows": "6bba1302366bff4f723e51c6fb74f3299fee978c01af550b2f161031574d7a40",
+      "metrics": "34506e5294de9ca8ae8740a0d44d84ea465c7d69bb01bbf5d01946039f3e4803",
+      "connectivity": "2ab94ca4ca22f5b41d10b7f3b94f5b09faca2274c8a7b28c9028234db1c028b9",
+      "referenceMs": 1547.402279
+    },
+    {
+      "seed": "U8-M-APDZRS",
+      "source": "generated",
+      "arrows": "ef1fda78f5ecea030cbefc5deeab851ee0b194a54e6790503f51199eea51273e",
+      "metrics": "31c500f5624bb7b53664d370ea8ea07596f94f5cfa29a4aa87c3e079fbd3b2fd",
+      "connectivity": "b1c0e8c5af6b907205266a3bc7b87eb645c1757ffa2c9299152ca562a8eacf66",
+      "referenceMs": 1635.098395
+    },
+    {
+      "seed": "U8-M-ASE2FQ",
+      "source": "generated",
+      "arrows": "ae4102008c98216f46c6e08d3be47ad3491e3bc679cf4c860439c9943415c8d2",
+      "metrics": "1c55f0c1d8e1651ba2155640b7ad8980322dd34a584e8dbdc87e4e59f86e56f5",
+      "connectivity": "1e0006235f6be1ba5716f02f515a75eded2e2a1472ced42ea66c3f6f70380c11",
+      "referenceMs": 1698.3615980000002
+    },
+    {
+      "seed": "U8-M-ASS9PY",
+      "source": "generated",
+      "arrows": "259c4ced74723b5e3752d66b28b627725989cbda66906d2120da14a63ac8c7f8",
+      "metrics": "c652977b87f941f37ad9f9d7e03e2d4c18539e34b2d87076082862380e206c1f",
+      "connectivity": "293c0bb6e443f59cb4f75745327860be132b1c305ba73f02e035f055acddc259",
+      "referenceMs": 1880.116975
+    },
+    {
+      "seed": "U8-M-AWW4VR",
+      "source": "generated",
+      "arrows": "8989f045357a8e30c5f76469994cd0c3933c1e2c26c13b675204b8b30901e6eb",
+      "metrics": "91bccc7060cc90064ae67489d302d98835e8212c4a0ccf73a29c3aba2b09fc4b",
+      "connectivity": "964d2283825c528930c3f13bb63ee0d12a17221ed00e09c1ffc7ad0ddf68e91c",
+      "referenceMs": 1480.0297489999998
+    },
+    {
+      "seed": "U8-M-B1D4NY",
+      "source": "generated",
+      "arrows": "760ae79a5ec363dddc8c7cfef3994f68590a0dbc35257e1646ea81cc5d53c20b",
+      "metrics": "4ff982d876ff4cb5232370446238f63b89d8c172619278a9dd5343551cfd65df",
+      "connectivity": "306856a3861c22b939ae87cf0c367a7af4a3aa94ea61d645bfc97647094acdbd",
+      "referenceMs": 1581.476249
+    },
+    {
+      "seed": "U8-M-B40RDP",
+      "source": "generated",
+      "arrows": "2c1af8d7345f653e8d8dc9e48751ab6e3a287f4cfcab3850a42575f129a42ad1",
+      "metrics": "9ad04170a98555faa73d0d9295d0488354fc260333d484fb6ff69d432aae0ca9",
+      "connectivity": "5d3a6688b3d6a958889bbbe6ecb91a4484ad659ff88c034446cedbc502f00e7c",
+      "referenceMs": 1531.580879
+    },
+    {
+      "seed": "U8-M-B69DYG",
+      "source": "generated",
+      "arrows": "11b6c6bbcfd49e3547ab2848e0ca3ab167ac7334be2ecadb6b06a9e07d076bff",
+      "metrics": "df5528da73e42f0f5058fbeaba3409da5a1d06f15cbd37a3107a7ff561cbb20f",
+      "connectivity": "271d6d175590682dd18acf1d8c03886661fc13857bf8c6dce604f119295e9370",
+      "referenceMs": 1487.654749
+    },
+    {
+      "seed": "U8-M-B9ZY7V",
+      "source": "generated",
+      "arrows": "92bfee95cd861e2afc8bf125fbd2ac8b9fcae5dcb319d4185800a17bdf9737f9",
+      "metrics": "a2e49a3d4c60fa7ee2b4e62ec9974e08d45a613856bbd959da058cf7a4d45174",
+      "connectivity": "2b22f5bb946451c614b2e0c73ddf10335c0018c81dec77193cfe34218d6e8e41",
+      "referenceMs": 1474.772885
+    },
+    {
+      "seed": "U8-M-BB4YN0",
+      "source": "generated",
+      "arrows": "6881e63273ad53f09b4f778c36f9b84d19e9e63b77b7b79faf92d60ba4e5a757",
+      "metrics": "233964873131484c7616155599569f275252ea076a4edd9110ec639b60a78d01",
+      "connectivity": "1225956c91ddd398250cf205f3e23e2e5c1d390d0f6d94890e9e0acba31da5f8",
+      "referenceMs": 1571.643028
+    },
+    {
+      "seed": "U8-M-BGGW28",
+      "source": "generated",
+      "arrows": "055b7c2940f068d155e929480dc323573e83fbeda35d0f120bb0a1d077a9be8f",
+      "metrics": "4ac7db823af3f8952ebaa673d5e173aa3237f8da9381affd317901cd58cc351a",
+      "connectivity": "2bcf835b66d1f2644669cc17b3524632532431f0fe64d698a14857b415ae74b5",
+      "referenceMs": 1657.371152
+    },
+    {
+      "seed": "U8-X-36TXJT",
+      "source": "generated",
+      "arrows": "3f85e34f15dc9ebeaf3b52301d77f5c8ed4f85b853f103a5c9e10b80ba746221",
+      "metrics": "fec185c1d6ff3ade4f77e3aa485ffa929de6e38ba8cdcdf58b6c87a51789e657",
+      "connectivity": "bec983b09a85f8a30350e3d33250433378bd31b33263f288d8f086da3c55a8b3",
+      "referenceMs": 5230.911599999999
+    },
+    {
+      "seed": "U8-X-37E1TG",
+      "source": "generated",
+      "arrows": "94e3e8ec2c5a3f965ac495b77bbef7047ffc9a33e4405b116470f8f1dfac8f0c",
+      "metrics": "a110426aae5fdddfcf7f8046d43e23179e2daff1326359acea90328be932a30f",
+      "connectivity": "fd0aa792a11268a98df7107aac993c34e784f996dcc1f00dfd80f1dad7a90152",
+      "referenceMs": 5412.753139000001
+    },
+    {
+      "seed": "U8-X-3D9QD9",
+      "source": "generated",
+      "arrows": "ea55601ec453e200ecc1fa1562fefcf50070005f9e7caa17a639cae207cfa346",
+      "metrics": "cd5b4415bd36effa195686c4b46d9317d8897efb713c36da176a71bf87cab1ed",
+      "connectivity": "fd08fb3bbe0dcbbf74883e2c0064fc33f7bd395b829d77aabdfc19e1cba35729",
+      "referenceMs": 5826.712104
+    },
+    {
+      "seed": "U8-X-3G0GWR",
+      "source": "generated",
+      "arrows": "285b8c2b3bbcee534f4782059ac62be45b5358673cae813c2659a6c5ee663456",
+      "metrics": "7b8927321abcf208bf9128cba221f0f1e2412b087dcfc5a18af6dee7dc32d424",
+      "connectivity": "783b1c8bd3ddc96049d9f15ee0aae7b03147ef07ef4febc695e7cc0f5d7229b4",
+      "referenceMs": 5351.699034
+    },
+    {
+      "seed": "U8-X-3J6T13",
+      "source": "generated",
+      "arrows": "b3a2fb1b90af2bcac9d031dfb005b58a02c4e7d22fb98206589424e27af697fe",
+      "metrics": "36c4502a09c9685cf15d528ab4103cc24af1c6f3c84f259dba9b468a3cefb3cb",
+      "connectivity": "b3e52dbd096adaa5b6e19ab5e0a074bc9b9f5a7714df73b311734e0b22647d9f",
+      "referenceMs": 5733.57827
+    },
+    {
+      "seed": "U8-X-3MH60W",
+      "source": "generated",
+      "arrows": "7ac6222ec8f8993b435bfee555322581fbc9ba4106bd41363b3b1edb0321e8ff",
+      "metrics": "076568c8cbf32dc35a0e502346569ca2b34969a4fa355e8d43819a7025bedb83",
+      "connectivity": "24967a660dc3677a2b8b6ace4fbf7757444a1ced7d846c55fd3c5cfed2d16b95",
+      "referenceMs": 7855.917675000001
+    },
+    {
+      "seed": "U8-X-3YR8KC",
+      "source": "generated",
+      "arrows": "09989dd3db944c5842a6db132f6adbebd5a02d742dfdc986e927e814797b3177",
+      "metrics": "1f06a3ed9c7c911df5e04aa631cbf7a54fc4bf54223a3fe72028cab69102c5b4",
+      "connectivity": "77b3d3bcdc1579222d8f208057523c81cc27f29f303542d14fc352ae8fedb298",
+      "referenceMs": 5207.1678489999995
+    },
+    {
+      "seed": "U8-X-3Z3VMQ",
+      "source": "generated",
+      "arrows": "78485a62024b3b518d8b95f8ef96dadc65384f0b0a9e40eab4419c4f7212704a",
+      "metrics": "6c2cbcf0afc99169fb7e4cd3c6e499f580bef886d9a3e0884e3b89ef018056f6",
+      "connectivity": "08fdef65d6e004096840189b159be160eb1233ee194d2918dd72c86afcf15f17",
+      "referenceMs": 5995.427526
+    },
+    {
+      "seed": "U8-X-43TYNW",
+      "source": "generated",
+      "arrows": "0398b3814ca45c13dd94ef5f9a5084b4d141501af100f0f475401c109ecaa6ff",
+      "metrics": "6dbc9bf31ca87a02a5a9bed41bfc2a3dc6352294e4036867997b020598ba7451",
+      "connectivity": "98929d7ec944007436e3eee0a1267bce23501dcfb65444286981e6cf9837b115",
+      "referenceMs": 6663.5933079999995
+    },
+    {
+      "seed": "U8-X-45VT55",
+      "source": "generated",
+      "arrows": "6b4086e4890f4b5d203f3b91d637c0e3a5a6a70877aac9c811a6618071199230",
+      "metrics": "5f449b75a9b4c0e449310c243d5bf61ca7efdc723deee01268c370140b7a0371",
+      "connectivity": "f04ba40294143188d62bedfc5c905bc11f6c594438c027dcac2b88a5d6819f42",
+      "referenceMs": 6608.1928179999995
+    },
+    {
+      "seed": "U8-X-46YRT1",
+      "source": "generated",
+      "arrows": "6a92f57fdfe8a504caf52944d11e93c3d504792151ce640a827a2c1fdaabf834",
+      "metrics": "a86839752b7def18a561a1d83c8799ad0555d0538602af813b63f3a2a7cdb598",
+      "connectivity": "e7c9d8e7b14173e1a411271854bd7f13769fe34a5427b8b08ec7e83744c0de70",
+      "referenceMs": 6066.906247999999
+    },
+    {
+      "seed": "U8-X-4DNGSG",
+      "source": "generated",
+      "arrows": "33d8aa273e84ed5d6a28a7985e7dcfc75695ed6ec99c6cf863b99b9f2a35bf59",
+      "metrics": "2ae7ef91da154c9d049808e28703359bd0b6e8a194feac21fd2631382e2d8d2b",
+      "connectivity": "d5862c35d4c32bef18e07cebf37dd5ce30e79a16a3b50bda23d474e3ae30bf6b",
+      "referenceMs": 6370.53358
+    },
+    {
+      "seed": "U8-X-4MNKMK",
+      "source": "generated",
+      "arrows": "76d7ba19b79bd6678d14d2d65ccaac628feab60478504365fea11a58ba2a9582",
+      "metrics": "e1e39d7816376b1f187cff50af4420e9139fbbcf5c3476b44aa87e1658a037cc",
+      "connectivity": "48ee0b7ef3fdc293425a5ba4c6a8bb7e3519f17b8ad65b386c12bd817e1eee5a",
+      "referenceMs": 5534.819090999999
+    },
+    {
+      "seed": "U8-X-4RVW7D",
+      "source": "generated",
+      "arrows": "a271a24c5fa217c838e3ec7b4753c7235be4720fee7726c9f0f73cc984753a3b",
+      "metrics": "b5b9260fbf1bf81f73ed7967ece115f06c4e4ea3a2ad3ed1ca801a8a11754593",
+      "connectivity": "fe857aaa7e0f54ae528b47b834c0e4d40471b4b6b3f4d98d2bfa4e7be10dd8e2",
+      "referenceMs": 5961.921347
+    },
+    {
+      "seed": "U8-X-4V61WG",
+      "source": "generated",
+      "arrows": "8b3bd098ba7353118a65138602246107a357d3a56e119e97aa1eaf67f689fddf",
+      "metrics": "f2bba35b2308d3f8cb780e01aa3370b844ffeb18de468c78754784cc87b0fd69",
+      "connectivity": "e24ee4b4c39895e8ca72cbdb3aabdf6c0ba8e98b455d5254ff6c504fe9f31065",
+      "referenceMs": 3680.624813
+    },
+    {
+      "seed": "U8-X-4VKBFQ",
+      "source": "generated",
+      "arrows": "3f4f64ccb86cdb28c238d1f08eeed42dc26cee34ae7a59d8dd13eba34315e170",
+      "metrics": "c9c884a63261805a60b4ab27a2408f299fb5ec1b59de2446cd1b81c8bd86b144",
+      "connectivity": "bb201b9bfc92d9f0a815ee67e35bdbddfce2a4e8ca92fbe90d7637a4545ec1db",
+      "referenceMs": 6036.864133000001
+    },
+    {
+      "seed": "U8-X-4XAWGE",
+      "source": "generated",
+      "arrows": "7e3366959b70e2a70f0f28fe6ca258b038647f8f2e271877ca8513550970d166",
+      "metrics": "ffb055fff01c1abe969594365115f068fdb76638ad89049a449e5ba05d0874cb",
+      "connectivity": "1c30f46b8564bd38962afee0081f59e59c73817f76bde9389431982f87308544",
+      "referenceMs": 5902.773691
+    },
+    {
+      "seed": "U8-X-4ZT0A2",
+      "source": "generated",
+      "arrows": "861e6ce6894381457953911d199f9c979a10223aaaacdbde3cb5a7a335ee5650",
+      "metrics": "6a9c16cca97296584b1906462bf20613df4b9408afcd92eade2f3d27a0c8779d",
+      "connectivity": "fa77acb3fce37d6ef9db3dc955b6b081ead4c3af487f2da113c341a9ba6ac3f5",
+      "referenceMs": 5960.577423999999
+    },
+    {
+      "seed": "U8-X-54WE57",
+      "source": "generated",
+      "arrows": "b857f1e8d50619d8a9f13f8be918a73a4e29ebcb7fa2d825d8dbd534572203e2",
+      "metrics": "76c03f5b8bd40be5da8aedafc423307facc70f32b04b6670f635700abf321f86",
+      "connectivity": "4cbb0f39834134f41909ca9c19d051ddda9e752c714dd40c671fc58e62400396",
+      "referenceMs": 5921.46644
+    },
+    {
+      "seed": "U8-X-55BM5R",
+      "source": "generated",
+      "arrows": "02d16300ef3ef64869177a07932ded3ac435ecdec20b2981f998a197462da1a3",
+      "metrics": "3e825596c54721bfafe1b016f6c8406d759c9801e6d523b49062f57fa3e60e56",
+      "connectivity": "0476f6e9b40dfe1c198f2ad792b378a1b18f081bccb57dbc19a6df3e31aca5de",
+      "referenceMs": 5696.631594
+    },
+    {
+      "seed": "U8-X-568SBN",
+      "source": "generated",
+      "arrows": "3d388282d19e6e47fabb0b9071bed52663e58aba36b6638560a543b80b8bf896",
+      "metrics": "26aba968c7c14b8a4705cbef5865a671e5b7da7de7e9f65960d7e9bc2e1ea7e7",
+      "connectivity": "6ab49af8e24706a1fa0ee1dfcdd0c3ec561a0094215c83311d806609fa93c6cc",
+      "referenceMs": 6045.469374
+    },
+    {
+      "seed": "U8-X-56G5DR",
+      "source": "generated",
+      "arrows": "66be8663b03068be4a0505f1a21156611f249165e3d6dcdd718744bb220e9321",
+      "metrics": "511b972d26d245d49efaab1c5f470e7f78ac307dd49938b96f2f4916fc7bf384",
+      "connectivity": "905dc010f2c19deefad0f97e72b2e7923e12c9b49510003b2c8f1642609243ee",
+      "referenceMs": 6088.629766000001
+    },
+    {
+      "seed": "U8-X-5937H5",
+      "source": "generated",
+      "arrows": "60e17932f672f707dab7bfcd535a595ada6c87b3b2f6548ed8bad28c352559e4",
+      "metrics": "f48b51f1a98b4d1153a6693cbdd59a404aa160ac41071a7d17fee67fce2360a8",
+      "connectivity": "8aef6269d11500d265d0cbca392c93d1db820b481a3693703128bae076e39e09",
+      "referenceMs": 5529.038482
+    },
+    {
+      "seed": "U8-X-5GE8ND",
+      "source": "generated",
+      "arrows": "ae4cbd21f953f52a67c20e56f10ae3864836cdde402ef33dded093eca91999a4",
+      "metrics": "3f463d3e184a88bf35817c1970cc6847c2f72f6bd9ab9542986701be9c115205",
+      "connectivity": "b16e59e270f459c8875878c0d6387b9ec79cd00c25f2ea38237d1a7c7bf24818",
+      "referenceMs": 5849.239881
+    },
+    {
+      "seed": "U8-X-5K5YX3",
+      "source": "generated",
+      "arrows": "5a3b48d49b377a6c033c2b8b07a8f09d17225e874feca78bd4423a43b89ada7b",
+      "metrics": "5048788abf6220fdf02e1219bdff67e5a618c7f6ec8fb5bc06fff08d2e290ef2",
+      "connectivity": "104b0508479efb258a63a89196f8fa722adbdfd5ed12d0a839ad7513edd6d327",
+      "referenceMs": 6028.419979
+    },
+    {
+      "seed": "U8-X-5M66QD",
+      "source": "generated",
+      "arrows": "40ba0fe488fc46ef02f7d07fdd3845de9cb51f7a04ee449d8ca674df031e0f05",
+      "metrics": "7fa651550099ccaaa2cfeed1aa888e93b403d9f0fe457147b4652d3606da5add",
+      "connectivity": "a52b96fcd1a6dd0f1d024ff45e4b7ad0a3f88facc14093116fb287d21fb56dc6",
+      "referenceMs": 6064.299257999999
+    },
+    {
+      "seed": "U8-X-5QAJYB",
+      "source": "generated",
+      "arrows": "8dbf59589099dd082d6b7af33116acf78612a8ef9a3a777aaa5577841acf3684",
+      "metrics": "2e869d6cdae651e1efe2368ecbdbc6a2d2715225ef8c1b650e6d099ed8a0a2d5",
+      "connectivity": "d7e40d94dda4ed829fa0f4693dc4a24de95b8b39250e50e4e6a9cdc07dd2bf8e",
+      "referenceMs": 5946.824467
+    },
+    {
+      "seed": "U8-X-5RM6RQ",
+      "source": "generated",
+      "arrows": "1413e54021e9a7b9f3d69fe95b03c0e007c883cd0475a70275aac90f87e30153",
+      "metrics": "61f3e5b54e9dbefce88107ba6350649a40dfd14a46444579e3165dbe8585d558",
+      "connectivity": "35c6b47ca75a4f39e37e8f9867652189ddcddd626738798b2257cdc694df3a25",
+      "referenceMs": 7940.440259
+    },
+    {
+      "seed": "U8-X-5V7GAF",
+      "source": "generated",
+      "arrows": "683073345ee543b9ceda3e13a5ccf61b74d530df829f403d24c039ca6176c7c6",
+      "metrics": "6315044bde9d668c58d4d0f68a16937b7e862a5b49f2666629dea1aec4152b21",
+      "connectivity": "86b8afe39f58620b34ed2b1ee100e14b947779dcf61f279ff591621688b4267c",
+      "referenceMs": 5460.10505
+    },
+    {
+      "seed": "U8-X-5V9FBG",
+      "source": "generated",
+      "arrows": "4f1b5d205b2d81cebed10c04f9c8e98ed7b41194688d103360b282d5cebb7a3b",
+      "metrics": "301aa658a779a5c479e913cd3f95ded07f6adf2011bda8e9da1b8a4325dd8b95",
+      "connectivity": "3c777197ffe80a4e1e0028501018d131d5fd50ad4ecaf91e46791adf3b898aae",
+      "referenceMs": 6238.3253970000005
+    }
+  ],
+  "catalogueHashes": {
+    "easy": [
+      "64de9eb49e32323eb3832a30946feee0bc122b71cf5b1f50085560488ac2237e",
+      "3fc590b90831fcb1495880fc81037fea7cfec7ac73a487086dbaa8c2ab1d66f7",
+      "38203c626aae93b06729f5a5b8b355684ed5659efa65c354d52902daa84d981a",
+      "41bb80d98c381725c3e37246eabf0f3d1845ef851b9a747c7ce06e81dee02b76",
+      "b0d082ecad7cc145f9e88cc7b54a8a023078a403367b2a038a3dc5eef5d2acc2",
+      "2878630803fb63c5f04309ba5fa08277daa89edf67c3c63120f177a01f2a5ca8",
+      "4ca6628ba79a1ecfa4f8f2f1287ed722845437474bae746fc9b968e3d5a24953",
+      "6fadc4d7c148b1a94a8026a790309004fd1b524ce8cff4c3ff45cd3c95064663",
+      "589f8fbf34bcf8a8954c196d119faa97f7487f6238ecb963e7d5607c5a45eb08",
+      "6709eedd77af43dbd4d8317b6917d5a431836bb4e5d5add62b3303cab9534d5c",
+      "1d06559eb7334b19c6a6969453d565a461f3cee829718313ff9e65110fecd457",
+      "cb5110f69123f36e16c419be351bcf5466022ab222b2236d296c9f1d9f5e90c2"
+    ],
+    "medium": [
+      "aefc1ccbc619421d82511059f0ca964afbbdf416e20886f4af905c1011800bd5",
+      "c1e0875daf027e48ce473fab61ef900c3bcdd0719c20e88ed5ede2036f900df3",
+      "34b58b362c8c2a6ffca2583ad3f373345ac732cef8bb93336f073599aa782eba",
+      "fecf292141f66ddfc8298cf99f655701094a54bde7a5e37ca7b983c86faf3e22",
+      "97abc8a612184cbbca141a7b155feed57eb10058d8fa356c2df597bf80ad1cfb",
+      "8f8d5264c6d4769312a67878881675105fe5965a05af380fdbcbbb5e2469cea3",
+      "a89a4ab38ea61efe949e214f364dea868fb0da49ad69630c8aec1f0c238ed4c4",
+      "7ebfdbd1f8a89d2a998325cd13d78f110c2170d6674295ac300d46e29e1c276d",
+      "28e237710e021a4dfcf40e42cd86067a3fe650d212f49a2ab421b495a3d76eb0",
+      "650f3a1140fc40dd0d2bb71f920e3075ffffd3c726cbcf3367af3bba6cbe9c3a",
+      "c67f480bb932829ce390f360181f53500b980eb77011966258c42b882b7516ab",
+      "844db2f51c94d6f770a871c57b894354bd88d7e9fdda87137fc01cd68bbbc7a1"
+    ],
+    "hard": [
+      "28c62576a1d22e227d3f232816b479ca661eb20e7d97d04fedbf2c9190061dd1",
+      "fce74adfe0d455f7bef8eaf90e9b34c389f48eed09d945909fab9b31f2068ec0",
+      "f5a466b04214c51984f6292dd6b70a23ec085b33db1e46cf2d61b5511475c162",
+      "055738b468f266d30081cb435781e8b199e34695a4a761fd4432422624f782a9",
+      "d3983a87156722dbd072da4cf6117aac9439da02f142b0a0d02b2698fd4b52e5",
+      "3642182963c7b99c30299b032c0ebcb1912b179b4d94e45ac90cf0ab0bb176a2",
+      "01663d220a6a5a6392f503ac369a5c4dbbda6c269f4455257d39fb12384d2f2f",
+      "6a0b041c2e42a6c53c623d24a5af1b8371d19a3b084394eab73966ef62fc270a",
+      "d7021abfc7bf252155e44ce10cd5210f33469ff413a094e90d0dc7d937fbbe64",
+      "66025f7e41139a9e6894cd756470d3649e12aa01c4398a0fe8627fb84994f307",
+      "e8aa6941b5c01a73ed12f90770f9519f493e1c4cd486700f92c90bfd5e257898",
+      "1b2df1c2e470fd419e895aef11d0005df289be5db102233ae5adbefec8697eae"
+    ],
+    "evil": [
+      "a1c0f4792e8d06ef43d675f4df095629cdcfd193854f8e2c0ee0547d0ccc3448",
+      "d6f172f28c0489377170ec370575922d7ea01fa08b445b53751a030df8ae6942",
+      "b533cce8be70e0d7d754aa49e7e7af6b17f13513f7463586854c376cdab188ef",
+      "940f4755b9d782c2163c1999effc936f0ee4a701cd61230583dbb71266b32e65",
+      "aa4876641e3b0b3d66220e95c6310fdbdab248018941bb469ba3ec48c514d47e",
+      "e1331d70f5deaa65a0ac24107fb979e38f7cb5366f267ad41e18c6e3c16748e2",
+      "b3523db2f852da2746e3d0427c175d5660d39db5ef592bc060e16fbbfb42cfbe",
+      "f70e9702582af95a843215e55be8a1d9503e614a06e52ec29e2b274c10dbcc18",
+      "7a9de39e384a3b27808af27618010684a0a0a5c0792f47d1e2dc4b556857f00e",
+      "f4f05b862c1ae41315db87fc73bd045026ca115221b292a850b2633100412b29",
+      "8d4896d4f96f0560b5fa46c6985a7f8c19a80ab7f929d459c112cfeb979df9b0",
+      "0632acf38046d8f8114158c7f8c79f989f7d11db8d5f9996e8899a999c6ef556",
+      "8f4fa595759b4d042117ac977b81ab5bde1abe057de982ecdd274fc98b5299e1",
+      "65d50415456901e38c6a8558e409dc3014655ad48a714b04f104b118ec642e48",
+      "18076432185c9d2251007ce02246d4fd9cef138559920abd6e2cb8e0716dbb7f",
+      "581e35ea7d68baa91161b01f26740b7141435aeb5c624e3b7b7138bc2a3ae435",
+      "3b9f7a1bb769683f79a90083a81e4cf4a7e59f3c379f2b327486ab3f2071dc2a",
+      "d9b2d5f0d34f748cea86169ad0d223d9509d4a86617e95ffc3e9d1be2f066e97"
+    ]
+  }
+}

@@ -1,0 +1,2 @@
+export function variants(arrows,n=18){const A=n*n;return Array.from({length:8},(_,s)=>{const set=new Set();const pos=([x,y])=>{if(s&4)x=n-1-x;for(let k=0;k<(s&3);k++)[x,y]=[n-1-y,x];return y*n+x;};for(const a of arrows)for(let i=1;i<a.cells.length;i++){const x=pos(a.cells[i-1]),y=pos(a.cells[i]);set.add(Math.min(x,y)*A+Math.max(x,y));}return set;});}
+export function distance(a,b){let d=1;for(const v of b){let same=0;for(const e of a[0])if(v.has(e))same++;d=Math.min(d,1-same/Math.max(a[0].size,v.size));}return d;}
