@@ -1,0 +1,281 @@
+:root {
+  --bg: #ffffff;
+  --ink: #000000;
+  --line: #d8d8d8;
+  --soft: #f5f5f5;
+  --muted: #6b6b6b;
+  --danger: #b00020;
+  --hint: #4b4b4b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+
+body {
+  min-height: 100dvh;
+  display: grid;
+  place-items: start center;
+  padding: 20px 14px 32px;
+}
+
+button,
+code {
+  font: inherit;
+}
+
+.app {
+  width: min(100%, 760px);
+}
+
+.topbar {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(34px, 8vw, 56px);
+  line-height: 0.92;
+  letter-spacing: -0.06em;
+}
+
+.seedbox {
+  text-align: right;
+}
+
+.seedlabel,
+.label {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.seedbox code {
+  display: inline-block;
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+  border-radius: 999px;
+  background: var(--soft);
+  font-size: 14px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.stat {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: var(--soft);
+}
+
+.stat strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 22px;
+  letter-spacing: -0.04em;
+}
+
+.board-shell {
+  margin-bottom: 16px;
+}
+
+.board {
+  position: relative;
+  width: min(100%, 640px, calc(100dvh - 250px));
+  aspect-ratio: 1;
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: manipulation;
+}
+
+.arrow {
+  color: var(--ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.arrow .hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 0.90;
+  pointer-events: stroke;
+}
+
+.arrow .shaft {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.14;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.arrow .head {
+  fill: currentColor;
+}
+
+.arrow.bad {
+  color: var(--danger);
+}
+
+.arrow.hint {
+  color: var(--hint);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+.overlay-card {
+  width: min(100%, 340px);
+  padding: 28px 24px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--bg);
+}
+
+.overlay-kicker {
+  margin: 0 0 8px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 12px;
+}
+
+.overlay-card h2 {
+  margin: 0;
+  font-size: clamp(34px, 9vw, 50px);
+  letter-spacing: -0.06em;
+}
+
+.overlay-card p {
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+
+.overlay-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.button {
+  appearance: none;
+  border: 1px solid var(--ink);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 12px 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--soft);
+}
+
+.button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.button-dark {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.button-dark:hover {
+  background: #222222;
+}
+
+.help {
+  margin: 14px 0 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  min-height: 42px;
+}
+
+@media (max-width: 640px) {
+  body {
+    padding-inline: 12px;
+  }
+
+  .topbar {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  .seedbox {
+    text-align: left;
+  }
+
+  .stats,
+  .controls,
+  .overlay-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .board {
+    width: min(100%, calc(100dvh - 280px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto;
+  }
+}
