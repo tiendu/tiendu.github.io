@@ -45,7 +45,7 @@ export function mountUnarrow(){
       $('best').textContent=better&&!restored?'Personal best.':`Best: ${time(record()[puzzle.seed]??result)}`;
     }
     scoreText=`UNARROW #${displaySeed(puzzle.seed)}\n${time(result)} · ${puzzle.arrows.length} arrows · ${errors} mistakes`;
-    updateRecord();updateStats();save();status('All arrows cleared.');$('result').hidden=false;$('result-heading').focus({preventScroll:true});
+    updateRecord();updateStats();save();status('');$('result').hidden=false;$('result-heading').focus({preventScroll:true});
   }
   function drain(){
     const ready=readyJobs(queue,[...running.values()].map(j=>j.sweep));
