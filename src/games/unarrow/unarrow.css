@@ -201,3 +201,27 @@ body:has([data-unarrow]) > .page-content, .game-page:has([data-unarrow]) {
 .unarrow-result[data-ready]:not([hidden]) .unarrow-eyes { transform-box: fill-box; transform-origin: center; animation: unarrow-blink 4.6s infinite; }
 @keyframes unarrow-blink { 0%, 88%, 94%, 100% { opacity: 1; } 91% { opacity: .1; } }
 @media (prefers-reduced-motion: reduce) { .unarrow-result[data-ready]:not([hidden]) .unarrow-eyes { animation: none; } }
+
+/* U8 main menu and explicit gameplay states. Keep the board layout unchanged. */
+.unarrow-game:not([hidden]) { display: contents; }
+.unarrow[data-state="menu"] { display: block; width: min(100%, 480px); }
+.unarrow-nav [data-menu-back] { border: 0; padding: 4px 0; font-size: 11px; letter-spacing: .08em; }
+.unarrow-tagline { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
+.unarrow-levels { display: grid; gap: 8px; margin: 16px 0; }
+.unarrow-levels button, .unarrow-resume { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; padding: 14px; min-height: 58px; }
+.unarrow-levels strong, .unarrow-resume strong { font-size: 18px; letter-spacing: -.02em; }
+.unarrow-levels span, .unarrow-resume span { font-size: 12px; text-align: right; }
+.unarrow-levels [data-level-evil] { color: #fff; background: #000; }
+.unarrow-levels [data-level-evil]:hover { background: #333; }
+.unarrow-resume { margin-bottom: 16px; border-width: 2px !important; }
+.unarrow-how { margin-bottom: 12px; }
+.unarrow-stat-list p { display: grid; gap: 3px; border-bottom: 1px solid var(--rule); padding: 8px 0; margin: 0; }
+.unarrow-stat-list strong { color: #000; }
+.unarrow-menu [data-menu-status]:empty { display: none; }
+.unarrow [data-paused] button { margin-top: 12px; min-width: 120px; }
+.unarrow button:disabled { opacity: .5; cursor: default; }
+/* display:contents lets the gameplay children keep their landscape grid slots. */
+@media (orientation: landscape) and (max-height: 600px) and (min-width: 600px) {
+  .unarrow-game > .unarrow-actions { grid-column: 1; }
+}
+.unarrow[data-state="result"] .unarrow-game > .unarrow-actions { display: none; }

@@ -1,9 +1,45 @@
 ---
 import "./unarrow.css";
 ---
-<section class="unarrow" data-unarrow aria-label="Unarrow puzzle">
-  <header class="unarrow-nav"><a href="/games/">← GAMES</a><span class="unarrow-mode"><svg data-tutorial-mark hidden aria-hidden="true" viewBox="0 0 32 24"><path d="M3 19V4H20V19H29M24 14L29 19L24 24M9 9h.1M15 9h.1M9 13q3 3 6 0"/></svg><span data-mode>Loading…</span></span></header>
+<section class="unarrow" data-unarrow data-state="menu" aria-label="Unarrow puzzle">
+  <header class="unarrow-nav"><a href="/games/" data-games-link>← GAMES</a><button type="button" data-menu-back hidden>← MENU</button><span class="unarrow-mode"><svg data-tutorial-mark hidden aria-hidden="true" viewBox="0 0 32 24"><path d="M3 19V4H20V19H29M24 14L29 19L24 24M9 9h.1M15 9h.1M9 13q3 3 6 0"/></svg><span data-mode>MENU</span></span></header>
   <h1>UNARROW.</h1>
+  <section class="unarrow-menu" data-menu aria-label="Main menu">
+    <p class="unarrow-tagline">One arrow at a time.</p>
+    <button type="button" class="unarrow-resume" data-resume hidden><strong>Resume</strong><span data-resume-meta></span></button>
+    <details data-how class="unarrow-options unarrow-how">
+      <summary>How to play</summary>
+      <p>Tap an arrow to send it in the direction of its tip. Clear every arrow. If its path is blocked, you get a three-second penalty in a timed round.</p>
+      <p>The clock starts only when you press Start. You can pause or return to the menu at any time.</p>
+      <button type="button" data-tutorial>Try tutorial →</button>
+    </details>
+    <div class="unarrow-levels" aria-label="Choose difficulty">
+      <button type="button" data-level-easy><strong>Easy</strong><span>8 × 8 · 12 arrows</span></button>
+      <button type="button" data-level-medium><strong>Medium</strong><span>10 × 10 · 18 arrows</span></button>
+      <button type="button" data-level-hard><strong>Hard</strong><span>14 × 14 · 28 arrows</span></button>
+      <button type="button" data-level-evil><strong>Evil</strong><span>18 × 18 · 42 arrows</span></button>
+    </div>
+    <p class="unarrow-status" data-menu-status role="status"></p>
+    <details class="unarrow-options" data-open-panel>
+      <summary>Open seed</summary>
+      <form data-seed-form class="unarrow-seed-form">
+        <label>Open puzzle code or link <input data-seed-input maxlength="2048" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="U8-X-000000" /></label>
+        <button type="submit">Open</button>
+      </form>
+    </details>
+    <details class="unarrow-options"><summary>Statistics</summary>
+      <div class="unarrow-stat-list">
+        <p><strong>Easy</strong><span data-stat-easy></span></p>
+        <p><strong>Medium</strong><span data-stat-medium></span></p>
+        <p><strong>Hard</strong><span data-stat-hard></span></p>
+        <p><strong>Evil</strong><span data-stat-evil></span></p>
+        <p data-stat-legacy-row hidden><strong>Earlier / legacy rounds</strong><span data-stat-legacy></span></p>
+      </div>
+      <p>Scores stay on this device.</p>
+    </details>
+    <details class="unarrow-options"><summary>Settings</summary><button type="button" data-sound aria-pressed="false">Sound: off</button></details>
+  </section>
+  <div data-game hidden class="unarrow-game">
   <div class="unarrow-score">
     <strong data-time>00:00.00</strong>
     <div><span><b data-left>—</b> left</span><small><b data-errors>0</b> mistakes</small></div>
@@ -16,8 +52,13 @@ import "./unarrow.css";
         <path d="M9 65V10H89V65H68V28H29V46H50M43 39L50 46L43 53"/>
         <path class="unarrow-eyes" d="M41 17h.1M55 17h.1"/><path d="M46 22q2 2 4 0"/>
       </svg>
-      <h2>What a mess.</h2><p>Clear the board. Beat the clock.</p>
+      <h2>What a mess.</h2><p data-ready-meta>Clear the board. Beat the clock.</p>
+      <p data-replace-note hidden>Starting replaces your saved round.</p>
       <button type="button" class="unarrow-primary" data-start>Start →</button>
+    </section>
+    <section class="unarrow-result" data-paused hidden aria-label="Paused">
+      <h2>Paused.</h2><p>Your time is stopped.</p>
+      <button type="button" class="unarrow-primary" data-continue>Continue →</button>
     </section>
     <section class="unarrow-result" data-result hidden aria-label="Round result">
       <svg class="unarrow-mascot unarrow-mascot-clear" viewBox="0 0 112 76" aria-hidden="true">
@@ -49,25 +90,17 @@ import "./unarrow.css";
       <h2>Making a mess…</h2><p>One tangle coming up.</p>
     </section>
   </div>
-  <p class="unarrow-status" data-status role="status">Making a mess…</p>
+  <p class="unarrow-status" data-status role="status"></p>
   <div class="unarrow-seedbar">
     <button type="button" data-copy title="Copy puzzle code" aria-label="Copy puzzle code"><span data-seed>—</span> <span aria-hidden="true">⧉</span></button>
     <span data-record></span><button type="button" data-share>Share ↗</button>
   </div>
   <div class="unarrow-actions">
+    <button type="button" data-pause hidden>Pause</button>
     <button type="button" data-restart>↻ Restart</button>
     <button type="button" data-new>New →</button>
     <button type="button" data-skip hidden>Skip tutorial →</button>
   </div>
-  <details class="unarrow-options">
-    <summary>Options</summary>
-    <form data-seed-form class="unarrow-seed-form">
-      <label>Open puzzle code or link <input data-seed-input maxlength="2048" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="7-7K9M2X" /></label>
-      <button type="submit">Open</button>
-    </form>
-    <div class="unarrow-actions"><button type="button" data-tutorial>Tutorial</button><button type="button" data-sound aria-pressed="false">Sound: off</button></div>
-    <details class="unarrow-stats"><summary>Your stats</summary><p data-stats></p><p data-recent></p></details>
-    <p>Scores stay on this device.</p>
-  </details>
+  </div>
   <noscript>This game requires JavaScript.</noscript>
 </section>
