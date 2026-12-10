@@ -160,7 +160,7 @@ body:has([data-unarrow]) > .page-content, .game-page:has([data-unarrow]) {
 .unarrow-result-stats dd { margin: 0 0 3px; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .unarrow-result-stats div { display: flex; flex-direction: column-reverse; }
 .unarrow-result [data-next] { flex-basis: 100%; }
-.unarrow-speed { fill: none; stroke: currentColor; stroke-width: .075; stroke-linecap: round; pointer-events: none; }
+.unarrow-speed { fill: none; stroke: currentColor; stroke-width: .135; stroke-linecap: round; pointer-events: none; }
 .unarrow-loading { z-index: 2; }
 .unarrow[data-loading="true"]:has([data-result]:not([hidden])) .unarrow-board { aspect-ratio: 1; }
 .unarrow[data-loading="true"] [data-ready], .unarrow[data-loading="true"] [data-result] { visibility: hidden; }
@@ -177,3 +177,24 @@ body:has([data-unarrow]) > .page-content, .game-page:has([data-unarrow]) {
   .unarrow-loading .unarrow-coil-static { display: block; }
   .unarrow-result[data-fresh="true"]:not([hidden]) .unarrow-celebrate { animation: none; }
 }
+
+/* Cartoon physics, paper-and-ink artwork. Effects never capture input. */
+.unarrow-arrow .shaft, .unarrow-arrow .head { stroke-width: calc(.155px * var(--ink-pulse, 1)); }
+.unarrow:is([data-version="6"], [data-version="7"]) .unarrow-arrow .shaft,
+.unarrow:is([data-version="6"], [data-version="7"]) .unarrow-arrow .head { stroke-width: calc(.23px * var(--ink-pulse, 1)); }
+.unarrow-exit-ink { fill: none; stroke: #000; stroke-width: .13; stroke-linecap: round; pointer-events: none; }
+.unarrow-penalty { font-size: .62px; font-weight: 900; font-style: italic; stroke-width: .15; }
+.unarrow-progress::-webkit-progress-value { transition: width 140ms ease-out; }
+.unarrow-progress::-moz-progress-bar { transition: width 140ms ease-out; }
+.unarrow-result[data-fresh="true"]:not([hidden]) .unarrow-spark { transform-box: fill-box; transform-origin: center; animation: unarrow-spark 420ms ease-out both; }
+@keyframes unarrow-spark { 0% { opacity: 0; transform: scale(.5); } 45% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .unarrow-arrow { --ink-pulse: 1 !important; }
+  .unarrow-progress::-webkit-progress-value { transition: none; }
+  .unarrow-progress::-moz-progress-bar { transition: none; }
+  .unarrow-result[data-fresh="true"]:not([hidden]) .unarrow-spark { animation: none; }
+}
+
+.unarrow-result[data-ready]:not([hidden]) .unarrow-eyes { transform-box: fill-box; transform-origin: center; animation: unarrow-blink 4.6s infinite; }
+@keyframes unarrow-blink { 0%, 88%, 94%, 100% { opacity: 1; } 91% { opacity: .1; } }
+@media (prefers-reduced-motion: reduce) { .unarrow-result[data-ready]:not([hidden]) .unarrow-eyes { animation: none; } }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mountUnarrow } from '../client/main.mjs';
-import { buildPuzzle, solve } from '../puzzle-v7.mjs';
+import { buildPuzzle, solve, canEscape, occupancy } from '../puzzle-v7.mjs';
 
 const markup=readFileSync(new URL('../Game.astro',import.meta.url),'utf8');
 const selectors=new Set([...markup.matchAll(/\bdata-([\w-]+)(?=[\s=>])/g)].map(m=>`[data-${m[1]}]`));
@@ -25,16 +25,21 @@ class Element {
   click(){this.onclick?.();this.listeners.click?.();}
 }
 test('controller: tutorial, fair start, resume, concurrent exits, completed reload',()=>{
-  const store=new Map(),frames=[];let url='https://example.test/games/unarrow/',clock=1000,interval=0;const original=new Map();
+  const store=new Map(),frames=[];let url='https://example.test/games/unarrow/',clock=1000,interval=0,reduced=false;const original=new Map();
   const assign=(k,v)=>{if(!original.has(k))original.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{value:v,writable:true,configurable:true});};
   const setup=()=>{const nodes=new Map(),root=new Element();root.querySelector=s=>{if(!selectors.has(s))return null;if(!nodes.has(s))nodes.set(s,new Element());return nodes.get(s);};assign('document',{querySelector:()=>root,createElementNS:()=>new Element(),activeElement:null});mountUnarrow();return k=>root.querySelector(`[data-${k}]`);};
-  const flush=()=>{let rounds=0;while(frames.length){assert.ok(rounds++<1000);clock+=50;const batch=frames.splice(0);for(const f of batch)f(clock);}};
+  const step=(ms=50)=>{clock+=ms;const batch=frames.splice(0);for(const f of batch)f(clock);};
+  const flush=()=>{let rounds=0;while(frames.length){assert.ok(rounds++<1000);step();}};
   const fire=($,id)=>{const g=$('board').children.find(n=>n.attrs['aria-label']?.startsWith(`Arrow ${id+1},`));assert.ok(g,`missing arrow ${id}`);g.click();};
   try{
-    assign('localStorage',{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)});assign('location',{get href(){return url;}});assign('history',{replaceState:(_,__,v)=>{url=v;}});assign('matchMedia',()=>({matches:false}));assign('performance',{now:()=>clock});assign('requestAnimationFrame',fn=>{frames.push(fn);});assign('setInterval',()=>++interval);assign('clearInterval',()=>{});assign('navigator',{});
-    let $=setup();assert.equal($('left').textContent,'6');assert.equal($('progress').max,6);assert.equal($('progress').value,0);assert.equal($('tutorial-mark').hidden,false);assert.equal($('loading-panel').hidden,true);fire($,0);assert.equal($('errors').textContent,'1');assert.equal($('progress').value,0);for(const id of [1,4,3,5,2,0])fire($,id);flush();assert.equal($('result').hidden,false);assert.equal($('time').textContent,'—');assert.equal($('progress').value,6);assert.equal($('result-stats').hidden,true);assert.equal($('result-heading').textContent,'You got it!');
+    assign('localStorage',{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)});assign('location',{get href(){return url;}});assign('history',{replaceState:(_,__,v)=>{url=v;}});assign('matchMedia',()=>({get matches(){return reduced;}}));assign('performance',{now:()=>clock});assign('requestAnimationFrame',fn=>{frames.push(fn);});assign('setInterval',()=>++interval);assign('clearInterval',()=>{});assign('navigator',{});
+    let $=setup();assert.equal($('left').textContent,'6');assert.equal($('progress').max,6);assert.equal($('progress').value,0);assert.equal($('tutorial-mark').hidden,false);assert.equal($('loading-panel').hidden,true);fire($,0);assert.equal($('errors').textContent,'1');assert.equal($('progress').value,0);const blocked=$('board').children.find(n=>n.attrs['aria-label']?.startsWith('Arrow 1,'));step(100);assert.ok(blocked.querySelector('.unarrow-speed').attrs.d,'visible impact even on a short bump');fire($,1);assert.equal(blocked.querySelector('.unarrow-speed').attrs.d,'','successful shot cancels pending impact');const departing=$('board').children.find(n=>n.attrs['aria-label']?.startsWith('Arrow 2,'));step(50);assert.ok(departing.querySelector('.unarrow-speed').attrs.d,'visible launch feedback');for(const id of [4,3,5,2,0])fire($,id);flush();assert.equal($('result').hidden,false);assert.equal($('time').textContent,'—');assert.equal($('progress').value,6);assert.equal($('result-stats').hidden,true);assert.equal($('result-heading').textContent,'You got it!');
     $('next').click();assert.equal($('ready').hidden,false);assert.equal($('board').style.visibility,'hidden');assert.equal($('time').textContent,'00:00.00');assert.equal($('tutorial-mark').hidden,true);assert.equal($('progress').value,0);const p=buildPuzzle(new URL(url).searchParams.get('seed')),order=solve(p.arrows,p.size);
-    fire($,order[0]);assert.equal($('left').textContent,String(p.arrows.length));$('start').click();fire($,order[0]);assert.equal($('left').textContent,String(p.arrows.length-1));assert.equal($('progress').value,1);
+    fire($,order[0]);assert.equal($('left').textContent,String(p.arrows.length));$('start').click();
+    const bad=p.arrows.find(a=>!canEscape(a,occupancy(p.arrows,p.size),p.size));assert.ok(bad);const badGroup=$('board').children.find(n=>n.attrs['aria-label']?.startsWith(`Arrow ${bad.id+1},`)),hitPath=badGroup.querySelector('.hit').attrs.d;
+    fire($,bad.id);step(100);assert.equal(badGroup.querySelector('.hit').attrs.d,hitPath);const penalty=$('board').children.find(n=>n.classes.has('unarrow-penalty'));assert.ok(penalty.attrs.transform);assert.ok(badGroup.attrs.style.includes('--ink-pulse'));flush();assert.ok(!badGroup.attrs.style);assert.ok(!$('board').children.includes(penalty));
+    reduced=true;fire($,bad.id);step(50);assert.equal(badGroup.querySelector('.unarrow-speed').attrs.d,'');assert.equal(badGroup.querySelector('.hit').attrs.d,hitPath);assert.ok(!badGroup.attrs.style);flush();reduced=false;
+    $('restart').click();$('start').click();fire($,order[0]);assert.equal($('left').textContent,String(p.arrows.length-1));assert.equal($('progress').value,1);
     // Reload: accepted shots are committed, including in-flight animations.
     frames.length=0;$=setup();assert.equal($('left').textContent,String(p.arrows.length-1));assert.equal($('progress').value,1);assert.equal($('ready').hidden,true);
     for(const id of order.slice(1))fire($,id);flush();assert.equal($('result').hidden,false);assert.equal($('errors').textContent,'0');assert.equal($('result-heading').textContent,'Untangled!');assert.equal($('result-stats').hidden,false);assert.equal($('result-arrows').textContent,String(p.arrows.length));assert.equal($('result-errors').textContent,'0');assert.equal($('result-penalty').textContent,'+0s');assert.equal($('reaction').textContent,'Smooth operator.');assert.equal($('result').dataset.fresh,'true');assert.equal(JSON.parse(store.get('unarrow:v3:stats')).clears,1);
