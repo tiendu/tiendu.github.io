@@ -2,51 +2,72 @@
 import "./unarrow.css";
 ---
 <section class="unarrow" data-unarrow aria-label="Unarrow puzzle">
-  <header class="unarrow-nav"><a href="/games/">← GAMES</a><span data-mode>Loading…</span></header>
+  <header class="unarrow-nav"><a href="/games/">← GAMES</a><span class="unarrow-mode"><svg data-tutorial-mark hidden aria-hidden="true" viewBox="0 0 32 24"><path d="M3 19V4H20V19H29M24 14L29 19L24 24M9 9h.1M15 9h.1M9 13q3 3 6 0"/></svg><span data-mode>Loading…</span></span></header>
   <h1>UNARROW.</h1>
   <div class="unarrow-score">
     <strong data-time>00:00.00</strong>
     <div><span><b data-left>—</b> left</span><small><b data-errors>0</b> mistakes</small></div>
+    <progress class="unarrow-progress" data-progress aria-label="Arrows cleared" max="1" value="0"></progress>
   </div>
   <div class="unarrow-board">
     <svg data-board aria-label="Arrow puzzle board" viewBox="0 0 12 12"></svg>
     <section class="unarrow-result" data-ready hidden>
-      <h2>Ready?</h2><p>Clear the board. Beat the clock.</p>
+      <svg class="unarrow-mascot unarrow-mascot-ready" viewBox="0 0 100 76" aria-hidden="true">
+        <path d="M9 65V10H89V65H68V28H29V46H50M43 39L50 46L43 53"/>
+        <path d="M41 17h.1M55 17h.1M46 22q2 2 4 0"/>
+      </svg>
+      <h2>What a mess.</h2><p>Clear the board. Beat the clock.</p>
       <button type="button" class="unarrow-primary" data-start>Start →</button>
     </section>
     <section class="unarrow-result" data-result hidden aria-label="Round result">
-      <h2 tabindex="-1" data-result-heading>All clear.</h2>
-      <strong data-final>00:00.00</strong><p data-result-meta></p><p data-best></p>
+      <svg class="unarrow-mascot unarrow-mascot-clear" viewBox="0 0 112 76" aria-hidden="true">
+        <g class="unarrow-celebrate"><path d="M8 52Q25 22 43 44T79 36H103M94 29L103 36L94 43"/>
+          <path d="M44 25q3-5 6 0M56 25q3-5 6 0M50 31q3 4 6 0"/>
+          <path class="unarrow-spark" d="M15 13v12M9 19h12M91 53v12M85 59h12"/></g>
+      </svg>
+      <h2 tabindex="-1" data-result-heading>Untangled!</h2>
+      <strong data-final>00:00.00</strong><p data-reaction></p><p data-best></p>
+      <p data-result-meta hidden></p>
+      <dl class="unarrow-result-stats" data-result-stats>
+        <div><dt>Arrows</dt><dd data-result-arrows>—</dd></div>
+        <div><dt>Mistakes</dt><dd data-result-errors>—</dd></div>
+        <div><dt>Penalty</dt><dd data-result-penalty>—</dd></div>
+      </dl>
       <div class="unarrow-actions">
-        <button type="button" data-next class="unarrow-primary">Next puzzle →</button>
+        <button type="button" data-next class="unarrow-primary">Next mess →</button>
         <button type="button" data-replay>Replay</button>
         <button type="button" data-share-result>Share result</button>
       </div>
     </section>
+    <section class="unarrow-result unarrow-loading" data-loading-panel hidden aria-hidden="true">
+      <svg class="unarrow-mascot unarrow-coil" viewBox="0 0 112 112" aria-hidden="true">
+        <path class="unarrow-coil-track" d="M10 10H102V102H10V30H82V82H30V50H62V62"/>
+        <path class="unarrow-coil-ink" pathLength="100" d="M10 10H102V102H10V30H82V82H30V50H62V62"/>
+        <g class="unarrow-coil-tip"><path d="M-6 -5L0 0L-6 5"/><animateMotion data-coil-motion begin="indefinite" dur="2s" repeatCount="indefinite" rotate="auto" path="M10 10H102V102H10V30H82V82H30V50H62V62"/></g>
+        <path class="unarrow-coil-static" d="M57 56L62 62L67 56"/>
+      </svg>
+      <h2>Making a mess…</h2><p>One tangle coming up.</p>
+    </section>
   </div>
-  <p class="unarrow-status" data-status role="status">Loading puzzle…</p>
+  <p class="unarrow-status" data-status role="status">Making a mess…</p>
   <div class="unarrow-seedbar">
     <button type="button" data-copy title="Copy puzzle code" aria-label="Copy puzzle code"><span data-seed>—</span> <span aria-hidden="true">⧉</span></button>
     <span data-record></span><button type="button" data-share>Share ↗</button>
   </div>
   <div class="unarrow-actions">
     <button type="button" data-restart>↻ Restart</button>
-    <button type="button" data-daily>Daily</button>
     <button type="button" data-new>New →</button>
     <button type="button" data-skip hidden>Skip tutorial →</button>
   </div>
   <details class="unarrow-options">
     <summary>Options</summary>
     <form data-seed-form class="unarrow-seed-form">
-      <label>Open puzzle code or link <input data-seed-input maxlength="2048" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="6-7K9M2X" /></label>
+      <label>Open puzzle code or link <input data-seed-input maxlength="2048" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="7-7K9M2X" /></label>
       <button type="submit">Open</button>
-    </form>
-    <form data-date-form class="unarrow-seed-form">
-      <label>Daily archive (UTC) <input type="date" data-date required /></label><button type="submit">Open</button>
     </form>
     <div class="unarrow-actions"><button type="button" data-tutorial>Tutorial</button><button type="button" data-sound aria-pressed="false">Sound: off</button></div>
     <details class="unarrow-stats"><summary>Your stats</summary><p data-stats></p><p data-recent></p></details>
-    <p>Scores stay on this device. Daily puzzles change at midnight UTC.</p>
+    <p>Scores stay on this device.</p>
   </details>
   <noscript>This game requires JavaScript.</noscript>
 </section>

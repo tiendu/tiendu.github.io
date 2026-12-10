@@ -8,15 +8,18 @@ import { improve } from '../generate-v7.mjs';
 import { metrics } from '../metrics-v7.mjs';
 
 const code=i=>`U7-00000${i}`;
-test('U7 preserves tutorial, earlier seeds and daily archive',()=>{
+test('U7 preserves tutorial, earlier seeds and explicit date-coded seeds',()=>{
   for(const s of ['U2-1234ABCD','U3-7K9M2X','U4-7K9M2X','U6-000000','U6-T']){
     assert.equal(v7.normalizeSeed(s),v6.normalizeSeed(s));assert.deepEqual(v7.buildPuzzle(s),v6.buildPuzzle(s));
   }
   assert.equal(v7.normalizeSeed('https://example.test/games/unarrow/?seed=7-7k9m2x'),'U7-7K9M2X');
   assert.equal(v7.displaySeed('U7-7K9M2X'),'7-7K9M2X');assert.equal(v7.normalizeSeed('U7-D20260230'),null);
-  assert.equal(v7.dailySeed(new Date('2026-12-10T23:59:59Z')),'U4-D20261210');
-  assert.equal(v7.dailySeed(new Date('2026-12-11T23:59:59Z')),'U6-D20261211');
-  assert.equal(v7.dailySeed(new Date('2026-12-12T00:00:00Z')),'U7-D20261212');
+  for(const s of ['U2-D20261210','U3-D20261210','U4-D20261210','U6-D20261211','U7-D20261212']){
+    assert.equal(v7.normalizeSeed(s),s);
+    assert.equal(v7.normalizeSeed(`https://example.test/games/unarrow/?seed=${s}`),s);
+    assert.equal(v7.normalizeSeed(v7.displaySeed(s)),s);
+  }
+  assert.equal('dailySeed' in v7,false);
 });
 test('catalogue boards pass complete U7 validator; invalid geometry rejected',()=>{
   for(let i=0;i<CATALOG.length;i++){

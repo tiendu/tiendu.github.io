@@ -16,8 +16,6 @@ export function normalizeSeed(raw){
 }
 export const displaySeed=s=>/^U7-[0-9A-HJKMNP-TV-Z]{6}$/.test(s)?`7-${s.slice(3)}`:v6.displaySeed(s);
 export const newSeed=()=>v6.newSeed().replace('U6-','U7-');
-// Preserve the existing U4 and U6 daily mappings through December 11 UTC.
-export const dailySeed=(date=new Date())=>{const s=v6.dailySeed(date);return s.slice(4)<'20261212'?s:s.replace('U6-','U7-');};
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return h>>>0;}
 function indexOfCode(s){return /^U7-0000[0-9A-HJKMNP-TV-Z]{2}$/.test(s)?ABC.indexOf(s[7])*32+ABC.indexOf(s[8]):-1;}
 const codeFor=i=>`U7-0000${ABC[i>>>5]}${ABC[i&31]}`;
