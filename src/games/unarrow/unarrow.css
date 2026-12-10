@@ -182,6 +182,9 @@ body:has([data-unarrow]) > .page-content, .game-page:has([data-unarrow]) {
 .unarrow-arrow .shaft, .unarrow-arrow .head { stroke-width: calc(.155px * var(--ink-pulse, 1)); }
 .unarrow:is([data-version="6"], [data-version="7"]) .unarrow-arrow .shaft,
 .unarrow:is([data-version="6"], [data-version="7"]) .unarrow-arrow .head { stroke-width: calc(.23px * var(--ink-pulse, 1)); }
+/* U8 keeps the same ink weight on dense boards; smaller boards need less. */
+.unarrow[data-version="8"][data-difficulty="medium"] .unarrow-arrow :is(.shaft, .head) { stroke-width: calc(.19px * var(--ink-pulse, 1)); }
+.unarrow[data-version="8"]:is([data-difficulty="hard"], [data-difficulty="evil"]) .unarrow-arrow :is(.shaft, .head) { stroke-width: calc(.23px * var(--ink-pulse, 1)); }
 .unarrow-exit-ink { fill: none; stroke: #000; stroke-width: .13; stroke-linecap: round; pointer-events: none; }
 .unarrow-penalty { font-size: .62px; font-weight: 900; font-style: italic; stroke-width: .15; }
 .unarrow-progress::-webkit-progress-value { transition: width 140ms ease-out; }

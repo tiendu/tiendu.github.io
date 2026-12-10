@@ -1,27 +1,80 @@
-import { buildPuzzle, isImmediate, newSeed, starterSeed } from '../puzzle-v7.mjs';
+import { buildPuzzle, DIFFICULTIES, difficultyForSeed, isImmediate, newSeed, normalizeSeed, seedFromNumber, starterSeed } from '../puzzle-v8.mjs';
+const CAPACITY=2, TIMEOUT=90_000;
 function worker(){return new Worker(new URL('./puzzle-worker.mjs',import.meta.url),{type:'module'});}
-// Single background producer, two completed boards max. Foreground navigation
-// has its own worker and cancellation, so stale loads cannot replace a round.
-export function createPuzzleBuffer(){
-  let producer=null,foreground=null,ready=[],failed=false;
+function requireDifficulty(name){if(!Object.hasOwn(DIFFICULTIES,name))throw Error('Unknown difficulty: '+name);return name;}
+// One active difficulty, at most two completed boards and one running worker.
+// An in-flight prefetch can be promoted, preserving work already done.
+export function createPuzzleBuffer(initial='hard'){
+  let difficulty=requireDifficulty(initial),producer=null,foreground=null,ready=[],failed=false,current=null,revision=0;
+  function stop(job){if(!job)return;clearTimeout(job.timeout);try{job.worker.terminate();}catch{/* already stopped */}}
+  function cancel(){revision++;const p=producer,f=foreground;producer=foreground=null;stop(p);stop(f);}
+  function setDifficulty(name){requireDifficulty(name);if(name===difficulty)return;cancel();difficulty=name;ready=[];failed=false;current=null;}
+  function fresh(exclude){
+    for(let i=0;i<8;i++){
+      const seed=newSeed(difficulty);
+      if(seed!==exclude&&seed!==current&&seed!==producer?.seed&&seed!==foreground?.seed&&!ready.some(p=>p.seed===seed))return seed;
+    }
+    return null;
+  }
+  function acceptable(seed,p){
+    if(p?.seed!==seed||!Array.isArray(p.arrows)||!Number.isSafeInteger(p.size)||p.size<=0)return false;
+    const d=difficultyForSeed(seed),profile=DIFFICULTIES[d];
+    return !d||(p.difficulty===d&&p.size===profile.size&&p.arrows.length===profile.count);
+  }
+  function finish(job,data,error){
+    const fg=foreground===job,bg=producer===job;if(!fg&&!bg)return;
+    if(fg)foreground=null;else producer=null;stop(job);
+    const p=data?.seed===job.seed&&acceptable(job.seed,data.puzzle)?data.puzzle:null;
+    if(bg){if(p){ready.push(p);fill();}else failed=true;return;}
+    const rev=revision;
+    if(p){current=p.seed;failed=false;job.done(p);}else{failed=true;job.fail(Error(error??data?.error??'Puzzle worker returned an invalid result'));}
+    if(rev===revision)fill();
+  }
+  function launch(seed,done,fail){
+    const job={seed,done,fail,worker:null,timeout:null};
+    try{job.worker=worker();}catch(e){failed=true;fail?.(e);return;}
+    if(done)foreground=job;else producer=job;
+    const w=job.worker;
+    w.onmessage=({data})=>finish(job,data);
+    w.onerror=()=>finish(job,null,'Puzzle worker failed');
+    w.onmessageerror=()=>finish(job,null,'Puzzle worker message could not be decoded');
+    job.timeout=setTimeout(()=>finish(job,null,'Puzzle worker timed out'),TIMEOUT);
+    try{w.postMessage(seed);}catch(e){finish(job,null,String(e?.message??e));}
+  }
   function fill(){
-    if(failed||producer||ready.length>=2||typeof Worker==='undefined')return;
-    let seed=newSeed();while(ready.some(p=>p.seed===seed))seed=newSeed();
-    try{producer=worker();}catch{failed=true;return;}
-    const w=producer;
-    const finish=(p)=>{if(producer!==w)return;w.terminate();producer=null;if(p){ready.push(p);fill();}else failed=true;};
-    w.onmessage=({data})=>finish(data.seed===seed?data.puzzle:null);w.onerror=()=>finish(null);w.postMessage(seed);
+    if(failed||producer||foreground||ready.length>=CAPACITY||typeof Worker==='undefined')return;
+    const seed=fresh(current);if(seed)launch(seed);
   }
-  function cancel(){foreground?.terminate();foreground=null;}
-  function load(seed,done,fail){
-    cancel();const i=ready.findIndex(p=>p.seed===seed);
-    if(i>=0){const [p]=ready.splice(i,1);done(p);fill();return;}
-    if(isImmediate(seed)||typeof Worker==='undefined'){try{done(buildPuzzle(seed));}catch(e){fail(e);}fill();return;}
-    try{foreground=worker();}catch(e){fail(e);return;}
-    const w=foreground;
-    const finish=(p,e)=>{if(foreground!==w)return;w.terminate();foreground=null;if(p)done(p);else fail(e??Error('Worker failed'));fill();};
-    w.onmessage=({data})=>finish(data.seed===seed?data.puzzle:null,data.error);w.onerror=()=>finish(null,Error('Puzzle worker failed'));w.postMessage(seed);
+  function load(raw,done,fail){
+    const seed=normalizeSeed(raw);if(!seed){fail(Error('Invalid puzzle seed'));return;}
+    const d=difficultyForSeed(seed);if(d)setDifficulty(d);
+    revision++;const old=foreground;foreground=null;stop(old);
+    const i=ready.findIndex(p=>p.seed===seed);
+    const immediate=()=>{
+      let p;try{p=buildPuzzle(seed);}catch(e){fail(e);return;}
+      current=p.seed;failed=false;const rev=revision;done(p);if(rev===revision)fill();
+    };
+    if(i>=0){const [p]=ready.splice(i,1);current=p.seed;failed=false;const rev=revision;done(p);if(rev===revision)fill();return;}
+    if(isImmediate(seed)||typeof Worker==='undefined'){immediate();return;}
+    if(producer?.seed===seed){foreground=producer;producer=null;foreground.done=done;foreground.fail=fail;return;}
+    // Explicit navigation takes priority over unrelated background generation.
+    const p=producer;producer=null;stop(p);launch(seed,done,fail);
   }
-  function next(exclude){const p=ready.find(p=>p.seed!==exclude);return p?.seed??(failed||!exclude||!exclude.startsWith('U7-')||typeof Worker==='undefined'?starterSeed(exclude):newSeed());}
-  return {fill,load,next,cancel};
+  function starter(exclude){
+    let seed=starterSeed(difficulty,exclude);
+    if(seed!==current)return seed;
+    // A caller may exclude another seed as well as the last committed board.
+    for(let i=0;i<DIFFICULTIES[difficulty].catalogueSize;i++){
+      seed=seedFromNumber(difficulty,i);if(seed!==current&&seed!==exclude)return seed;
+    }
+    throw Error('No starter board available');
+  }
+  function next(exclude){
+    exclude=normalizeSeed(exclude)??current;
+    const p=ready.find(p=>p.seed!==exclude&&p.seed!==current);if(p)return p.seed;
+    if(failed||typeof Worker==='undefined'||difficultyForSeed(exclude)!==difficulty)return starter(exclude);
+    if(producer&&producer.seed!==exclude)return producer.seed;
+    return fresh(exclude)??starter(exclude);
+  }
+  return {fill,load,next,cancel,setDifficulty,get difficulty(){return difficulty;}};
 }

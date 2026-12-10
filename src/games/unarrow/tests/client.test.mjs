@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mountUnarrow } from '../client/main.mjs';
-import { buildPuzzle, solve, canEscape, occupancy } from '../puzzle-v7.mjs';
+import { buildPuzzle, solve, canEscape, occupancy, difficultyForSeed, seedFromNumber } from '../puzzle-v8.mjs';
 
 const markup=readFileSync(new URL('../Game.astro',import.meta.url),'utf8');
 const selectors=new Set([...markup.matchAll(/\bdata-([\w-]+)(?=[\s=>])/g)].map(m=>`[data-${m[1]}]`));
@@ -51,14 +51,34 @@ test('controller: tutorial, fair start, resume, concurrent exits, completed relo
     assert.equal(JSON.parse(store.get('unarrow:v3:round')).seed,legacy);
     $('start').click();const old=buildPuzzle(legacy);fire($,solve(old.arrows,old.size)[0]);
     frames.length=0;$=setup();assert.equal($('mode').textContent,'TIME TRIAL');assert.equal($('left').textContent,String(old.arrows.length-1));
-    $('new').click();assert.match(new URL(url).searchParams.get('seed'),/^U7-[0-9A-HJKMNP-TV-Z]{6}$/);
+    $('new').click();assert.match(new URL(url).searchParams.get('seed'),/^U8-H-[0-9A-HJKMNP-TV-Z]{6}$/);
     // Loading is real worker state; errors restore controls and do not replace the board.
-    const workers=[];assign('Worker',class {constructor(){workers.push(this);}postMessage(seed){this.seed=seed;}terminate(){this.closed=true;}});
+    // Reserved U8 seeds work synchronously without a Worker, including all board sizes.
+    for(const [d,n,count] of [['easy',8,12],['medium',10,18],['hard',14,28],['evil',18,42]]){
+      const seed=seedFromNumber(d,0);$('seed-input').value=seed;$('seed-form').onsubmit({preventDefault(){}});
+      assert.equal($('mode').textContent,d.toUpperCase());assert.equal($('progress').max,count);assert.equal($('board').attrs.viewBox,`-.48 -.48 ${n-.04} ${n-.04}`);
+      const b=buildPuzzle(seed),moves=solve(b.arrows,n);$('start').click();fire($,moves[0]);frames.length=0;$=setup();assert.equal($('left').textContent,String(count-1));
+      for(const id of moves.slice(1))fire($,id);flush();assert.equal($('result').hidden,false);assert.equal($('progress').value,count);assert.equal($('result-arrows').textContent,String(count));assert.equal($('errors').textContent,'0');
+      $('next').click();assert.equal(difficultyForSeed(new URL(url).searchParams.get('seed')),d);assert.equal($('ready').hidden,false);
+    }
+    const workers=[];assign('setTimeout',()=>0);assign('clearTimeout',()=>{});assign('Worker',class {constructor(){workers.push(this);}postMessage(seed){this.seed=seed;}terminate(){this.closed=true;}});
     const before=new URL(url).searchParams.get('seed');$('seed-input').value='7-B00000';$('seed-form').onsubmit({preventDefault(){}});
     assert.equal($('loading-panel').hidden,false);assert.equal($('board').inert,true);assert.equal($('status').textContent,'Making a mess…');
     workers[0].onerror();assert.equal($('loading-panel').hidden,true);assert.equal(new URL(url).searchParams.get('seed'),before);assert.match($('status').textContent,/Could not prepare/);
     $('seed-input').value='7-B00001';$('seed-form').onsubmit({preventDefault(){}});assert.equal($('loading-panel').hidden,false);
     const foreground=workers.find(w=>w.seed==='U7-B00001'&&!w.closed);assert.ok(foreground);const next=buildPuzzle('U7-000000');foreground.onmessage({data:{seed:foreground.seed,puzzle:{...next,seed:foreground.seed}}});
     assert.equal($('loading-panel').hidden,true);assert.equal($('ready').hidden,false);assert.equal($('progress').value,0);
+    // Switch from a pending Evil generation to an immediate Medium board. Late
+    // Evil callbacks must not change URL, DOM, save or selected difficulty.
+    $('seed-input').value=seedFromNumber('evil',100);$('seed-form').onsubmit({preventDefault(){}});
+    const stale=workers.find(w=>w.seed===seedFromNumber('evil',100)&&!w.closed);assert.ok(stale);
+    $('seed-input').value=seedFromNumber('medium',0);$('seed-form').onsubmit({preventDefault(){}});
+    assert.ok(stale.closed);stale.onmessage({data:{seed:stale.seed,puzzle:{...buildPuzzle(seedFromNumber('evil',0)),seed:stale.seed}}});
+    assert.equal($('mode').textContent,'MEDIUM');assert.equal($('progress').max,18);assert.equal(new URL(url).searchParams.get('seed'),seedFromNumber('medium',0));assert.equal(JSON.parse(store.get('unarrow:v3:round')).seed,seedFromNumber('medium',0));
+    // A failed switch returns to the committed round, not the failed difficulty.
+    $('seed-input').value=seedFromNumber('evil',101);$('seed-form').onsubmit({preventDefault(){}});
+    const badWorker=workers.find(w=>w.seed===seedFromNumber('evil',101)&&!w.closed);assert.ok(badWorker);badWorker.onerror();
+    assert.equal($('mode').textContent,'MEDIUM');assert.equal($('loading-panel').hidden,true);
+    $('new').click();const pending=workers.find(w=>!w.closed);assert.ok(pending);assert.equal(difficultyForSeed(pending.seed),'medium');
   }finally{for(const [k,d] of original){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}}
 });
