@@ -29,3 +29,12 @@ export function readyJobs(queue,running){
   for(const job of queue){if(!blocked.some(s=>overlaps(s,job.sweep)))ready.push(job);blocked.push(job.sweep);}
   return ready;
 }
+// Stop before the first occupied or reserved cell, allowing for head geometry.
+export function collisionTravel(a, occ, n, reservations=[]){
+  let [x,y]=a.cells.at(-1),[dx,dy]=a.direction,distance=0;
+  while((x+=dx)>=0&&x<n&&(y+=dy)>=0&&y<n){
+    distance++;const i=y*n+x;
+    if(occ[i]>=0||reservations.some(s=>s.has(i)))return Math.max(0,distance-.85);
+  }
+  return 0;
+}

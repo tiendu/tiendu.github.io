@@ -91,3 +91,10 @@ body:has([data-unarrow]) > .page-content, .game-page:has([data-unarrow]) {
   .unarrow-board { grid-column: 2; grid-row: 2 / span 6; max-width: min(420px, calc(100svh - 58px)); align-self: start; }
   .unarrow h1, .unarrow-score, .unarrow-status, .unarrow-seedbar, .unarrow > .unarrow-actions, .unarrow-options { grid-column: 1; }
 }
+
+/* U4: compact paper maze, larger invisible touch area, ink-only feedback. */
+.unarrow-arrow .shaft, .unarrow-arrow .head { stroke-width: .155; }
+.unarrow-arrow .hit { stroke-width: .92; }
+.unarrow-arrow.is-blocked { color: #000; }
+.unarrow-arrow:focus-visible { color: #555; }
+.unarrow-penalty { font-family: system-ui, sans-serif; font-size: .48px; font-weight: 700; text-anchor: middle; fill: #000; stroke: #fff; stroke-width: .11; paint-order: stroke; pointer-events: none; }

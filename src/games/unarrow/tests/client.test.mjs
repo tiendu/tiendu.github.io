@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mountUnarrow } from '../client/main.mjs';
-import { buildPuzzle, solve } from '../puzzle-v3.mjs';
+import { buildPuzzle, solve } from '../puzzle-v4.mjs';
 
 // Minimal DOM adapter to exercise the actual client controller without a browser.
 // Layout, native sharing and SVG hit-testing still require real-device testing.
