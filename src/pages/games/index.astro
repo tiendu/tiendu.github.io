@@ -5,6 +5,7 @@ const games = ([
   { title: "BLACKJACK", href: "/games/blackjack/", type: "CARD GAME", draft: true },
   { title: "SIX", href: "/games/six/", type: "DICE SURVIVAL" },
   { title: "MINES", href: "/games/mines/", type: "PUZZLE" },
+  { title: "UNARROW", href: "/games/unarrow/", type: "PUZZLE" },
   { title: "NUMBER", href: "/games/number/", type: "PARTY" },
   { title: "TANK", href: "/games/tank/", type: "ARCADE CO-OP" },
 ] as const).filter((game) => import.meta.env.DEV || !("draft" in game && game.draft));

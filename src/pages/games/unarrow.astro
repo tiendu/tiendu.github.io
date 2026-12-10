@@ -1,0 +1,11 @@
+---
+import GameLayout from "../../layouts/GameLayout.astro";
+import UnarrowGame from "../../games/unarrow/Game.astro";
+---
+<GameLayout title="Unarrow" description="Clear the arrows, untangle the board and beat your time. A seeded solo puzzle.">
+  <UnarrowGame />
+</GameLayout>
+<script>
+  import { mountUnarrow } from "../../games/unarrow/client/main.mjs";
+  mountUnarrow();
+</script>

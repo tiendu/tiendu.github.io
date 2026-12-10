@@ -1,0 +1,43 @@
+---
+import "./unarrow.css";
+---
+<section class="unarrow" data-unarrow aria-label="Unarrow puzzle">
+  <header class="unarrow-nav"><a href="/games/">← GAMES</a><span>SOLO · PUZZLE</span></header>
+  <div class="unarrow-heading"><h1>UNARROW<span>.</span></h1><span data-mode>Loading…</span></div>
+  <div class="unarrow-score" aria-label="Round statistics">
+    <div><small>TIME</small><strong data-time>00:00.00</strong></div>
+    <div><small>LEFT</small><strong data-left>—</strong></div>
+    <div><small>ERRORS</small><strong data-errors>0</strong></div>
+  </div>
+  <div class="unarrow-board">
+    <svg data-board aria-label="Arrow puzzle board" viewBox="0 0 12 12"></svg>
+    <section class="unarrow-result" data-result hidden aria-label="Round result">
+      <h2 tabindex="-1" data-result-heading>All clear.</h2>
+      <strong data-final>00:00.00</strong>
+      <p data-result-meta></p>
+      <p data-best></p>
+      <div class="unarrow-actions">
+        <button type="button" data-next class="unarrow-primary">Next puzzle →</button>
+        <button type="button" data-replay>Replay</button>
+        <button type="button" data-share-result>Share result</button>
+      </div>
+    </section>
+  </div>
+  <p class="unarrow-status" data-status role="status">Loading puzzle…</p>
+  <div class="unarrow-actions">
+    <button type="button" data-restart>↻ Restart</button>
+    <button type="button" data-new>New puzzle</button>
+    <button type="button" data-daily>Daily</button>
+  </div>
+  <details class="unarrow-options">
+    <summary>SEED &amp; OPTIONS <span data-seed></span></summary>
+    <form data-seed-form class="unarrow-seed-form">
+      <label>Seed <input data-seed-input maxlength="12" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="U2-0123ABCD" /></label>
+      <button type="submit">Open</button>
+      <button type="button" data-copy>Copy link</button>
+    </form>
+    <button type="button" data-tutorial>Play tutorial</button>
+    <p>Same seed, same puzzle. Daily puzzles change at midnight UTC. Scores are stored on this device only.</p>
+  </details>
+  <noscript>This game requires JavaScript.</noscript>
+</section>

@@ -5,6 +5,7 @@ const expected = {
   number: "../../games/number/Game.astro",
   six: "../../games/six/Game.astro",
   tank: "../../games/tank/Game.astro",
+  unarrow: "../../games/unarrow/Game.astro",
 };
 for (const [name, importPath] of Object.entries(expected)) {
   const route = `../src/pages/games/${name}.astro`;
@@ -14,4 +15,4 @@ for (const [name, importPath] of Object.entries(expected)) {
 for (const name of Object.keys(expected)) {
   await access(new URL(`../src/games/${name}/Game.astro`, import.meta.url));
 }
-console.log("Game architecture OK: Blackjack, Mines, Number, SIX, TANK.");
+console.log("Game architecture OK: Blackjack, Mines, Number, SIX, TANK, Unarrow.");
