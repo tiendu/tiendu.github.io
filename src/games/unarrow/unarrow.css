@@ -66,3 +66,28 @@ body:has([data-unarrow]) > .page-content, .game-page:has([data-unarrow]) {
   /* Scroll rather than shrinking tap targets to unusable sizes. */
   .unarrow-board { max-width: 420px; }
 }
+/* Refinement: no grid or cards, just paper, ink and a compact score strip. */
+.unarrow { width: min(100%, 600px); }
+.unarrow h1 { font-family: inherit; font-size: clamp(28px, 7vw, 42px); line-height: 1; letter-spacing: -.065em; color: #000; margin: 8px 0 12px; }
+.unarrow-score { border: 0; padding: 0; margin-bottom: 4px; }
+.unarrow-score > strong { font-size: clamp(26px, 7vw, 38px); letter-spacing: -.045em; }
+.unarrow-score > div { text-align: right; gap: 1px; font-size: 13px; }
+.unarrow-score small { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.unarrow-arrow .shaft, .unarrow-arrow .head { fill: none; stroke: currentColor; stroke-width: .135; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+.unarrow-arrow .hit { stroke-width: .88; }
+.unarrow-arrow.is-blocked { color: #666; }
+.unarrow-arrow.is-exiting, .unarrow-arrow.is-exiting * { pointer-events: none; }
+.unarrow-status { min-height: 1.5em; margin: 4px 0 8px; }
+.unarrow-seedbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; border-bottom: 1px solid var(--rule); margin-bottom: 8px; }
+.unarrow-seedbar button { border: 0; padding-inline: 2px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.unarrow-seedbar [data-record] { font-size: 12px; color: var(--muted); text-align: center; }
+.unarrow-result [data-start] { margin-top: 16px; min-width: 120px; }
+.unarrow-options { margin-top: 8px; }
+.unarrow-options summary { min-height: 44px; }
+.unarrow-stats { margin-top: 8px; }
+@media (orientation: landscape) and (max-height: 600px) and (min-width: 600px) {
+  .unarrow { width: min(100%, 850px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); column-gap: 20px; align-content: start; }
+  .unarrow-nav { grid-column: 1 / -1; }
+  .unarrow-board { grid-column: 2; grid-row: 2 / span 6; max-width: min(420px, calc(100svh - 58px)); align-self: start; }
+  .unarrow h1, .unarrow-score, .unarrow-status, .unarrow-seedbar, .unarrow > .unarrow-actions, .unarrow-options { grid-column: 1; }
+}

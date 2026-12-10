@@ -2,20 +2,21 @@
 import "./unarrow.css";
 ---
 <section class="unarrow" data-unarrow aria-label="Unarrow puzzle">
-  <header class="unarrow-nav"><a href="/games/">← GAMES</a><span>SOLO · PUZZLE</span></header>
-  <div class="unarrow-heading"><h1>UNARROW<span>.</span></h1><span data-mode>Loading…</span></div>
-  <div class="unarrow-score" aria-label="Round statistics">
-    <div><small>TIME</small><strong data-time>00:00.00</strong></div>
-    <div><small>LEFT</small><strong data-left>—</strong></div>
-    <div><small>ERRORS</small><strong data-errors>0</strong></div>
+  <header class="unarrow-nav"><a href="/games/">← GAMES</a><span data-mode>Loading…</span></header>
+  <h1>UNARROW.</h1>
+  <div class="unarrow-score">
+    <strong data-time>00:00.00</strong>
+    <div><span><b data-left>—</b> left</span><small><b data-errors>0</b> mistakes</small></div>
   </div>
   <div class="unarrow-board">
     <svg data-board aria-label="Arrow puzzle board" viewBox="0 0 12 12"></svg>
+    <section class="unarrow-result" data-ready hidden>
+      <h2>Ready?</h2><p>Clear the board. Beat the clock.</p>
+      <button type="button" class="unarrow-primary" data-start>Start →</button>
+    </section>
     <section class="unarrow-result" data-result hidden aria-label="Round result">
       <h2 tabindex="-1" data-result-heading>All clear.</h2>
-      <strong data-final>00:00.00</strong>
-      <p data-result-meta></p>
-      <p data-best></p>
+      <strong data-final>00:00.00</strong><p data-result-meta></p><p data-best></p>
       <div class="unarrow-actions">
         <button type="button" data-next class="unarrow-primary">Next puzzle →</button>
         <button type="button" data-replay>Replay</button>
@@ -24,20 +25,28 @@ import "./unarrow.css";
     </section>
   </div>
   <p class="unarrow-status" data-status role="status">Loading puzzle…</p>
+  <div class="unarrow-seedbar">
+    <button type="button" data-copy title="Copy puzzle code" aria-label="Copy puzzle code"><span data-seed>—</span> <span aria-hidden="true">⧉</span></button>
+    <span data-record></span><button type="button" data-share>Share ↗</button>
+  </div>
   <div class="unarrow-actions">
     <button type="button" data-restart>↻ Restart</button>
-    <button type="button" data-new>New puzzle</button>
     <button type="button" data-daily>Daily</button>
+    <button type="button" data-new>New →</button>
+    <button type="button" data-skip hidden>Skip tutorial →</button>
   </div>
   <details class="unarrow-options">
-    <summary>SEED &amp; OPTIONS <span data-seed></span></summary>
+    <summary>Options</summary>
     <form data-seed-form class="unarrow-seed-form">
-      <label>Seed <input data-seed-input maxlength="12" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="U2-0123ABCD" /></label>
+      <label>Open puzzle code or link <input data-seed-input maxlength="2048" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="7K9M-2X" /></label>
       <button type="submit">Open</button>
-      <button type="button" data-copy>Copy link</button>
     </form>
-    <button type="button" data-tutorial>Play tutorial</button>
-    <p>Same seed, same puzzle. Daily puzzles change at midnight UTC. Scores are stored on this device only.</p>
+    <form data-date-form class="unarrow-seed-form">
+      <label>Daily archive (UTC) <input type="date" data-date required /></label><button type="submit">Open</button>
+    </form>
+    <div class="unarrow-actions"><button type="button" data-tutorial>Tutorial</button><button type="button" data-sound aria-pressed="false">Sound: off</button></div>
+    <details class="unarrow-stats"><summary>Your stats</summary><p data-stats></p><p data-recent></p></details>
+    <p>Scores stay on this device. Daily puzzles change at midnight UTC.</p>
   </details>
   <noscript>This game requires JavaScript.</noscript>
 </section>

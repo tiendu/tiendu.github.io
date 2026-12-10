@@ -1,124 +1,71 @@
-import { buildPuzzle, canEscape, occupancy, newSeed, dailySeed, normalizeSeed, tutorialSeed, tutorialLevel, TUTORIALS, PENALTY } from '../puzzle.mjs';
-const NS = 'http://www.w3.org/2000/svg';
-const PROGRESS = 'unarrow:u2:tutorial';
-const BEST = 'unarrow:u2:best';
-const HELP = [
-  'Tap an arrow to slide it out in the direction of its tip.',
-  'If another arrow blocks the tip, remove that one first.',
-  'Bent arrows follow their own path. Only the tip decides the exit.',
-  'Look for an open line to the edge. Every correct move helps.',
-  'Clear this board, then race the clock on endless puzzles.',
-];
-function read(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
-function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Private browsing / quota. */ } }
-function time(ms) {
-  const cs=Math.floor(ms/10);
-  return `${String(Math.floor(cs/6000)).padStart(2,'0')}:${String(Math.floor(cs/100)%60).padStart(2,'0')}.${String(cs%100).padStart(2,'0')}`;
+import { buildPuzzle, canEscape, occupancy, newSeed, dailySeed, normalizeSeed, displaySeed, isTutorial, TUTORIAL, PENALTY } from '../puzzle-v3.mjs';
+import { segment, roundedPath, sweep, readyJobs } from '../motion.mjs';
+const NS='http://www.w3.org/2000/svg', PROGRESS='unarrow:u2:tutorial', BEST='unarrow:u2:best', SAVE='unarrow:v3:round', STATS='unarrow:v3:stats', SOUND='unarrow:v3:sound';
+function read(k,f){try{return JSON.parse(localStorage.getItem(k))??f;}catch{return f;}}
+function write(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{/* unavailable */}}
+function record(){const r=read(BEST,{});return r&&typeof r==='object'&&!Array.isArray(r)?r:{};}
+function stats(){const s=read(STATS,{});return {clears:Number(s?.clears)||0,total:Number(s?.total)||0,perfect:Number(s?.perfect)||0,fastest:Number.isFinite(s?.fastest)?s.fastest:null,recent:Array.isArray(s?.recent)?s.recent.filter(Number.isFinite).slice(-10):[]};}
+export function time(ms){const cs=Math.floor(Math.max(0,ms)/10);return `${String(Math.floor(cs/6000)).padStart(2,'0')}:${String(Math.floor(cs/100)%60).padStart(2,'0')}.${String(cs%100).padStart(2,'0')}`;}
+function svg(tag,attrs={}){const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;}
+function shape(g,cells,[dx,dy]){
+  const [x,y]=cells.at(-1),tip=[x+dx*.28,y+dy*.28],back=[x-dx*.19,y-dy*.19];
+  const path=roundedPath([...cells,tip]);
+  g.querySelector('.shaft').setAttribute('d',path);g.querySelector('.hit').setAttribute('d',path);
+  g.querySelector('.head').setAttribute('d',`M${back[0]-dy*.24} ${back[1]+dx*.24} L${tip.join(' ')} L${back[0]+dy*.24} ${back[1]-dx*.24}`);
 }
-function svg(tag, attrs={}) { const e=document.createElementNS(NS,tag); for(const [k,v] of Object.entries(attrs)) e.setAttribute(k,v); return e; }
-const points = cells => cells.map(p=>p.join(',')).join(' ');
-function shape(g, cells, [dx,dy]) {
-  const [x,y]=cells.at(-1), tip=[x+dx*.30,y+dy*.30], back=[x-dx*.17,y-dy*.17];
-  g.querySelector('.shaft').setAttribute('points',points(cells));
-  g.querySelector('.hit').setAttribute('points',points([...cells,tip]));
-  g.querySelector('.head').setAttribute('points',points([tip,[back[0]-dy*.25,back[1]+dx*.25],[back[0]+dy*.25,back[1]-dx*.25]]));
-}
-function segment(a, offset, size) {
-  const cells=a.cells, len=cells.length-1, [dx,dy]=a.direction, [hx,hy]=cells.at(-1);
-  const at=s=>{ if(s>=len) return [hx+(s-len)*dx,hy+(s-len)*dy]; const i=Math.floor(s), f=s-i; return cells[i].map((v,j)=>v+(cells[i+1][j]-v)*f); };
-  const end=offset+len, out=[at(offset)];
-  for(let i=Math.floor(offset)+1;i<len&&i<end;i++) out.push(cells[i]);
-  if(offset<len&&len<end) out.push(cells[len]);
-  out.push(at(end)); return out;
-}
-export function mountUnarrow() {
-  const root=document.querySelector('[data-unarrow]');
-  if(!root||root.dataset.mounted) return;
-  root.dataset.mounted='true';
-  const $=name=>root.querySelector(`[data-${name}]`), board=$('board');
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  let puzzle, active, errors, start, finish, epoch=0, timer=0, scoreText='';
-  let progress=Math.max(0,Math.min(TUTORIALS,Number(read(PROGRESS,0))||0));
-  const elapsed=()=>start===null?0:(finish??performance.now())-start;
-  const score=()=>elapsed()+errors*PENALTY;
+export function validSave(s,p){return s&&s.seed===p.seed&&Array.isArray(s.left)&&new Set(s.left).size===s.left.length&&s.left.every(id=>p.arrows.some(a=>a.id===id))&&Number.isSafeInteger(s.errors)&&s.errors>=0&&(s.start===null? s.left.length===p.arrows.length&&s.errors===0:Number.isFinite(s.start))&&(s.finish===null||Number.isFinite(s.finish))&&(!s.finish||s.left.length===0)&&(!s.finish||s.start!==null)&&(!s.left.length||s.finish===null);}
+export function mountUnarrow(){
+  const root=document.querySelector('[data-unarrow]');if(!root||root.dataset.mounted)return;root.dataset.mounted='true';
+  const $=name=>root.querySelector(`[data-${name}]`),board=$('board'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  let puzzle,active=[],errors=0,start=null,finish=null,lastShot=null,epoch=0,timer=0,scoreText='',queue=[],running=new Map(),bumps=new Map(),sound=read(SOUND,false)===true,audio;
+  const tutorial=()=>isTutorial(puzzle.seed),elapsed=()=>tutorial()||start===null?0:Math.max(0,(finish??Date.now())-start),score=()=>elapsed()+(tutorial()?0:errors*PENALTY);
   const status=s=>{$('status').textContent=s;};
-  function update() { $('time').textContent=time(score()); $('left').textContent=String(active.length); $('errors').textContent=String(errors); }
-  function stop() { clearInterval(timer); timer=0; }
-  function begin() { if(start!==null)return; start=performance.now(); timer=setInterval(update,40); }
-  function link() { const u=new URL(location.href); u.search=''; u.hash=''; u.searchParams.set('seed',puzzle.seed); return u.href; }
-  async function copy(text) {
-    try { await navigator.clipboard.writeText(text); status('Copied.'); }
-    catch { window.prompt('Copy this text:',text); }
+  function update(){$('time').textContent=tutorial()?'—':time(score());$('left').textContent=String(active.length);$('errors').textContent=String(errors);}
+  function stop(){clearInterval(timer);timer=0;}
+  function begin(){if(start!==null)return;start=Date.now();if(!tutorial())timer=setInterval(update,50);}
+  function link(){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('seed',puzzle.seed);return u.href;}
+  function save(){write(SAVE,{seed:puzzle.seed,left:active.map(a=>a.id),errors,start,finish,lastShot});}
+  async function copy(text){try{await navigator.clipboard.writeText(text);status('Copied.');}catch{window.prompt('Copy this:',text);}}
+  async function share(text,url){if(navigator.share){try{await navigator.share({title:'Unarrow',text,...(url?{url}:{})});return;}catch(e){if(e.name==='AbortError')return;}}await copy(url?`${text}\n${url}`:text);}
+  function beep(bad){if(bad)try{navigator.vibrate?.(20);}catch{}if(!sound)return;try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.frequency.value=bad?140:600;g.gain.setValueAtTime(.035,t);g.gain.exponentialRampToValueAtTime(.001,t+.065);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.07);}catch{}}
+  function soundLabel(){$('sound').textContent=`Sound: ${sound?'on':'off'}`;$('sound').setAttribute('aria-pressed',String(sound));}
+  function updateStats(){const s=stats();$('stats').textContent=`${s.clears} clears · ${s.perfect} perfect · Fastest ${s.fastest===null?'—':time(s.fastest)} · Average ${s.clears?time(s.total/s.clears):'—'}`;$('recent').textContent=s.recent.length?'Recent: '+s.recent.map(time).join(' · '):'No timed clears yet.';}
+  function updateRecord(){const r=record()[puzzle.seed];$('record').textContent=!tutorial()&&Number.isFinite(r)?`Best ${time(r)}`:'';}
+  function render(){board.replaceChildren();board.setAttribute('viewBox',`-.65 -.65 ${puzzle.size+.3} ${puzzle.size+.3}`);
+    for(const a of active){const g=svg('g',{class:'unarrow-arrow',tabindex:'0',role:'button','aria-label':`Arrow ${a.id+1}, points ${a.direction[0]===1?'right':a.direction[0]===-1?'left':a.direction[1]===1?'down':'up'}`});g.append(svg('path',{class:'hit'}),svg('path',{class:'shaft'}),svg('path',{class:'head'}));shape(g,a.cells,a.direction);g.addEventListener('click',()=>fire(a,g));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fire(a,g);}});board.append(g);}
   }
-  function render() {
-    board.replaceChildren(); const n=puzzle.size;
-    board.setAttribute('viewBox',`-.65 -.65 ${n+.3} ${n+.3}`);
-    for(const a of active) {
-      const g=svg('g',{class:'unarrow-arrow',tabindex:'0',role:'button','aria-label':`Arrow ${a.id+1}, points ${['right','down','left','up'][[[1,0],[0,1],[-1,0],[0,-1]].findIndex(d=>d[0]===a.direction[0]&&d[1]===a.direction[1])]}`});
-      g.append(svg('polyline',{class:'hit'}),svg('polyline',{class:'shaft'}),svg('polygon',{class:'head'}));
-      shape(g,a.cells,a.direction);
-      g.addEventListener('click',()=>fire(a,g));
-      g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fire(a,g);}});
-      board.append(g);
+  function showReady(yes){$('ready').hidden=!yes;board.style.visibility=yes?'hidden':'';board.inert=yes;}
+  function complete(restored=false,recover=false){
+    if(finish!==null&&!restored&&!recover)return;finish??=Date.now();stop();update();showReady(false);
+    const result=score(),tut=tutorial();$('final').textContent=tut?'Ready to play.':time(result);$('result-meta').textContent=tut?'Clear the next board against the clock.':`${errors} ${errors===1?'mistake':'mistakes'} · +${errors*PENALTY/1000}s penalty`;
+    $('next').textContent=tut?'Start playing →':'Next puzzle →';$('share-result').hidden=tut;
+    if(tut){write(PROGRESS,5);$('best').textContent='Tutorial complete.';}else{
+      const r=record(),prev=r[puzzle.seed],better=!Number.isFinite(prev)||result<prev;
+      if(!restored){if(better){delete r[puzzle.seed];r[puzzle.seed]=result;const keys=Object.keys(r);for(const k of keys.slice(0,Math.max(0,keys.length-250)))delete r[k];write(BEST,r);}const s=stats();s.clears++;s.total+=result;s.perfect+=errors===0?1:0;s.fastest=s.fastest===null?result:Math.min(s.fastest,result);s.recent=[...s.recent,result].slice(-10);write(STATS,s);}
+      $('best').textContent=better&&!restored?'Personal best.':`Best: ${time(record()[puzzle.seed]??result)}`;
+    }
+    scoreText=`UNARROW #${displaySeed(puzzle.seed)}\n${time(result)} · ${puzzle.arrows.length} arrows · ${errors} mistakes`;
+    updateRecord();updateStats();save();status('All arrows cleared.');$('result').hidden=false;$('result-heading').focus({preventScroll:true});
+  }
+  function drain(){
+    const ready=readyJobs(queue,[...running.values()].map(j=>j.sweep));
+    for(const job of ready){if(!queue.includes(job))continue;queue=queue.filter(j=>j!==job);running.set(job.a.id,job);const {a,g}=job,token=epoch,t=performance.now(),travel=puzzle.size+a.cells.length+1,duration=reduce.matches?0:Math.min(420,170+travel*8);
+      function frame(now){if(token!==epoch)return;const p=duration?Math.min(1,(now-t)/duration):1;shape(g,segment(a,travel*(p*p*(.6+.4*p))),a.direction);if(p<1)requestAnimationFrame(frame);else{g.remove();running.delete(a.id);drain();if(!active.length&&!queue.length&&!running.size)complete();}}
+      if(duration)requestAnimationFrame(frame);else frame(t);
     }
   }
-  function complete() {
-    finish=performance.now(); stop(); update();
-    const level=tutorialLevel(puzzle.seed);
-    const result=score();
-    $('final').textContent=time(result);
-    $('result-meta').textContent=`${errors} ${errors===1?'mistake':'mistakes'} · +${errors*PENALTY/1000}s penalty`;
-    if(level) {
-      progress=Math.max(progress,level); write(PROGRESS,progress);
-      $('best').textContent=level===TUTORIALS?'Tutorial complete.':'Tutorial cleared.';
-      $('next').textContent=level===TUTORIALS?'Start playing →':'Next lesson →';
-    } else {
-      let records=read(BEST,{}); if(!records||typeof records!=='object'||Array.isArray(records))records={};
-      const previous=records[puzzle.seed];
-      const best=!Number.isFinite(previous)||result<previous;
-      if(best){delete records[puzzle.seed];records[puzzle.seed]=result;const keys=Object.keys(records);for(const k of keys.slice(0,Math.max(0,keys.length-250)))delete records[k];write(BEST,records);}
-      $('best').textContent=best?'Personal best.':`Best: ${time(previous)}`;
-      $('next').textContent='Next puzzle →';
-    }
-    scoreText=`Unarrow · ${puzzle.seed}\n${time(result)} · ${errors} mistakes\n${link()}`;
-    status('All arrows cleared.'); $('result').hidden=false; $('result-heading').focus({preventScroll:true});
+  function bump(a,g){const mark=Symbol(),token=epoch,t=performance.now();bumps.set(a.id,mark);g.classList.add('is-blocked');function frame(now){if(token!==epoch||bumps.get(a.id)!==mark)return;const p=reduce.matches?1:Math.min(1,(now-t)/180);shape(g,segment(a,.23*Math.sin(Math.PI*p)),a.direction);if(p<1)requestAnimationFrame(frame);else{bumps.delete(a.id);g.classList.remove('is-blocked');shape(g,a.cells,a.direction);}}requestAnimationFrame(frame);}
+  function fire(a,g){if(finish!==null||(!tutorial()&&start===null)||!active.includes(a))return;begin();
+    if(!canEscape(a,occupancy(active,puzzle.size),puzzle.size)){errors++;beep(true);update();save();status(tutorial()?'Blocked. Clear the arrow in front first.':'Blocked. +3 seconds.');bump(a,g);return;}
+    beep(false);bumps.delete(a.id);shape(g,a.cells,a.direction);g.classList.remove('is-blocked');const keyboard=document.activeElement===g;active=active.filter(x=>x!==a);g.classList.add('is-exiting');g.removeAttribute('tabindex');g.setAttribute('aria-hidden','true');if(keyboard)board.querySelector('.unarrow-arrow:not(.is-exiting)')?.focus({preventScroll:true});queue.push({a,g,sweep:sweep(a,puzzle.size)});lastShot=Date.now();update();save();status(tutorial()?'Tap any arrow with a clear path.':'');drain();
   }
-  function fire(a,g) {
-    if(finish!==null||!active.includes(a))return;
-    begin();
-    if(!canEscape(a,occupancy(active,puzzle.size),puzzle.size)) {
-      errors++;update();status('Blocked. +3 seconds.');g.classList.add('is-blocked');
-      setTimeout(()=>g.classList.remove('is-blocked'),350);return;
-    }
-    const keyboard=document.activeElement===g;
-    active=active.filter(x=>x!==a); update();
-    g.classList.add('is-exiting');g.removeAttribute('tabindex');g.setAttribute('aria-hidden','true');
-    if(keyboard)board.querySelector('.unarrow-arrow:not(.is-exiting)')?.focus({preventScroll:true});
-    const token=epoch, t=performance.now(), travel=puzzle.size+a.cells.length+1;
-    const duration=reduce.matches?0:Math.min(420,160+travel*9);
-    function frame(now){
-      if(token!==epoch)return;
-      const p=duration?Math.min(1,(now-t)/duration):1;
-      shape(g,segment(a,p*travel,puzzle.size),a.direction);
-      if(p<1)requestAnimationFrame(frame);else g.remove();
-    }
-    if(duration) requestAnimationFrame(frame); else g.remove();
-    if(active.length===0)complete(); else status(tutorialLevel(puzzle.seed)?HELP[tutorialLevel(puzzle.seed)-1]:'');
-  }
-  function reset(){ epoch++;stop();active=puzzle.arrows.slice();errors=0;start=null;finish=null;scoreText='';$('result').hidden=true;render();update();status(HELP[tutorialLevel(puzzle.seed)-1]||'Tap arrows to clear the board. Each mistake adds 3 seconds.'); }
-  function load(seed){
-    const normalized=normalizeSeed(seed); if(!normalized){status('Invalid seed. Use a U2 seed or start a new puzzle.');return;}
-    puzzle=buildPuzzle(normalized); const level=tutorialLevel(normalized);
-    $('seed').textContent=normalized;$('seed-input').value=normalized;
-    $('mode').textContent=level?`TUTORIAL ${level}/${TUTORIALS}`:normalized.startsWith('U2-D')?'DAILY · UTC':'TIME TRIAL';
-    history.replaceState(null,'',link());reset();
-  }
-  $('restart').onclick=reset;$('replay').onclick=reset;
-  $('new').onclick=()=>load(newSeed());$('daily').onclick=()=>load(dailySeed());$('tutorial').onclick=()=>load(tutorialSeed(1));
-  $('next').onclick=()=>{const level=tutorialLevel(puzzle.seed);load(level&&level<TUTORIALS?tutorialSeed(level+1):newSeed());};
-  $('copy').onclick=()=>copy(link());$('share-result').onclick=()=>copy(scoreText);
-  $('seed-form').onsubmit=e=>{e.preventDefault();load($('seed-input').value);};
-  const supplied=new URL(location.href).searchParams.get('seed');
-  load(normalizeSeed(supplied)||(progress<TUTORIALS?tutorialSeed(progress+1):newSeed()));
-  if(supplied&&!normalizeSeed(supplied))status('Old or invalid seed. Unarrow now uses U2 seeds; a new puzzle was loaded.');
+  function reset(saved=null){epoch++;stop();queue=[];running.clear();bumps.clear();active=saved?puzzle.arrows.filter(a=>saved.left.includes(a.id)):puzzle.arrows.slice();errors=saved?.errors??0;start=saved?.start??null;finish=saved?.finish??null;lastShot=saved?.lastShot??null;scoreText='';$('result').hidden=true;render();update();showReady(!tutorial()&&start===null);status(tutorial()?'Tap an arrow. Clear the way in front of its tip.':'Each blocked shot adds 3 seconds.');if(!active.length){const restored=finish!==null;if(!restored&&Number.isFinite(lastShot)){finish=lastShot;complete(false,true);}else complete(restored);return;}if(start!==null&&!tutorial())timer=setInterval(update,50);save();}
+  function load(raw,resume=false){const seed=normalizeSeed(raw);if(!seed){status('Invalid puzzle code or link.');return;}puzzle=buildPuzzle(seed);$('seed').textContent=displaySeed(seed);$('seed-input').value=displaySeed(seed);$('mode').textContent=tutorial()?'TUTORIAL':seed.includes('-D')?'DAILY · UTC':'TIME TRIAL';$('skip').hidden=!tutorial();history.replaceState(null,'',link());updateRecord();const saved=resume?read(SAVE,null):null;reset(validSave(saved,puzzle)?saved:null);}
+  function skip(){write(PROGRESS,5);load(newSeed());}
+  $('start').onclick=()=>{begin();showReady(false);update();save();board.querySelector('.unarrow-arrow')?.focus({preventScroll:true});};
+  $('restart').onclick=()=>reset();$('replay').onclick=()=>reset();$('new').onclick=()=>{if(tutorial())write(PROGRESS,5);load(newSeed());};$('daily').onclick=()=>load(dailySeed());$('tutorial').onclick=()=>load(TUTORIAL);$('skip').onclick=skip;$('next').onclick=()=>tutorial()?skip():load(newSeed());
+  $('copy').onclick=()=>copy(displaySeed(puzzle.seed));$('share').onclick=()=>share(`UNARROW #${displaySeed(puzzle.seed)}`,link());$('share-result').onclick=()=>share(scoreText,link());
+  $('seed-form').onsubmit=e=>{e.preventDefault();load($('seed-input').value);};const today=new Date().toISOString().slice(0,10);$('date').max=today;$('date').value=today;$('date-form').onsubmit=e=>{e.preventDefault();const d=$('date').value;if(d&&d<=today)load(`U3-D${d.replaceAll('-','')}`);};
+  $('sound').onclick=()=>{sound=!sound;write(SOUND,sound);soundLabel();if(sound)beep(false);};soundLabel();updateStats();
+  const supplied=new URL(location.href).searchParams.get('seed'),saved=read(SAVE,null),seed=normalizeSeed(supplied)||(!supplied&&normalizeSeed(saved?.seed))||(Number(read(PROGRESS,0))>0?newSeed():TUTORIAL);load(seed,true);if(supplied&&!normalizeSeed(supplied))status('Invalid puzzle code. A fresh puzzle was loaded.');
 }
