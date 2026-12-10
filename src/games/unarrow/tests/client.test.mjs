@@ -73,3 +73,15 @@ test('v3 last-shot interrupted clear is migrated exactly once',t=>{
 test('no prefetch on menu, tutorial, or Ready; play starts one and pause cancels it',t=>{
   const h=harness(t);h.enableWorkers();h.mount();assert.equal(h.workers.length,0);h.click('tutorial');assert.equal(h.state(),'playing');assert.equal(h.workers.length,0);h.click('menu-back');h.click('level-easy');assert.equal(h.state(),'ready');assert.equal(h.workers.length,0);h.click('start');assert.equal(h.workers.length,1);const w=h.activeWorker();h.click('pause');assert.ok(w.closed);assert.equal(h.state(),'paused');h.click('continue');assert.ok(h.activeWorker());h.click('menu-back');assert.ok(h.workers.every(w=>w.closed));
 });
+
+test('unavailable worker preserves saved round and requested seed for retry',t=>{
+  const h=harness(t);h.mount();h.open(seedFromNumber('medium',0));h.click('start');h.click('menu-back');const saved=h.round();h.open(seedFromNumber('evil',100));assert.equal(h.state(),'menu');assert.match(h.node('menu-status').textContent,/Web Workers/);assert.equal(h.node('open-panel').open,true);assert.equal(normalizeSeed(h.node('seed-input').value),seedFromNumber('evil',100));assert.deepEqual(h.round(),saved);h.click('resume');assert.equal(h.state(),'playing');assert.equal(h.seed(),saved.seed);
+});
+test('keyboard repeat does not fire a shot; copy and share pause a timed round',async t=>{
+  const h=harness(t);h.mount();h.open(seedFromNumber('easy',0));h.click('start');const p=buildPuzzle(h.seed()),id=solve(p.arrows,p.size)[0];h.arrow(id).listeners.keydown({key:'Enter',repeat:true,preventDefault(){}});assert.equal(h.node('left').textContent,'12');
+  h.arrow(id).listeners.keydown({key:'Enter',repeat:false,preventDefault(){}});assert.equal(h.node('left').textContent,'11');let copied,shared;navigator.clipboard={writeText:async v=>{copied=v;}};navigator.share=async v=>{shared=v;};
+  h.step(1000);h.click('copy');await Promise.resolve();assert.equal(h.state(),'paused');assert.equal(normalizeSeed(copied),p.seed);const stopped=h.round().elapsedMs;h.step(5000);assert.equal(h.round().elapsedMs,stopped);h.click('continue');h.click('share');await Promise.resolve();assert.equal(h.state(),'paused');assert.equal(new URL(shared.url).searchParams.get('seed'),p.seed);
+});
+test('invalid incoming link is retained in the open-seed form for correction',t=>{
+  const h=harness(t);h.mount('https://example.test/games/unarrow/?seed=U8-X-BAD');assert.equal(h.state(),'menu');assert.equal(h.node('open-panel').open,true);assert.equal(h.node('seed-input').value,'U8-X-BAD');assert.match(h.node('menu-status').textContent,/Invalid/);
+});

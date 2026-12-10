@@ -225,3 +225,18 @@ body:has([data-unarrow]) > .page-content, .game-page:has([data-unarrow]) {
   .unarrow-game > .unarrow-actions { grid-column: 1; }
 }
 .unarrow[data-state="result"] .unarrow-game > .unarrow-actions { display: none; }
+
+/* Release: keep loading free of stale scores and actions; dense boards use
+   the available width without overlapping neighbouring SVG hit lanes. */
+.unarrow[data-state="loading"] .unarrow-score,
+.unarrow[data-state="loading"] .unarrow-seedbar,
+.unarrow[data-state="loading"] .unarrow-game > .unarrow-actions { visibility: hidden; }
+.unarrow .unarrow-dense-note { display: none; }
+@media (max-width: 480px) {
+  .unarrow[data-difficulty="evil"] .unarrow-dense-note { display: block; }
+  .unarrow[data-difficulty="evil"] { padding-inline: 6px; }
+  .unarrow[data-difficulty="evil"] .unarrow-board { width: 100%; }
+  .unarrow-resume span { min-width: 0; overflow-wrap: anywhere; }
+}
+.unarrow-nav [data-menu-back] { min-height: 44px; }
+.unarrow-arrow:focus-visible .shaft, .unarrow-arrow:focus-visible .head { stroke-dasharray: .42 .15; }

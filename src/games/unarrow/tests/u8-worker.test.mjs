@@ -72,3 +72,8 @@ test('real worker entrypoint: generated U8 board and legacy seed match synchrono
   const request=s=>new Promise((resolve,reject)=>{worker.once('message',resolve);worker.once('error',reject);worker.postMessage(s);});
   try{for(const s of [seed('easy'),seed('medium'),seed('hard'),seed('evil'),'U7-000000','invalid']){const data=await request(s);assert.equal(data.seed,s);if(s==='invalid'){assert.ok(data.error);continue;}assert.deepEqual(data.puzzle,buildPuzzle(s));}}finally{await worker.terminate();}
 });
+
+test('no Worker: expensive shared seed fails without running generation or substituting another seed',()=>{
+  const prev=Object.getOwnPropertyDescriptor(globalThis,'Worker');delete globalThis.Worker;
+  try{const b=createPuzzleBuffer('evil');let error;b.load(seed('evil'),unexpected,e=>{error=e;});assert.match(error.message,/Web Workers/);assert.ok(isImmediate(b.next(seed('evil'))));b.cancel();}finally{if(prev)Object.defineProperty(globalThis,'Worker',prev);}
+});

@@ -55,7 +55,8 @@ export function createPuzzleBuffer(initial='hard'){
       current=p.seed;failed=false;const rev=revision;done(p);if(rev===revision)fill();
     };
     if(i>=0){const [p]=ready.splice(i,1);current=p.seed;failed=false;const rev=revision;done(p);if(rev===revision)fill();return;}
-    if(isImmediate(seed)||typeof Worker==='undefined'){immediate();return;}
+    if(isImmediate(seed)){immediate();return;}
+    if(typeof Worker==='undefined'){failed=true;fail(Error('This browser cannot generate this seed without Web Workers. Choose a difficulty for a ready-made puzzle.'));return;}
     if(producer?.seed===seed){foreground=producer;producer=null;foreground.done=done;foreground.fail=fail;return;}
     // Explicit navigation takes priority over unrelated background generation.
     const p=producer;producer=null;stop(p);launch(seed,done,fail);

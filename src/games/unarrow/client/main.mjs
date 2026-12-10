@@ -1,4 +1,4 @@
-import { canEscape, occupancy, normalizeSeed, displaySeed, difficultyForSeed, isTutorial, TUTORIAL, PENALTY, DIFFICULTIES } from '../puzzle-v8.mjs';
+import { canEscape, occupancy, normalizeSeed, displaySeed, difficultyForSeed, isImmediate, isTutorial, TUTORIAL, PENALTY, DIFFICULTIES } from '../puzzle-v8.mjs';
 import { createPuzzleBuffer } from './puzzle-buffer.mjs';
 import { createGameState } from './state.mjs';
 import { readSession, writeSession, validSave, addClear, LEVELS } from './session.mjs';
@@ -30,7 +30,7 @@ export function mountUnarrow(){
     $('menu').hidden=!menu;$('game').hidden=menu;$('games-link').hidden=!menu;$('menu-back').hidden=menu;
     $('ready').hidden=state!=='ready';$('paused').hidden=state!=='paused';$('result').hidden=state!=='result';$('loading-panel').hidden=!loading;
     $('pause').hidden=state!=='playing'||cleared;board.inert=state!=='playing'||cleared;board.style.visibility=state==='playing'?'':'hidden';
-    if(loading){root.dataset.loading='true';root.setAttribute('aria-busy','true');if(!reduce.matches)$('coil-motion').beginElement?.();}
+    if(loading){$('mode').textContent='LOADING';$('tutorial-mark').hidden=true;root.dataset.loading='true';root.setAttribute('aria-busy','true');if(!reduce.matches)$('coil-motion').beginElement?.();}
     else{delete root.dataset.loading;root.removeAttribute('aria-busy');$('coil-motion').endElement?.();}
     for(const k of ['restart','new','copy','share'])$(k).disabled=loading;
     if(menu){$('mode').textContent='MENU';$('tutorial-mark').hidden=true;}
@@ -51,7 +51,7 @@ export function mountUnarrow(){
   function updateMenu(){const r=session.round;$('resume').hidden=!r;if(r){const d=difficultyForSeed(r.seed),total=DIFFICULTIES[d]?.count;$('resume-meta').textContent=`${d?d[0].toUpperCase()+d.slice(1):'Legacy'} · ${total?`${total-r.left.length}/${total} cleared`:`${r.left.length} left`} · ${time(r.elapsedMs+r.errors*PENALTY)}`;}updateStats();}
   function updateRecord(){const r=record()[puzzle.seed];$('record').textContent=!tutorial()&&Number.isFinite(r)?`Best ${time(r)}`:'';}
   function render(){board.replaceChildren();board.setAttribute('viewBox',`-.48 -.48 ${puzzle.size-.04} ${puzzle.size-.04}`);if(puzzle.difficulty)root.dataset.difficulty=puzzle.difficulty;else delete root.dataset.difficulty;root.dataset.version=puzzle.seed.startsWith('U8-')?'8':puzzle.seed.startsWith('U7-')?'7':puzzle.seed.startsWith('U6-')?'6':'legacy';
-    for(const a of active){const g=svg('g',{class:'unarrow-arrow',tabindex:'0',role:'button','aria-label':`Arrow ${a.id+1}, points ${a.direction[0]===1?'right':a.direction[0]===-1?'left':a.direction[1]===1?'down':'up'}`});g.append(svg('path',{class:'hit'}),svg('path',{class:'shaft'}),svg('path',{class:'head'}),svg('path',{class:'unarrow-speed','aria-hidden':'true'}),svg('path',{class:'unarrow-exit-ink','aria-hidden':'true'}));shape(g,a.cells,a.direction);g.addEventListener('click',()=>fire(a,g));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fire(a,g);}});board.append(g);}
+    for(const a of active){const g=svg('g',{class:'unarrow-arrow',tabindex:'0',role:'button','aria-label':`Arrow ${a.id+1}, points ${a.direction[0]===1?'right':a.direction[0]===-1?'left':a.direction[1]===1?'down':'up'}`});g.append(svg('path',{class:'hit'}),svg('path',{class:'shaft'}),svg('path',{class:'head'}),svg('path',{class:'unarrow-speed','aria-hidden':'true'}),svg('path',{class:'unarrow-exit-ink','aria-hidden':'true'}));shape(g,a.cells,a.direction);g.addEventListener('click',()=>fire(a,g));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)fire(a,g);}});board.append(g);}
   }
   function commitClear(){
     if(cleared)return;stop();cleared=true;board.inert=true;$('pause').hidden=true;
@@ -107,7 +107,7 @@ export function mountUnarrow(){
   function clearMotion(){epoch++;queue=[];running.clear();bumps.clear();}
   function leavePlaying(){if(state()==='playing'){stop();save();}clearMotion();}
   function menu(message=''){
-    request++;buffer.cancel();leavePlaying();machine.go('menu');puzzle=null;board.replaceChildren();updateMenu();$('how').open=!(Number(read(PROGRESS,0))>0);status(message);
+    request++;buffer.cancel();leavePlaying();machine.go('menu');puzzle=null;delete root.dataset.difficulty;delete root.dataset.version;board.replaceChildren();updateMenu();$('how').open=!(Number(read(PROGRESS,0))>0);status(message);
     ($('resume').hidden?$('level-easy'):$('resume')).focus({preventScroll:true});
   }
   function reset(saved=null){
@@ -128,7 +128,7 @@ export function mountUnarrow(){
       const saved=resume?session.round:null;
       if(resume&&!validSave(saved,p)){session.round=null;writeSession(session);menu('Saved round is invalid. Choose a new puzzle.');return;}
       puzzle=p;$('seed').textContent=displaySeed(seed);$('seed-input').value=displaySeed(seed);$('mode').textContent=tutorial()?'TUTORIAL':puzzle.difficulty?puzzle.difficulty.toUpperCase():'TIME TRIAL';$('skip').hidden=!tutorial();$('tutorial-mark').hidden=!tutorial();updateRecord();reset(saved);
-    },()=>{if(token===request&&state()==='loading')menu('Could not prepare puzzle. Try again or open another code.');});
+    },()=>{if(token===request&&state()==='loading'){menu(typeof Worker==='undefined'&&!isImmediate(seed)?'This browser cannot generate this seed without Web Workers. Choose a difficulty for a ready-made puzzle.':'Could not prepare puzzle. Try again or open another code.');$('seed-input').value=displaySeed(seed);$('open-panel').open=true;$('seed-input').focus({preventScroll:true});}});
   }
   function next(d=difficultyForSeed(puzzle?.seed)??'hard'){const exclude=puzzle?.seed??session.round?.seed;buffer.setDifficulty(d);load(buffer.next(exclude));}
   function skip(){write(PROGRESS,5);menu();}
@@ -139,7 +139,7 @@ export function mountUnarrow(){
   for(const d of Object.keys(DIFFICULTIES))$('level-'+d).onclick=()=>{if(state()==='menu')next(d);};
   $('restart').onclick=()=>{if(state()==='ready'||state()==='playing'||state()==='paused'){leavePlaying();machine.go('ready');reset();}};
   $('replay').onclick=()=>{if(state()==='result')reset();};$('new').onclick=()=>{if(state()==='playing'||state()==='ready'||state()==='paused')tutorial()?skip():next();};$('tutorial').onclick=()=>{if(state()==='menu')load(TUTORIAL);};$('skip').onclick=skip;$('next').onclick=()=>{if(state()==='result')tutorial()?menu():next();};
-  $('copy').onclick=()=>puzzle&&state()!=='loading'&&copy(displaySeed(puzzle.seed));$('share').onclick=()=>puzzle&&state()!=='loading'&&share(`UNARROW #${displaySeed(puzzle.seed)}`,link());$('share-result').onclick=()=>state()==='result'&&share(scoreText,link());
+  $('copy').onclick=()=>{if(!puzzle||state()==='loading')return;if(state()==='playing')pause();return copy(displaySeed(puzzle.seed));};$('share').onclick=()=>{if(!puzzle||state()==='loading')return;if(state()==='playing')pause();return share(`UNARROW #${displaySeed(puzzle.seed)}`,link());};$('share-result').onclick=()=>state()==='result'&&share(scoreText,link());
   $('seed-form').onsubmit=e=>{e.preventDefault();if(state()==='menu')load($('seed-input').value);};
   $('sound').onclick=()=>{sound=!sound;write(SOUND,sound);soundLabel();if(sound)beep(false);};soundLabel();
   function background(){if(state()==='playing')pause();else if(state()==='loading')menu('Loading cancelled.');else buffer.cancel();}
@@ -148,5 +148,5 @@ export function mountUnarrow(){
   // seed in the address bar, so refresh always returns to the explicit menu.
   const url=new URL(location.href),supplied=url.searchParams.get('seed');
   if(supplied!==null){url.searchParams.delete('seed');history.replaceState(null,'',url.href);}
-  menu();if(supplied!==null){const seed=normalizeSeed(supplied);if(seed)load(seed);else status('Invalid puzzle code or link.');}
+  menu();if(supplied!==null){const seed=normalizeSeed(supplied);if(seed)load(seed);else{$('seed-input').value=supplied.slice(0,2048);$('open-panel').open=true;status('Invalid puzzle code or link.');}}
 }
