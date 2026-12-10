@@ -1,11 +1,20 @@
 ---
-import GameLayout from "../../layouts/GameLayout.astro";
-import UnarrowGame from "../../games/unarrow/Game.astro";
+// Static hosting: forward in the browser so old share queries survive the rename.
 ---
-<GameLayout title="Unarrow" description="Clear the arrows, untangle the board and beat your time. A seeded solo puzzle.">
-  <UnarrowGame />
-</GameLayout>
-<script>
-  import { mountUnarrow } from "../../games/unarrow/client/main.mjs";
-  mountUnarrow();
-</script>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href="https://tiendu.github.io/games/tangle/" />
+    <title>Tangle — moved</title>
+    <script is:inline>
+      window.location.replace('/games/tangle/' + window.location.search + window.location.hash);
+    </script>
+  </head>
+  <body>
+    <p>Unarrow is now <a href="/games/tangle/">Tangle</a>.</p>
+    <noscript>Enable JavaScript to forward your original puzzle link and play.</noscript>
+  </body>
+</html>

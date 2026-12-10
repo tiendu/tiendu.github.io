@@ -22,7 +22,7 @@ class Element {
   click(){if(!this.disabled){this.onclick?.();this.listeners.click?.();}}
 }
 function harness(t){
-  const store=new Map(),frames=[],intervals=new Map(),events={},workers=[],original=new Map();let url='https://example.test/games/unarrow/',clock=1000,id=0,reduced=false,$,root;
+  const store=new Map(),frames=[],intervals=new Map(),events={},workers=[],original=new Map();let url='https://example.test/games/tangle/',clock=1000,id=0,reduced=false,$,root;
   const assign=(k,v)=>{if(!original.has(k))original.set(k,Object.getOwnPropertyDescriptor(globalThis,k));Object.defineProperty(globalThis,k,{value:v,writable:true,configurable:true});};
   t.after(()=>{for(const [k,d] of original){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}});
   assign('localStorage',{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)});assign('location',{get href(){return url;}});assign('history',{replaceState:(_,__,v)=>{url=v;}});assign('matchMedia',()=>({get matches(){return reduced;}}));assign('performance',{now:()=>clock});assign('requestAnimationFrame',fn=>frames.push(fn));assign('setInterval',fn=>{intervals.set(++id,fn);return id;});assign('clearInterval',i=>intervals.delete(i));assign('navigator',{});assign('Worker',undefined);assign('addEventListener',(k,fn)=>{events[k]=fn;});
@@ -80,8 +80,12 @@ test('unavailable worker preserves saved round and requested seed for retry',t=>
 test('keyboard repeat does not fire a shot; copy and share pause a timed round',async t=>{
   const h=harness(t);h.mount();h.open(seedFromNumber('easy',0));h.click('start');const p=buildPuzzle(h.seed()),id=solve(p.arrows,p.size)[0];h.arrow(id).listeners.keydown({key:'Enter',repeat:true,preventDefault(){}});assert.equal(h.node('left').textContent,'12');
   h.arrow(id).listeners.keydown({key:'Enter',repeat:false,preventDefault(){}});assert.equal(h.node('left').textContent,'11');let copied,shared;navigator.clipboard={writeText:async v=>{copied=v;}};navigator.share=async v=>{shared=v;};
-  h.step(1000);h.click('copy');await Promise.resolve();assert.equal(h.state(),'paused');assert.equal(normalizeSeed(copied),p.seed);const stopped=h.round().elapsedMs;h.step(5000);assert.equal(h.round().elapsedMs,stopped);h.click('continue');h.click('share');await Promise.resolve();assert.equal(h.state(),'paused');assert.equal(new URL(shared.url).searchParams.get('seed'),p.seed);
+  h.step(1000);h.click('copy');await Promise.resolve();assert.equal(h.state(),'paused');assert.equal(normalizeSeed(copied),p.seed);const stopped=h.round().elapsedMs;h.step(5000);assert.equal(h.round().elapsedMs,stopped);h.click('continue');h.click('share');await Promise.resolve();assert.equal(h.state(),'paused');assert.equal(new URL(shared.url).searchParams.get('seed'),p.seed);assert.equal(new URL(shared.url).pathname,'/games/tangle/');assert.equal(shared.title,'Tangle');assert.match(shared.text,/^TANGLE #/);
 });
 test('invalid incoming link is retained in the open-seed form for correction',t=>{
   const h=harness(t);h.mount('https://example.test/games/unarrow/?seed=U8-X-BAD');assert.equal(h.state(),'menu');assert.equal(h.node('open-panel').open,true);assert.equal(h.node('seed-input').value,'U8-X-BAD');assert.match(h.node('menu-status').textContent,/Invalid/);
+});
+
+test('Tangle result branding and canonical share URL preserve the puzzle seed',async t=>{
+  const h=harness(t);h.mount();h.open(seedFromNumber('easy',0));const p=buildPuzzle(h.seed());h.click('start');for(const id of solve(p.arrows,p.size))h.arrow(id).click();h.flush();assert.equal(h.node('result-heading').textContent,'Untangled!');assert.equal(h.node('next').textContent,'Next tangle →');let shared;navigator.share=async v=>{shared=v;};h.click('share-result');await Promise.resolve();assert.equal(shared.title,'Tangle');assert.match(shared.text,/^TANGLE #/);assert.equal(new URL(shared.url).pathname,'/games/tangle/');assert.equal(new URL(shared.url).searchParams.get('seed'),p.seed);
 });

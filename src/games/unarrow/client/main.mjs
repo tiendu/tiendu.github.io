@@ -42,9 +42,9 @@ export function mountUnarrow(){
   function stop(){clearInterval(timer);timer=0;if(runningSince!==null){elapsedMs=elapsed();runningSince=null;}}
   function save(){if(tutorial()||cleared||state()!=='playing')return;session.round={seed:puzzle.seed,left:active.map(a=>a.id),errors,elapsedMs:elapsed()};writeSession(session);lastCheckpoint=performance.now();}
   function begin(){if(document.hidden)return false;machine.go('playing');if(!tutorial()){runningSince=performance.now();save();timer=setInterval(()=>{update();if(performance.now()-lastCheckpoint>=1000)save();},50);buffer.fill();}return true;}
-  function link(){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('seed',puzzle.seed);return u.href;}
+  function link(){const u=new URL(location.href);u.pathname='/games/tangle/';u.search='';u.hash='';u.searchParams.set('seed',puzzle.seed);return u.href;}
   async function copy(text){try{await navigator.clipboard.writeText(text);status('Copied.');}catch{window.prompt('Copy this:',text);}}
-  async function share(text,url){if(navigator.share){try{await navigator.share({title:'Unarrow',text,...(url?{url}:{})});return;}catch(e){if(e.name==='AbortError')return;}}await copy(url?`${text}\n${url}`:text);}
+  async function share(text,url){if(navigator.share){try{await navigator.share({title:'Tangle',text,...(url?{url}:{})});return;}catch(e){if(e.name==='AbortError')return;}}await copy(url?`${text}\n${url}`:text);}
   function beep(bad){if(bad)try{navigator.vibrate?.(20);}catch{}if(!sound)return;try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.frequency.value=bad?140:600;g.gain.setValueAtTime(.035,t);g.gain.exponentialRampToValueAtTime(.001,t+.065);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.07);}catch{}}
   function soundLabel(){$('sound').textContent=`Sound: ${sound?'on':'off'}`;$('sound').setAttribute('aria-pressed',String(sound));}
   function updateStats(){for(const d of LEVELS){const s=session.stats[d];$('stat-'+d).textContent=`${s.clears} clears · ${s.perfect} perfect · Best ${s.fastest===null?'—':time(s.fastest)} · Avg ${s.clears?time(s.total/s.clears):'—'}`;}$('stat-legacy-row').hidden=!session.stats.legacy.clears;}
@@ -63,9 +63,9 @@ export function mountUnarrow(){
   function complete(){
     if(state()!=='playing')return;commitClear();update();updateProgress();
     const result=score(),tut=tutorial();$('final').textContent=tut?'Ready to play.':time(result);$('result-heading').textContent=tut?'You got it!':'Untangled!';$('result-meta').textContent=tut?'Choose a difficulty from the menu.':'';$('result-meta').hidden=!tut;$('result-stats').hidden=tut;$('result-arrows').textContent=String(puzzle.arrows.length);$('result-errors').textContent=String(errors);$('result-penalty').textContent=`+${errors*PENALTY/1000}s`;$('reaction').textContent=tut?'':errors===0?'Smooth operator.':'Not a knot left.';
-    $('next').textContent=tut?'Choose difficulty →':'Next mess →';$('share-result').hidden=tut;
+    $('next').textContent=tut?'Choose difficulty →':'Next tangle →';$('share-result').hidden=tut;
     $('best').textContent=tut?'Tutorial complete.':better?'Personal best. Look at you.':`Best: ${time(record()[puzzle.seed]??result)}`;
-    scoreText=`UNARROW #${displaySeed(puzzle.seed)}\n${time(result)} · ${puzzle.arrows.length} arrows · ${errors} mistakes`;
+    scoreText=`TANGLE #${displaySeed(puzzle.seed)}\n${time(result)} · ${puzzle.arrows.length} arrows · ${errors} mistakes`;
     updateRecord();updateStats();status('');$('result').dataset.fresh='true';machine.go('result');$('result-heading').focus({preventScroll:true});
   }
   function drain(){
@@ -139,7 +139,7 @@ export function mountUnarrow(){
   for(const d of Object.keys(DIFFICULTIES))$('level-'+d).onclick=()=>{if(state()==='menu')next(d);};
   $('restart').onclick=()=>{if(state()==='ready'||state()==='playing'||state()==='paused'){leavePlaying();machine.go('ready');reset();}};
   $('replay').onclick=()=>{if(state()==='result')reset();};$('new').onclick=()=>{if(state()==='playing'||state()==='ready'||state()==='paused')tutorial()?skip():next();};$('tutorial').onclick=()=>{if(state()==='menu')load(TUTORIAL);};$('skip').onclick=skip;$('next').onclick=()=>{if(state()==='result')tutorial()?menu():next();};
-  $('copy').onclick=()=>{if(!puzzle||state()==='loading')return;if(state()==='playing')pause();return copy(displaySeed(puzzle.seed));};$('share').onclick=()=>{if(!puzzle||state()==='loading')return;if(state()==='playing')pause();return share(`UNARROW #${displaySeed(puzzle.seed)}`,link());};$('share-result').onclick=()=>state()==='result'&&share(scoreText,link());
+  $('copy').onclick=()=>{if(!puzzle||state()==='loading')return;if(state()==='playing')pause();return copy(displaySeed(puzzle.seed));};$('share').onclick=()=>{if(!puzzle||state()==='loading')return;if(state()==='playing')pause();return share(`TANGLE #${displaySeed(puzzle.seed)}`,link());};$('share-result').onclick=()=>state()==='result'&&share(scoreText,link());
   $('seed-form').onsubmit=e=>{e.preventDefault();if(state()==='menu')load($('seed-input').value);};
   $('sound').onclick=()=>{sound=!sound;write(SOUND,sound);soundLabel();if(sound)beep(false);};soundLabel();
   function background(){if(state()==='playing')pause();else if(state()==='loading')menu('Loading cancelled.');else buffer.cancel();}
