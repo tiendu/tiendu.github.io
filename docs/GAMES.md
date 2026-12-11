@@ -98,3 +98,9 @@ In particular, `multiplayer/wrangler.number.jsonc` still contains the historic
 migration remains part of the deployed Worker's history. Removing that class or
 namespace requires an explicit Cloudflare migration, not simply deleting a
 configuration entry.
+
+## Tangle
+
+Tangle is a circular, single-player browser puzzle at `/games/tangle/`.
+The T1 seed contract, generator, animation, and client-only queue are described in
+`src/games/tangle/README.md`.

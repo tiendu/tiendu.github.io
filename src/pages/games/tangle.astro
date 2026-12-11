@@ -1,11 +1,11 @@
 ---
 import GameLayout from "../../layouts/GameLayout.astro";
-import TangleGame from "../../games/unarrow/Game.astro";
+import TangleGame from "../../games/tangle/Game.astro";
 ---
-<GameLayout title="Tangle" description="Clear the arrows, untangle the board and beat your time. A seeded solo puzzle.">
+<GameLayout title="Tangle" description="One arrow at a time. A circular, procedural puzzle. Clear the arrows and beat your time.">
   <TangleGame />
 </GameLayout>
 <script>
-  import { mountUnarrow } from "../../games/unarrow/client/main.mjs";
-  mountUnarrow();
+  import { mountTangle } from "../../games/tangle/client/main.mjs";
+  mountTangle();
 </script>

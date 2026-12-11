@@ -5,7 +5,7 @@ const expected = {
   number: "../../games/number/Game.astro",
   six: "../../games/six/Game.astro",
   tank: "../../games/tank/Game.astro",
-  tangle: "../../games/unarrow/Game.astro",
+  tangle: "../../games/tangle/Game.astro",
 };
 for (const [name, importPath] of Object.entries(expected)) {
   const route = `../src/pages/games/${name}.astro`;

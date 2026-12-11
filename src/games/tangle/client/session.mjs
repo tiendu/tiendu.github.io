@@ -1,0 +1,4 @@
+const KEY='tangle:t1:session';
+export function readSession(storage){try{storage??=globalThis.localStorage;const x=JSON.parse(storage.getItem(KEY));if(x?.version===1)return {version:1,round:x.round&&typeof x.round.seed==='string'&&Array.isArray(x.round.left)?x.round:null,stats:x.stats??{},best:x.best??{},sound:x.sound===true}}catch{}return {version:1,round:null,stats:{},best:{},sound:false}}
+export function saveSession(s,storage){try{storage??=globalThis.localStorage;storage.setItem(KEY,JSON.stringify(s))}catch{}}
+export function recordClear(s,board,ms,errors){const d=board.d,x=s.stats[d]??{clears:0,perfect:0,fastest:null};x.clears++;x.perfect+=+(errors===0);x.fastest=x.fastest===null?ms:Math.min(x.fastest,ms);s.stats[d]=x;s.best[board.seed]=Math.min(s.best[board.seed]??Infinity,ms);for(const key of Object.keys(s.best).slice(0,Math.max(0,Object.keys(s.best).length-250)))delete s.best[key];s.round=null;saveSession(s)}
