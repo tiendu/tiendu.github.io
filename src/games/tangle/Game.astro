@@ -10,7 +10,7 @@ import './tangle.css';
       {['easy','medium','hard','evil'].map((d,i)=><button data-level={d}><svg viewBox="0 0 64 64" aria-hidden="true">{Array.from({length:i+1},(_,j)=><path transform={`rotate(${j*103} 32 32)`} d={`M${32+9+j*6} 32A${9+j*6} ${9+j*6} 0 1 1 32 ${32-9-j*6}l-4 -3m4 3l-4 3`}/>)}</svg><strong>{d[0].toUpperCase()+d.slice(1)}</strong><span>{[12,18,28,42][i]} arrows →</span></button>)}
     </div>
     <details><summary>How to play</summary><p>Tap an arrow to send it along its path and out in the direction of its tip. Clear every arrow. A blocked shot adds three seconds. Pinch to zoom; drag to pan. Use + / − and 0 to zoom or reset with a keyboard.</p><button data-tutorial>Try tutorial →</button></details>
-    <details><summary>Open puzzle</summary><form data-seed-form><label>Seed or share link<input data-seed-input maxlength="2048" placeholder="T1-X-C00000000" autocomplete="off" spellcheck="false"/></label><button>Open</button></form></details>
+    <details><summary>Open puzzle</summary><form data-seed-form><label>Seed or share link<input data-seed-input maxlength="2048" placeholder="T2S-X-C00000000" autocomplete="off" spellcheck="false"/></label><button>Open</button></form></details>
     <details><summary>Statistics</summary><div data-stats></div><p>Scores stay on this device.</p></details>
     <details><summary>Settings</summary><button data-sound aria-pressed="false">Sound: off</button></details>
     <p data-menu-status role="status"></p><button data-retry hidden>Retry opening puzzle →</button>

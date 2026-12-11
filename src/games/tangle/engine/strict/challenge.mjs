@@ -1,0 +1,13 @@
+import {shape} from './physics.mjs';
+import {rng,difficulty} from './generator.mjs';
+import {play} from '../src/player.mjs';
+import {memoryPlay} from '../src/memory-player.mjs';
+// Observations derived from visible ink. Only referee sees dependency labels.
+export function challenge(g,paths,deps,reps=3,seed=63001){const n=paths.length,R=g.rings.length,sh=paths.map(p=>shape(g,p));const visible=sh.map((a,i)=>sh.flatMap((b,j)=>{if(i===j)return [];let first=Infinity;for(const c of b.ink){const [u,v]=c.ps;for(let k=0;k<=4;k++){const x=u[0]+(v[0]-u[0])*k/4-a.o.tip[0],y=u[1]+(v[1]-u[1])*k/4-a.o.tip[1],t=x*a.o.dir[0]+y*a.o.dir[1],d=Math.abs(x*a.o.dir[1]-y*a.o.dir[0]);if(t>=0&&d<=.15+c.r+.04)first=Math.min(first,t)}}return Number.isFinite(first)?[{id:j,along:first/R}]:[]}).sort((a,b)=>a.along-b.along));
+ const f=sh.map((a,i)=>{const h=g.nodes[paths[i].at(-1)],b=a.o.tip[0]*a.o.dir[0]+a.o.tip[1]*a.o.dir[1],exit=(-b+Math.sqrt(Math.max(0,b*b+(R+.5)**2-a.o.tip[0]**2-a.o.tip[1]**2)))/R;return {radius:h.ring/R,outer:Math.max(...paths[i].map(v=>g.nodes[v].ring))/R,head:h.p.map(x=>x/R),kind:a.o.kind,angle:h.a,exit,localCount:alive=>visible[i].filter(x=>x.along<=1.6/R&&alive.has(x.id)).length}});
+ const ref=(i,alive)=>deps[i].every(j=>!alive.has(j)),names=['onion','outward','shortest','peripheral','local','sector','opportunistic','adaptive'],memory=['memoryTrace','attentionTrace','followTrace'],scores={},avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
+ for(const name of names){const runs=Array.from({length:reps},(_,k)=>play(f,ref,name,seed+k*7919));scores[name]=avg(runs.map(x=>x.errors/n))}
+ for(const name of memory){const runs=Array.from({length:reps},(_,k)=>memoryPlay(f,visible,ref,name,seed+k*7919));scores[name]=avg(runs.map(x=>x.inspections/n-1))}
+ const structural=difficulty(g,paths,deps),roots=deps.flatMap((d,i)=>d.length?[]:[i]),hidden=roots.length===1&&f[roots[0]].kind!=='out'&&f[roots[0]].radius<1;let branching=0,delayed=0;const r=rng(seed^331); // Structural look-ahead contrast, not measured human regret.
+ for(let k=0;k<3;k++){const alive=new Set(paths.map((_,i)=>i));while(alive.size){const free=[...alive].filter(i=>ref(i,alive));if(free.length>1){branching++;const gain=free.map(i=>{const rest=new Set(alive);rest.delete(i);let added=0;for(let t=0;t<4;t++){const next=[...rest].filter(j=>ref(j,rest)&&!free.includes(j));if(!next.length)break;for(const j of next){rest.delete(j);added++}}return added});delayed=Math.max(delayed,Math.max(...gain)-Math.min(...gain))}alive.delete(free[Math.floor(r()*free.length)])}}
+ return {...structural,scores,effort:Math.min(...names.map(x=>scores[x])),traceEffort:Math.min(...memory.map(x=>scores[x])),hidden,branchRate:branching/(3*n),delayed};}

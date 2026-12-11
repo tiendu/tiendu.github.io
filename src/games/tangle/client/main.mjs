@@ -1,11 +1,11 @@
 import {createBuffer} from './puzzle-buffer.mjs';
-import {parseSeed,tutorial,legal,reachable} from '../engine/puzzle.mjs';
-import {geometryFor,pathModel,pose,collisionOffset,exitOffset,sweepBoxes,sweepsOverlap,collisionTiming,collisionFrame,foldCorridor,escapeBoundary,trajectory,launchFrame,motionMarks,exitParticles} from '../engine/motion.mjs';
+import {parseSeed,tutorial,legal,reachable,SPEC} from '../engine/strict/puzzle.mjs';
+import {geometryFor,pathModel,pose,collisionOffset,exitOffset,sweepBoxes,sweepsOverlap,collisionTiming,collisionFrame,foldCorridor,escapeBoundary,trajectory,launchFrame,motionMarks,exitParticles} from '../engine/strict/motion.mjs';
 import {camera,createHitCache} from './viewport.mjs';
 import {readSession,saveSession,recordClear} from './session.mjs';
 const NS='http://www.w3.org/2000/svg', PENALTY=3000;
 const time=ms=>`${String(Math.floor(ms/60000)).padStart(2,'0')}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}.${String(Math.floor(ms/10)%100).padStart(2,'0')}`;
-export function mountTangle(root=document.querySelector('[data-tangle]')){if(!root||root.dataset.mounted)return;root.dataset.mounted='true';const $=name=>root.querySelector(`[data-${name}]`),svg=$('board'),session=readSession(),buffer=createBuffer(),reduce=matchMedia('(prefers-reduced-motion: reduce)');let board=null,g=null,alive=new Set(),models=new Map(),elements=new Map(),state='menu',errors=0,elapsed=0,since=null,epoch=0,request=0,audio=null,lastSave=0,restoring=false,previousBest=null,pending=[],running=new Map(),sweeps=new Map(),bonking=false,trails=[],resultTimer=null;
+export function mountTangle(root=document.querySelector('[data-tangle]')){if(!root||root.dataset.mounted)return;root.dataset.mounted='true';root.style.setProperty('--shaft-width',SPEC.shaft);root.style.setProperty('--head-width',SPEC.headStroke);const $=name=>root.querySelector(`[data-${name}]`),svg=$('board'),session=readSession(),buffer=createBuffer(),reduce=matchMedia('(prefers-reduced-motion: reduce)');let board=null,g=null,alive=new Set(),models=new Map(),elements=new Map(),state='menu',errors=0,elapsed=0,since=null,epoch=0,request=0,audio=null,lastSave=0,restoring=false,previousBest=null,pending=[],running=new Map(),sweeps=new Map(),bonking=false,trails=[],resultTimer=null;
  const tut=()=>board?.seed==='tutorial',clock=()=>elapsed+(since===null?0:performance.now()-since),score=()=>clock()+(tut()?0:errors*PENALTY),status=s=>{$(state==='result'?'result-status':'status').textContent=s};
  const hits=createHitCache(svg);
  const focus=name=>requestAnimationFrame(()=>{const e=$(name);if(e&&!e.hidden&&!e.closest('[hidden]'))e.focus({preventScroll:true})});
@@ -43,26 +43,26 @@ export function mountTangle(root=document.querySelector('[data-tangle]')){if(!ro
  function accent(el,d,opacity){el.setAttribute('d',d);el.setAttribute('opacity',String(Math.max(0,opacity)))}
  function launch(a,m,ok,sweep){
   const id=a.id,el=elements.get(id),token=epoch,t0=performance.now(),reduced=reduce.matches;
-  const dist=ok?exitOffset(board,m):Math.max(0,collisionOffset(board,a,alive,g)-.17),timing=ok?null:collisionTiming(dist),duration=reduced?0:ok?Math.min(480,235+m.length*8):timing.total;
+  const dist=ok?exitOffset(board,m):collisionOffset(board,a,alive,g),timing=ok?null:collisionTiming(dist),duration=reduced?0:ok?Math.min(480,235+m.length*8):timing.total;
   const corridor=ok||reduced?null:foldCorridor(board,a,alive,m,dist,g),boundary=escapeBoundary(m,board.radius),trail=addTrail(m,ok);let label=null,marks=null,particles=null;
   running.set(id,{sweep});beep(!ok);
   if(ok){alive.delete(id);moveFocus(id);el.setAttribute('tabindex','-1');el.setAttribute('aria-hidden','true');hits.remove(id);status(tut()?'Find another clear path.':'');if(!alive.size){halt();if(!tut())recordClear(session,board,score(),errors)}else save()}
   else{bonking=true;if(!tut())errors++;status(tut()?'Blocked. Clear the arrow in front first.':'Bonk! +3 seconds.');el.classList.add('bonk');if(!tut()&&!reduced){const [x,y]=trajectory(m,dist).tip,r=board.radius-.3;label=node('text',{class:'penalty',x:Math.max(-r,Math.min(r,x)),y:Math.max(-r,Math.min(r,y-.42)),'aria-hidden':'true'});label.textContent='+3s';label.setAttribute('opacity','0');svg.append(label)}save()}
   if(!reduced){marks=node('path',{class:'shot-accent','aria-hidden':'true'});svg.append(marks);if(ok){particles=node('path',{class:'exit-ink','aria-hidden':'true'});svg.append(particles)}}tick();
   function frame(now){if(token!==epoch)return;const ms=Math.max(0,now-t0),p=duration?Math.min(1,ms/duration):1;
-   if(ok){const f=launchFrame(m,dist,p);updatePose(id,f.pose);trace(trail,m,f.offset,boundary);el.style.setProperty('--ink-pulse',String(f.ink));
+   if(ok){const f=launchFrame(m,dist,p);updatePose(id,f.pose);trace(trail,m,f.offset,boundary);
     if(marks){const launch=p<.30,t=m.length+(launch?0:f.offset),opacity=launch?Math.min(1,p*20,(.30-p)*9):Math.max(0,Math.min((p-.30)*16,(.80-p)*6));accent(marks,motionMarks(m,t,launch?[[[-.38,-.26],[-.84,-.45]],[[-.38,.26],[-.84,.45]],[[-.65,0],[-1.10,0]]]:[[[-.4,-.26],[-1.10,-.26]],[[-.4,.26],[-1.10,.26]]]),opacity)}
     if(particles){const q=exitParticles(m,board.radius,(p-.65)/.35);accent(particles,q.d,q.opacity)}
-   }else{const f=collisionFrame(m,dist,reduced?timing.total:ms,timing,corridor);updatePose(id,f.pose);trace(trail,m,reduced||f.contact>=0?dist:f.offset,Infinity);el.style.setProperty('--ink-pulse',String(1+.18*f.squash));
+   }else{const f=collisionFrame(m,dist,reduced?timing.total:ms,timing,corridor);updatePose(id,f.pose);trace(trail,m,reduced||f.contact>=0?dist:f.offset,Infinity);
     if(label)label.setAttribute('opacity',String(f.contact<0?0:Math.max(0,1-f.contact/(timing.total-timing.approach))));
-    if(marks){const opacity=f.contact<0?0:Math.max(0,Math.min(f.contact/25,1-f.contact/210));accent(marks,motionMarks(m,m.length+dist+.17,[[[.12,-.22],[.30,-.42]],[[-.04,-.30],[-.14,-.52]],[[.12,.22],[.30,.42]],[[-.04,.30],[-.14,.52]]]),opacity)}
+    if(marks){const opacity=f.contact<0?0:Math.max(0,Math.min(f.contact/25,1-f.contact/210));accent(marks,motionMarks(m,m.length+dist+SPEC.neck,[[[.12,-.22],[.30,-.42]],[[-.04,-.30],[-.14,-.52]],[[.12,.22],[.30,.42]],[[-.04,.30],[-.14,.52]]]),opacity)}
    }
-   if(p<1){requestAnimationFrame(frame);return}running.delete(id);marks?.remove();particles?.remove();el.style.removeProperty('--ink-pulse');fadeTrail(trail);
+   if(p<1){requestAnimationFrame(frame);return}running.delete(id);marks?.remove();particles?.remove();fadeTrail(trail);
    if(ok){el.remove();elements.delete(id)}else{bonking=false;label?.remove();el.classList.remove('bonk');updatePose(id,pose(m))}pump();finishRound();
   }requestAnimationFrame(frame)
  }
  function next(d){if(state==='playing'||state==='paused'){halt();save()}request++;load(buffer.next(d))}
- async function open(raw,restored=null){const s=parseSeed(raw);if(!s){$('menu-status').textContent='Invalid T1 puzzle code.';return}if(state==='playing'||state==='paused'){halt();save()}const token=++request;cancelShots();buffer.setEnabled(false);show('loading');try{const b=await buffer.open(s.seed);if(token!==request)return;load(b,restored)}catch(e){if(token===request){menu();$('menu-status').textContent=e.message;$('retry').hidden=false;$('retry').onclick=()=>open(s.seed,restored)}}}
+ async function open(raw,restored=null){const s=parseSeed(raw);if(!s){$('menu-status').textContent=/^T1-/i.test(String(raw).trim())||String(raw).includes('seed=T1-')?'T1 puzzles are retired; their original geometry is unchanged. Open a T2S code.':'Invalid T2S puzzle code.';return}if(state==='playing'||state==='paused'){halt();save()}const token=++request;cancelShots();buffer.setEnabled(false);show('loading');try{const b=await buffer.open(s.seed);if(token!==request)return;load(b,restored)}catch(e){if(token===request){menu();$('menu-status').textContent=e.message;$('retry').hidden=false;$('retry').onclick=()=>open(s.seed,restored)}}}
  function pause(){if(state!=='playing'||!alive.size)return;halt();save();cancelShots();render();show('paused')}
  function progressed(){return board&&(alive.size<board.arrows.length||errors>0||clock()>1000)&&alive.size>0}
  function restart(){if(!board)return;if(state==='playing'&&progressed()&&!window.confirm('Restart this puzzle? Your current progress will be lost.'))return;halt();load(board)}

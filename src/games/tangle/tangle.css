@@ -58,10 +58,10 @@ body:has([data-tangle]) > .page-content, .game-page:has([data-tangle]) {
 .tangle progress::-moz-progress-bar { background: var(--ink); }
 .tangle-stage { position: relative; grid-row: 2; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
 .tangle-stage > svg { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
-.tangle-stage .shaft, .tangle-stage .head { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: calc(.105px * var(--ink-pulse, 1)); pointer-events: none; }
-.tangle-stage .head { stroke-width: calc(.145px * var(--ink-pulse, 1)); }
+.tangle-stage .shaft, .tangle-stage .head { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: var(--shaft-width, .105); pointer-events: none; }
+.tangle-stage .head { stroke-width: var(--head-width, .145); }
 .tangle-stage [data-arrow] { cursor: pointer; outline: none; }
-.tangle-stage [data-arrow]:focus-visible .shaft { stroke-width: .18; stroke-dasharray: .22 .10; }
+.tangle-stage [data-arrow]:focus-visible .shaft { opacity: .65; }
 .tangle-stage [data-arrow].bonk { opacity: .75; }
 .tangle-stage .shot-accent { fill: none; stroke: currentColor; stroke-width: .075; stroke-linecap: round; pointer-events: none; }
 /* Passive traces are under live arrows and are never hit targets. */
