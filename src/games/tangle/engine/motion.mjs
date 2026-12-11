@@ -8,3 +8,12 @@ function pointEdge(p,e,g){if(e.kind==='arc'){const a=Math.atan2(p[1],p[0]);if(mo
 // Distance-to-ink is 1-Lipschitz along the ray, so sphere tracing cannot jump a blocker.
 export function collisionOffset(board,a,alive,g=geometryFor(board)){const m=pathModel(g,a.nodes),edges=a.deps.filter(i=>alive.has(i)).flatMap(i=>g.pathEdges(board.arrows[i].nodes).map(k=>g.edges[k]));if(!edges.length)return 0;let t=0;for(let i=0;i<512;i++){const p=m.at(m.length+t),gap=Math.min(...edges.map(e=>pointEdge(p,e,g)))-g.clearance;if(gap<=.005)return Math.max(0,t-.02);t+=Math.min(.25,gap*.8);if(t>board.radius*3)break}return 0}
 export function exitOffset(board,model){return model.length+board.radius*3+2}
+// Conservative swept-ink envelopes. A .12-unit sample spacing bounds curved
+// segment deviation by .12; .45 padding also covers tip, wings and stroke.
+// Compare boxes, not just dependency IDs: independent exits can cross in air.
+export function sweepBoxes(board,model){
+ const end=model.length+board.radius*3+2+.17,n=Math.ceil(end/.12),boxes=[];
+ let a=model.at(0);for(let i=1;i<=n;i++){const b=model.at(end*i/n),pad=.45;boxes.push([Math.min(a[0],b[0])-pad,Math.min(a[1],b[1])-pad,Math.max(a[0],b[0])+pad,Math.max(a[1],b[1])+pad]);a=b}
+ return boxes;
+}
+export function sweepsOverlap(a,b){return a.some(x=>b.some(y=>x[0]<=y[2]&&x[2]>=y[0]&&x[1]<=y[3]&&x[3]>=y[1]))}
