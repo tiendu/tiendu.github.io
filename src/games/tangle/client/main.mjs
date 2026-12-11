@@ -1,11 +1,11 @@
 import {createBuffer} from './puzzle-buffer.mjs';
 import {parseSeed,tutorial,legal,reachable} from '../engine/puzzle.mjs';
-import {geometryFor,pathModel,pose,collisionOffset,exitOffset,sweepBoxes,sweepsOverlap} from '../engine/motion.mjs';
+import {geometryFor,pathModel,pose,collisionOffset,exitOffset,sweepBoxes,sweepsOverlap,collisionTiming,collisionFrame,foldCorridor,escapeBoundary,trajectory,launchFrame,motionMarks,exitParticles} from '../engine/motion.mjs';
 import {camera,createHitCache} from './viewport.mjs';
 import {readSession,saveSession,recordClear} from './session.mjs';
 const NS='http://www.w3.org/2000/svg', PENALTY=3000;
 const time=ms=>`${String(Math.floor(ms/60000)).padStart(2,'0')}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}.${String(Math.floor(ms/10)%100).padStart(2,'0')}`;
-export function mountTangle(root=document.querySelector('[data-tangle]')){if(!root||root.dataset.mounted)return;root.dataset.mounted='true';const $=name=>root.querySelector(`[data-${name}]`),svg=$('board'),session=readSession(),buffer=createBuffer(),reduce=matchMedia('(prefers-reduced-motion: reduce)');let board=null,g=null,alive=new Set(),models=new Map(),elements=new Map(),state='menu',errors=0,elapsed=0,since=null,epoch=0,request=0,audio=null,lastSave=0,restoring=false,previousBest=null,pending=[],running=new Map(),sweeps=new Map(),bonking=false;
+export function mountTangle(root=document.querySelector('[data-tangle]')){if(!root||root.dataset.mounted)return;root.dataset.mounted='true';const $=name=>root.querySelector(`[data-${name}]`),svg=$('board'),session=readSession(),buffer=createBuffer(),reduce=matchMedia('(prefers-reduced-motion: reduce)');let board=null,g=null,alive=new Set(),models=new Map(),elements=new Map(),state='menu',errors=0,elapsed=0,since=null,epoch=0,request=0,audio=null,lastSave=0,restoring=false,previousBest=null,pending=[],running=new Map(),sweeps=new Map(),bonking=false,trails=[],resultTimer=null;
  const tut=()=>board?.seed==='tutorial',clock=()=>elapsed+(since===null?0:performance.now()-since),score=()=>clock()+(tut()?0:errors*PENALTY),status=s=>{$(state==='result'?'result-status':'status').textContent=s};
  const hits=createHitCache(svg);
  const focus=name=>requestAnimationFrame(()=>{const e=$(name);if(e&&!e.hidden&&!e.closest('[hidden]'))e.focus({preventScroll:true})});
@@ -22,10 +22,16 @@ export function mountTangle(root=document.querySelector('[data-tangle]')){if(!ro
  function render(){svg.replaceChildren();elements.clear();hits.clear();for(const a of board.arrows){if(!alive.has(a.id))continue;const e=node('g',{'data-arrow':a.id,tabindex:'0',role:'button','aria-label':`Arrow ${a.id+1}, ${g.ray(a.nodes).kind==='out'?'outward':g.ray(a.nodes).kind==='in'?'inward':g.ray(a.nodes).kind==='cw'?'clockwise tangent':'counterclockwise tangent'}`});e.append(node('path',{class:'shaft'}),node('path',{class:'head'}));svg.append(e);elements.set(a.id,e);updatePose(a.id,pose(models.get(a.id)));hits.add(e);e.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&!ev.repeat){ev.preventDefault();shoot(a.id)}})}}
  function load(b,restored=null){cancelShots();board=b;g=geometryFor(b);models=new Map(b.arrows.map(a=>[a.id,pathModel(g,a.nodes)]));alive=new Set(b.arrows.map(a=>a.id));sweeps=new Map();previousBest=session.best[b.seed]??null;errors=0;elapsed=0;since=null;if(restored&&reachable(b,restored.left)&&Number.isInteger(restored.errors)&&restored.errors>=0&&Number.isFinite(restored.elapsed)&&restored.elapsed>=0){alive=new Set(restored.left);errors=restored.errors;elapsed=restored.elapsed}else restored=null;restoring=!!restored;$('replace-note').hidden=tut()||restoring||!session.round;$('new').textContent=tut()?'Menu →':'New →';setUrlSeed(tut()?null:b.seed);view.fit(b.radius);render();$('seed').textContent=tut()?'Practice':b.seed;$('best').textContent=session.best[b.seed]!=null?'Best '+time(session.best[b.seed]):'';$('copy').hidden=$('share').hidden=tut();$('status').textContent=tut()?'Find an arrow with a clear path.':'';tick();show(restored?'paused':'ready');if(tut())begin()}
  function begin(){if(!board||document.hidden||!['ready','paused'].includes(state))return;if(!tut())since=performance.now();show('playing');save();requestAnimationFrame(()=>{if(state==='playing')elements.get([...alive][0])?.focus({preventScroll:true})})}
- function cancelShots(){epoch++;pending=[];running.clear();bonking=false}
- function finishRound(){if(alive.size||running.size||pending.length||state!=='playing')return;
+ function clearTrail(t){clearTimeout(t.timer);t.el.remove();trails=trails.filter(x=>x!==t)}
+ function clearTrails(){for(const t of [...trails])clearTrail(t)}
+ function addTrail(m,ok){const el=node('g',{class:'trajectory','aria-hidden':'true','data-trail':ok?'exit':'blocked'}),body=node('path',{class:'trail-body'}),ray=node('path',{class:'trail-ray'});el.append(body,ray);svg.prepend(el);const t={el,body,ray,timer:null};trails.push(t);while(trails.length>6)clearTrail(trails[0]);if(ok)body.setAttribute('d',trajectory(m,0,{body:true}).body);return t}
+ function trace(t,m,offset,limit){if(t.el.isConnected)t.ray.setAttribute('d',trajectory(m,offset,{limit}).ray)}
+ function fadeTrail(t){if(!t.el.isConnected)return;t.timer=setTimeout(()=>{if(reduce.matches){clearTrail(t);return}t.el.classList.add('fading');t.timer=setTimeout(()=>clearTrail(t),900)},400)}
+ function cancelShots(){epoch++;pending=[];running.clear();bonking=false;clearTimeout(resultTimer);resultTimer=null;clearTrails()}
+ function finishRound(){if(alive.size||running.size||pending.length||state!=='playing'||resultTimer!==null)return;
+  const token=epoch;resultTimer=setTimeout(()=>{resultTimer=null;if(token!==epoch||state!=='playing')return;clearTrails();
   $('result-title').textContent=tut()?'You got it!':'Untangled!';$('final').textContent=tut()?'Ready to play.':time(score());$('result-meta').textContent=tut()?'Choose a difficulty from the menu.':`${board.arrows.length} arrows · ${errors} mistakes · +${errors*3}s`;
-  $('result-best').textContent=tut()?'':previousBest===null||score()<previousBest?'Personal best.':`Best: ${time(previousBest)}`;$('result-status').textContent='';$('next').textContent=tut()?'Choose difficulty →':'Next tangle →';$('share-result').hidden=tut();show('result')}
+  $('result-best').textContent=tut()?'':previousBest===null||score()<previousBest?'Personal best.':`Best: ${time(previousBest)}`;$('result-status').textContent='';$('next').textContent=tut()?'Choose difficulty →':'Next tangle →';$('share-result').hidden=tut();show('result')},reduce.matches?0:400)}
  function moveFocus(id){const el=elements.get(id);if(document.activeElement!==el)return;const ids=[...alive].filter(i=>i!==id).sort((a,b)=>a-b);const next=ids.find(i=>i>id)??ids[0];if(next!==undefined)elements.get(next)?.focus({preventScroll:true});else $('pause').focus({preventScroll:true})}
  function shoot(id){if(state!=='playing'||!alive.has(id)||pending.includes(id)||running.has(id))return;pending.push(id);pump()}
  function pump(){if(state!=='playing'||bonking)return;while(pending.length){const id=pending[0];if(!alive.has(id)){pending.shift();continue}const a=board.arrows[id],m=models.get(id),ok=legal(a,alive);let sweep=null;
@@ -33,15 +39,28 @@ export function mountTangle(root=document.querySelector('[data-tangle]')){if(!ro
   if(ok){sweep=sweeps.get(id);if(!sweep){sweep=sweepBoxes(board,m);sweeps.set(id,sweep)}if([...running.values()].some(r=>sweepsOverlap(sweep,r.sweep)))return}
   pending.shift();launch(a,m,ok,sweep);if(!ok)return;
  }finishRound()}
- // Decorative accents use the same tangent as the actual moving arrow.
- function motionAccent(el,m,t,p,ok){const [x,y]=m.at(t),[dx,dy]=m.tangent(t),point=(u,v)=>`${x+dx*u-dy*v} ${y+dy*u+dx*v}`;
-  if(ok){el.setAttribute('d',`M${point(-.5,.26)}L${point(-.86,.26)}M${point(-.5,-.26)}L${point(-.86,-.26)}`);el.setAttribute('opacity',String(Math.max(0,.65*(1-p/.55))))}
-  else{el.setAttribute('d',`M${point(.15,.26)}L${point(.28,.43)}M${point(.15,-.26)}L${point(.28,-.43)}`);el.setAttribute('opacity',String(Math.max(0,1-Math.abs(p-.42)*5)*.8))}}
- function launch(a,m,ok,sweep){const id=a.id,el=elements.get(id),token=epoch,t0=performance.now(),duration=reduce.matches?0:ok?Math.min(390,200+m.length*8):320,dist=ok?exitOffset(board,m):collisionOffset(board,a,alive,g);let label=null,accent=null;running.set(id,{sweep});beep(!ok);
+ // All visual feedback follows the actual model, not a second collision rule.
+ function accent(el,d,opacity){el.setAttribute('d',d);el.setAttribute('opacity',String(Math.max(0,opacity)))}
+ function launch(a,m,ok,sweep){
+  const id=a.id,el=elements.get(id),token=epoch,t0=performance.now(),reduced=reduce.matches;
+  const dist=ok?exitOffset(board,m):Math.max(0,collisionOffset(board,a,alive,g)-.17),timing=ok?null:collisionTiming(dist),duration=reduced?0:ok?Math.min(480,235+m.length*8):timing.total;
+  const corridor=ok||reduced?null:foldCorridor(board,a,alive,m,dist,g),boundary=escapeBoundary(m,board.radius),trail=addTrail(m,ok);let label=null,marks=null,particles=null;
+  running.set(id,{sweep});beep(!ok);
   if(ok){alive.delete(id);moveFocus(id);el.setAttribute('tabindex','-1');el.setAttribute('aria-hidden','true');hits.remove(id);status(tut()?'Find another clear path.':'');if(!alive.size){halt();if(!tut())recordClear(session,board,score(),errors)}else save()}
-  else{bonking=true;if(!tut())errors++;status(tut()?'Blocked. Clear the arrow in front first.':'Bonk! +3 seconds.');el.classList.add('bonk');if(!tut()&&!reduce.matches){const [x,y]=m.at(m.length+dist),r=board.radius-.3;label=node('text',{class:'penalty',x:Math.max(-r,Math.min(r,x)),y:Math.max(-r,Math.min(r,y-.42)),'aria-hidden':'true'});label.textContent='+3s';svg.append(label)}save()}if(!reduce.matches){accent=node('path',{class:'shot-accent','aria-hidden':'true'});svg.append(accent)}tick();
-  function frame(now){if(token!==epoch)return;const p=duration?Math.min(1,(now-t0)/duration):1;if(ok){const off=dist*p*p;updatePose(id,pose(m,off));if(accent&&p<.55)motionAccent(accent,m,Math.min(m.length+off,m.length+dist),p,true);else accent?.setAttribute('opacity','0')}else{const t=p<.42?p/.42:(1-p)/.58,off=Math.max(0,dist-.17)*Math.max(0,t),compression=Math.min(m.length*.25,.38)*Math.sin(Math.PI*p)**4;updatePose(id,pose(m,off,compression));if(label)label.setAttribute('opacity',String(Math.sin(Math.PI*p)));if(accent)motionAccent(accent,m,m.length+Math.max(0,dist-.17),p,false)}if(p<1){requestAnimationFrame(frame);return}running.delete(id);accent?.remove();if(ok){el.remove();elements.delete(id)}else{bonking=false;label?.remove();el.classList.remove('bonk');updatePose(id,pose(m))}pump();finishRound()}
-  requestAnimationFrame(frame)}
+  else{bonking=true;if(!tut())errors++;status(tut()?'Blocked. Clear the arrow in front first.':'Bonk! +3 seconds.');el.classList.add('bonk');if(!tut()&&!reduced){const [x,y]=trajectory(m,dist).tip,r=board.radius-.3;label=node('text',{class:'penalty',x:Math.max(-r,Math.min(r,x)),y:Math.max(-r,Math.min(r,y-.42)),'aria-hidden':'true'});label.textContent='+3s';label.setAttribute('opacity','0');svg.append(label)}save()}
+  if(!reduced){marks=node('path',{class:'shot-accent','aria-hidden':'true'});svg.append(marks);if(ok){particles=node('path',{class:'exit-ink','aria-hidden':'true'});svg.append(particles)}}tick();
+  function frame(now){if(token!==epoch)return;const ms=Math.max(0,now-t0),p=duration?Math.min(1,ms/duration):1;
+   if(ok){const f=launchFrame(m,dist,p);updatePose(id,f.pose);trace(trail,m,f.offset,boundary);el.style.setProperty('--ink-pulse',String(f.ink));
+    if(marks){const launch=p<.30,t=m.length+(launch?0:f.offset),opacity=launch?Math.min(1,p*20,(.30-p)*9):Math.max(0,Math.min((p-.30)*16,(.80-p)*6));accent(marks,motionMarks(m,t,launch?[[[-.38,-.26],[-.84,-.45]],[[-.38,.26],[-.84,.45]],[[-.65,0],[-1.10,0]]]:[[[-.4,-.26],[-1.10,-.26]],[[-.4,.26],[-1.10,.26]]]),opacity)}
+    if(particles){const q=exitParticles(m,board.radius,(p-.65)/.35);accent(particles,q.d,q.opacity)}
+   }else{const f=collisionFrame(m,dist,reduced?timing.total:ms,timing,corridor);updatePose(id,f.pose);trace(trail,m,reduced||f.contact>=0?dist:f.offset,Infinity);el.style.setProperty('--ink-pulse',String(1+.18*f.squash));
+    if(label)label.setAttribute('opacity',String(f.contact<0?0:Math.max(0,1-f.contact/(timing.total-timing.approach))));
+    if(marks){const opacity=f.contact<0?0:Math.max(0,Math.min(f.contact/25,1-f.contact/210));accent(marks,motionMarks(m,m.length+dist+.17,[[[.12,-.22],[.30,-.42]],[[-.04,-.30],[-.14,-.52]],[[.12,.22],[.30,.42]],[[-.04,.30],[-.14,.52]]]),opacity)}
+   }
+   if(p<1){requestAnimationFrame(frame);return}running.delete(id);marks?.remove();particles?.remove();el.style.removeProperty('--ink-pulse');fadeTrail(trail);
+   if(ok){el.remove();elements.delete(id)}else{bonking=false;label?.remove();el.classList.remove('bonk');updatePose(id,pose(m))}pump();finishRound();
+  }requestAnimationFrame(frame)
+ }
  function next(d){if(state==='playing'||state==='paused'){halt();save()}request++;load(buffer.next(d))}
  async function open(raw,restored=null){const s=parseSeed(raw);if(!s){$('menu-status').textContent='Invalid T1 puzzle code.';return}if(state==='playing'||state==='paused'){halt();save()}const token=++request;cancelShots();buffer.setEnabled(false);show('loading');try{const b=await buffer.open(s.seed);if(token!==request)return;load(b,restored)}catch(e){if(token===request){menu();$('menu-status').textContent=e.message;$('retry').hidden=false;$('retry').onclick=()=>open(s.seed,restored)}}}
  function pause(){if(state!=='playing'||!alive.size)return;halt();save();cancelShots();render();show('paused')}
