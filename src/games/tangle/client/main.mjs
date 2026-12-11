@@ -1,6 +1,6 @@
 import {createBuffer} from './puzzle-buffer.mjs';
-import {parseSeed,tutorial,legal,reachable,SPEC} from '../engine/strict/puzzle.mjs';
-import {geometryFor,pathModel,pose,collisionOffset,exitOffset,sweepBoxes,sweepsOverlap,collisionTiming,collisionFrame,foldCorridor,escapeBoundary,trajectory,launchFrame,motionMarks,exitParticles} from '../engine/strict/motion.mjs';
+import {parseSeed,tutorial,legal,reachable,SPEC} from '../engine/balanced/puzzle.mjs';
+import {geometryFor,pathModel,pose,collisionOffset,exitOffset,sweepBoxes,sweepsOverlap,collisionTiming,collisionFrame,foldCorridor,escapeBoundary,trajectory,launchFrame,motionMarks,exitParticles} from '../engine/balanced/motion.mjs';
 import {camera,createHitCache} from './viewport.mjs';
 import {readSession,saveSession,recordClear} from './session.mjs';
 const NS='http://www.w3.org/2000/svg', PENALTY=3000;
@@ -62,7 +62,7 @@ export function mountTangle(root=document.querySelector('[data-tangle]')){if(!ro
   }requestAnimationFrame(frame)
  }
  function next(d){if(state==='playing'||state==='paused'){halt();save()}request++;load(buffer.next(d))}
- async function open(raw,restored=null){const s=parseSeed(raw);if(!s){$('menu-status').textContent=/^T1-/i.test(String(raw).trim())||String(raw).includes('seed=T1-')?'T1 puzzles are retired; their original geometry is unchanged. Open a T2S code.':'Invalid T2S puzzle code.';return}if(state==='playing'||state==='paused'){halt();save()}const token=++request;cancelShots();buffer.setEnabled(false);show('loading');try{const b=await buffer.open(s.seed);if(token!==request)return;load(b,restored)}catch(e){if(token===request){menu();$('menu-status').textContent=e.message;$('retry').hidden=false;$('retry').onclick=()=>open(s.seed,restored)}}}
+ async function open(raw,restored=null){const s=parseSeed(raw);if(!s){$('menu-status').textContent=(/^(T1|T2S)-/i.test(String(raw).trim())||/seed=(T1|T2S)-/i.test(String(raw)))?'T1 and T2S puzzles are retired; their original geometry is unchanged. Open a T2B code.':'Invalid T2B puzzle code.';return}if(state==='playing'||state==='paused'){halt();save()}const token=++request;cancelShots();buffer.setEnabled(false);show('loading');try{const b=await buffer.open(s.seed);if(token!==request)return;load(b,restored)}catch(e){if(token===request){menu();$('menu-status').textContent=e.message;$('retry').hidden=false;$('retry').onclick=()=>open(s.seed,restored)}}}
  function pause(){if(state!=='playing'||!alive.size)return;halt();save();cancelShots();render();show('paused')}
  function progressed(){return board&&(alive.size<board.arrows.length||errors>0||clock()>1000)&&alive.size>0}
  function restart(){if(!board)return;if(state==='playing'&&progressed()&&!window.confirm('Restart this puzzle? Your current progress will be lost.'))return;halt();load(board)}

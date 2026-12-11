@@ -1,0 +1,1 @@
+export function canonical(g,paths){const loc=g.nodes.map(n=>[n.ring-1,Math.round(n.a*g.rings[n.ring-1]/(2*Math.PI))]),keys=[];for(let k=0;k<g.rings[0];k++)for(const sign of [-1,1])keys.push(paths.map(p=>p.map(i=>{const [r,j]=loc[i],n=g.rings[r],q=((sign*j+k*n/g.rings[0])%n+n)%n;return g.levels[r][q]}).join(',')).sort().join(';'));return keys.sort()[0]}
