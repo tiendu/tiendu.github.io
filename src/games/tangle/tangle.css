@@ -58,9 +58,15 @@ body:has([data-tangle]) > .page-content, .game-page:has([data-tangle]) {
 .tangle progress::-moz-progress-bar { background: var(--ink); }
 .tangle-stage { position: relative; grid-row: 2; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
 .tangle-stage > svg { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
-.tangle-stage .lattice-nodes { fill: currentColor; opacity: .22; pointer-events: none; }
+.tangle-stage .lattice-nodes { fill: currentColor; opacity: .22; pointer-events: none; transition: opacity 240ms ease-out; }
 .tangle-stage .shaft, .tangle-stage .head { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: var(--shaft-width, .105); pointer-events: none; }
 .tangle-stage .head { stroke-width: var(--head-width, .145); }
+.tangle-stage .head-focus { fill: currentColor; opacity: 0; pointer-events: none; }
+.tangle-stage [data-arrow]:not(.in-flight).preview .head-focus,
+.tangle-stage [data-arrow]:not(.in-flight):focus-visible .head-focus { opacity: .075; }
+.tangle-stage .impact-ripple { pointer-events: none; }
+.tangle-stage .impact-ripple circle { fill: none; stroke: currentColor; stroke-width: .045; opacity: .55; animation: tangle-impact 320ms ease-out both; }
+@keyframes tangle-impact { from { transform: scale(.65); opacity: .65; } to { transform: scale(3.2); opacity: 0; } }
 .tangle-stage [data-arrow] { cursor: pointer; outline: none; }
 .tangle-stage [data-arrow]:focus-visible .shaft { opacity: .65; }
 .tangle-stage [data-arrow].bonk { opacity: .75; }
@@ -108,4 +114,4 @@ body:has([data-tangle]) > .page-content, .game-page:has([data-tangle]) {
 @keyframes tangle-blink { 0%,46%,52%,100% { transform: scaleY(1); } 49% { transform: scaleY(.15); } }
 @keyframes tangle-pop { 0% { transform: scale(.7); } 70% { transform: scale(1.08); } 100% { transform: scale(1); } }
 @keyframes tangle-coil { 0% { stroke-dashoffset: 100; } 100% { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .tangle-eyes, .tangle-celebrate, .tangle-coil { animation: none; } .tangle-stage .trajectory { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tangle-eyes, .tangle-celebrate, .tangle-coil { animation: none; } .tangle-stage .trajectory, .tangle-stage .lattice-nodes { transition: none; } .tangle-stage .impact-ripple circle { animation: none; opacity: .55; } }

@@ -7,7 +7,25 @@ export function pose(model,offset=0,compression=0){const start=Math.min(model.le
   d+='L'+pt(model.at(end));
  }const h=model.at(end),v=model.tangent(end),s=[-v[1],v[0]],wing=sign=>h.map((x,i)=>x-SPEC.headLength*v[i]+sign*SPEC.wing*s[i]);return {d,head:`M${pt(wing(1))}L${pt(h)}L${pt(wing(-1))}`};}
 // Conservative earliest contact relative to the visible head, not the lattice node.
-export function collisionOffset(board,a,alive,g=geometryFor(board)){const m=shape(g,a.nodes);let first=Infinity;for(const j of a.deps)if(alive.has(j)){const c=contact(g,m,shape(g,board.arrows[j].nodes));if(c.possible===null)throw Error('Missing certified contact');first=Math.min(first,c.possible)}return Number.isFinite(first)?Math.max(0,first-.00001):0}
+// Closest points on two segments, including crossing and degenerate segments.
+function closestSegments(a,b,c,d){
+ const sub=(p,q)=>p.map((x,i)=>x-q[i]),dot=(p,q)=>p[0]*q[0]+p[1]*q[1],cross=(p,q)=>p[0]*q[1]-p[1]*q[0],add=(p,v,t)=>p.map((x,i)=>x+t*v[i]);
+ const project=(p,u,v)=>{const w=sub(v,u);return add(u,w,Math.max(0,Math.min(1,dot(sub(p,u),w)/(dot(w,w)||1))))};
+ const u=sub(b,a),v=sub(d,c),q=sub(c,a),z=cross(u,v);if(Math.abs(z)>1e-12){const t=cross(q,v)/z,k=cross(q,u)/z;if(t>=0&&t<=1&&k>=0&&k<=1){const p=add(a,u,t);return {a:p,b:p,d:0}}}
+ return [[a,project(a,c,d)],[b,project(b,c,d)],[project(c,a,b),c],[project(d,a,b),d]].map(([a,b])=>({a,b,d:Math.hypot(...sub(a,b))})).reduce((x,y)=>x.d<=y.d?x:y);
+}
+// Use the same conservative first-contact solver as collisionOffset. Locate the
+// closest ink surfaces at that instant; arc chords have the existing sagitta bound.
+// This is a visual witness, not a second legality test or a new collision model.
+export function collisionImpact(board,a,alive,g=geometryFor(board)){
+ const m=shape(g,a.nodes);let first=Infinity,blocker=null,blockerId=null,bracket=null;
+ for(const j of a.deps)if(alive.has(j)){const b=shape(g,board.arrows[j].nodes),c=contact(g,m,b);if(c.possible===null)throw Error('Missing certified contact');if(c.possible<first){first=c.possible;blocker=b;blockerId=j;bracket=c}}
+ if(!blocker)return {offset:0,point:null,blocker:null};
+ const shift=p=>p.map((x,i)=>x+first*m.o.dir[i]),tip=shift(m.o.tip),moving=[{ps:[m.o.tip,tip],r:SPEC.shaft/2},...m.o.heads.map(h=>({...h,ps:h.ps.map(shift)}))];let best=null;
+ for(const x of moving)for(const y of blocker.ink){const q=closestSegments(...x.ps,...y.ps),gap=q.d-x.r-y.r;if(!best||gap<best.gap){const t=q.d>1e-12?(q.d+x.r-y.r)/(2*q.d):.5;best={gap,point:q.a.map((v,i)=>v+(q.b[i]-v)*t)}}}
+ return {offset:Math.max(0,first-.00001),point:best.point,blocker:blockerId,bracket,gap:best.gap};
+}
+export function collisionOffset(board,a,alive,g=geometryFor(board)){return collisionImpact(board,a,alive,g).offset}
 export function exitOffset(board,model){return model.length+board.radius*3+2}
 // Conservative swept-ink envelopes. A .12-unit sample spacing bounds curved
 // segment deviation by .12; .45 padding also covers tip, wings and stroke.
