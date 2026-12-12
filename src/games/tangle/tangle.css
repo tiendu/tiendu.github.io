@@ -77,7 +77,6 @@ body:has([data-tangle]) > .page-content, .game-page:has([data-tangle]) {
 .tangle-stage .trajectory path { fill: none; stroke: currentColor; stroke-width: .065; stroke-linecap: round; stroke-dasharray: .18 .15; pointer-events: none; }
 .tangle-stage .trail-body { opacity: .6; }
 .tangle-stage .exit-ink { fill: none; stroke: currentColor; stroke-width: .10; stroke-linecap: round; pointer-events: none; }
-.tangle-face { stroke-width: 2.7; }
 .tangle-stage .penalty { font: bold italic .48px system-ui, sans-serif; text-anchor: middle; fill: var(--ink); stroke: var(--paper); stroke-width: .10; paint-order: stroke; pointer-events: none; }
 .tangle-stage [data-reset-view] { position: absolute; bottom: 4px; right: 4px; font-size: 12px; background: var(--paper); }
 .tangle-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: var(--paper); padding: 12px; gap: 9px; overflow: auto; }
@@ -87,9 +86,7 @@ body:has([data-tangle]) > .page-content, .game-page:has([data-tangle]) {
 .tangle-overlay > button, .tangle-overlay [data-next] { background: var(--ink); color: var(--paper); padding-inline: 20px; }
 .tangle-overlay .tangle-actions { width: min(100%, 420px); }
 .tangle-mascot { width: clamp(65px, 18%, 100px); max-height: 100px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
-.tangle-eyes { transform-origin: center; transform-box: fill-box; animation: tangle-blink 4.6s infinite; }
 .tangle-celebrate { animation: tangle-pop .34s ease-out; }
-.tangle-coil { stroke-dasharray: 100; animation: tangle-coil 1.8s linear infinite; }
 .tangle-footer { position: relative; }
 .tangle[data-tutorial=true] .tangle-hud > strong { font-size: 22px; }
 .tangle-footer p { font-size: 12px; color: var(--muted); height: 1.4em; line-height: 1.4; margin: 0; overflow-wrap: anywhere; }
@@ -111,16 +108,27 @@ body:has([data-tangle]) > .page-content, .game-page:has([data-tangle]) {
   .tangle:not([data-state=menu]) .tangle-nav { width: 100%; }
   .tangle-actions button { font-size: 12px; padding-inline: 6px; }
 }
-@keyframes tangle-blink { 0%,46%,52%,100% { transform: scaleY(1); } 49% { transform: scaleY(.15); } }
 @keyframes tangle-pop { 0% { transform: scale(.7); } 70% { transform: scale(1.08); } 100% { transform: scale(1); } }
-@keyframes tangle-coil { 0% { stroke-dashoffset: 100; } 100% { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .tangle-eyes, .tangle-celebrate, .tangle-coil { animation: none; } .tangle-stage .trajectory, .tangle-stage .lattice-nodes { transition: none; } .tangle-stage .impact-ripple circle { animation: none; opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .tangle-celebrate { animation: none; } .tangle-stage .trajectory, .tangle-stage .lattice-nodes { transition: none; } .tangle-stage .impact-ripple circle { animation: none; opacity: .55; } }
 /* Kinetic ink: the board's real shaft/head widths never change. */
 .tangle-nav-mode { display: flex; align-items: center; gap: 6px; }
 .tangle-mini-mascot { width: 29px; height: 29px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .tangle[data-state=menu] .tangle-mini-mascot { display: none; }
-.tangle-mini-mascot > g { display: none; }
-.tangle-mini-mascot[data-mood=idle] .mood-idle, .tangle-mini-mascot[data-mood=bonk] .mood-bonk, .tangle-mini-mascot[data-mood=shock] .mood-shock, .tangle-mini-mascot[data-mood=victory] .mood-victory { display: inline; }
+/* Shared mascot: one ring, a separate face, stable footprint in every mood. */
+.tangle .tangle-mascot-art { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.tangle-mascot-art .mascot-ring { stroke-width: 2.6; }
+.tangle-mascot-art > g { display: none; }
+.tangle-mascot-art[data-mood=idle] > .mood-idle, .tangle-mascot-art[data-mood=bonk] > .mood-bonk, .tangle-mascot-art[data-mood=shock] > .mood-shock, .tangle-mascot-art[data-mood=victory] > .mood-victory { display: inline; }
+.tangle-mascot-art .mascot-grin { opacity: 0; }
+.tangle-mascot-art .mascot-look { animation: mascot-look 8s ease-in-out infinite; }
+.tangle-mascot-art .mascot-eyes { transform-box: fill-box; transform-origin: center; animation: mascot-blink 4.8s ease-in-out infinite; }
+.tangle-mascot-art .mascot-smile { animation: mascot-smile 8s steps(1,end) infinite; }
+.tangle-mascot-art .mascot-grin { animation: mascot-grin 8s steps(1,end) infinite; }
+@keyframes mascot-look { 0%, 34%, 69%, 100% { transform: translateX(0); } 13%, 23% { transform: translateX(-2px); } 48%, 58% { transform: translateX(2px); } }
+@keyframes mascot-blink { 0%, 45%, 50%, 100% { transform: scaleY(1); } 47.5% { transform: scaleY(.08); } }
+@keyframes mascot-smile { 0%, 90%, 100% { opacity: 1; } 78% { opacity: 0; } }
+@keyframes mascot-grin { 0%, 90%, 100% { opacity: 0; } 78% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tangle-mascot-art .mascot-look, .tangle-mascot-art .mascot-eyes, .tangle-mascot-art .mascot-smile, .tangle-mascot-art .mascot-grin { animation: none; } }
 .tangle-stage .ink-wake { opacity: 0; animation: tangle-wake 145ms linear; pointer-events: none; }
 .tangle-stage .ink-wake path { stroke: currentColor; fill: none; stroke-width: var(--shaft-width); stroke-linecap: round; stroke-linejoin: round; }
 .tangle-stage .ink-wake .wake-head { stroke-width: var(--head-width); }

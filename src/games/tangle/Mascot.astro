@@ -1,0 +1,32 @@
+---
+interface Props {
+  class?: string;
+  mood?: 'idle' | 'bonk' | 'shock' | 'victory';
+  live?: boolean;
+}
+const { class: className, mood = 'idle', live = false } = Astro.props;
+---
+<svg class:list={['tangle-mascot-art', className]} data-mood={mood} data-live-mascot={live ? 'true' : undefined} viewBox="0 0 44 44" aria-hidden="true">
+  <!-- One continuous circular arrow; the face never intersects the ink. -->
+  <path class="mascot-ring" d="M22 5.5A16.5 16.5 0 1 0 35.516 12.536M35.93 18.36L35.516 12.536L40.85 14.91" />
+  <g class="mood-idle">
+    <g class="mascot-look">
+      <path class="mascot-eyes" d="M17 17.5v3M27 17.5v3" />
+      <path class="mascot-smile" d="M17.5 26Q22 31 26.5 26" />
+      <path class="mascot-grin" d="M16.5 25.5H27.5Q22 35 16.5 25.5Z" />
+    </g>
+  </g>
+  <g class="mood-bonk">
+    <path d="M15 17l4 4m0-4l-4 4M25 17l4 4m0-4l-4 4" />
+    <path d="M18 28Q22 24 26 28" />
+  </g>
+  <g class="mood-shock">
+    <circle cx="17" cy="19" r="2.2" />
+    <circle cx="27" cy="19" r="2.2" />
+    <ellipse cx="22" cy="28" rx="2.5" ry="3" />
+  </g>
+  <g class="mood-victory">
+    <path d="M14.5 20Q17 15 19.5 20M24.5 20Q27 15 29.5 20" />
+    <path d="M16.5 25.5H27.5Q22 35 16.5 25.5Z" />
+  </g>
+</svg>
