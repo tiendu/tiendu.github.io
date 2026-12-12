@@ -1,0 +1,11 @@
+// Geometry-agnostic player model. The adapter provides observable features,
+// not the dependency graph. Only referee() and oracle access ground truth.
+import {rng} from './rng.mjs';
+export const BOT_NAMES=['onion','outward','shortest','peripheral','local','sector','opportunistic','adaptive','random','oracle'];
+export const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
+const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+export function play(features,referee,name,seed=1){const r=rng(seed),n=features.length,alive=new Set(features.map((_,i)=>i)),failed=new Set(),success=[],mistakes=[],stages=[0,0,0,0],counts=[0,0,0,0];let errors=0,inspections=0,trace=0,shift=0,last=null;const wins=Array(4).fill(1),tries=Array(4).fill(2);let strategy=0;
+ while(alive.size){const k=n-alive.size,q=Math.min(3,Math.floor(4*k/n)),opts=[...alive].filter(i=>!failed.has(i));if(!opts.length)throw Error('No legal shot');const rank=i=>{const f=features[i];switch(name){case 'onion':return f.radius;case 'outward':return +(f.kind==='out')*2+f.radius;case 'shortest':return -f.exit;case 'peripheral':return f.outer;case 'local':return -f.localCount(alive)*10-f.exit*.1;case 'sector':return -((f.angle-(last===null?0:features[last].angle)+2*Math.PI)%(2*Math.PI));case 'opportunistic':return last===null?f.radius:-distance(f.head,features[last].head);case 'adaptive':return [f.radius,+(f.kind==='out')*2+f.radius,-f.exit,-f.localCount(alive)*10-f.exit*.1][strategy];case 'oracle':return +referee(i,alive);default:return 0;}};
+ if(name==='adaptive')strategy=wins.map((w,j)=>w/tries[j]+.18*Math.sqrt(Math.log(2+tries.reduce((a,b)=>a+b,0))/tries[j])).reduce((best,v,i,a)=>v>a[best]?i:best,0);
+ const ranked=opts.map(i=>({i,s:rank(i),tie:r()})).sort((a,b)=>b.s-a.s||a.tie-b.tie);const i=ranked[0].i;inspections++;trace+=features[i].exit;const ok=referee(i,alive);if(name==='adaptive'){tries[strategy]++;wins[strategy]+=+ok;}if(ok){if(last!==null)shift+=distance(features[i].head,features[last].head);last=i;alive.delete(i);failed.clear();success.push(i);counts[q]++;}else{errors++;stages[q]++;mistakes.push(i);failed.add(i);}}
+ return {errors,inspections,trace,attentionShift:shift/Math.max(1,n-1),penalty:errors*3,stageErrors:stages.map((v,i)=>v/Math.max(1,counts[i])),success,mistakes};}

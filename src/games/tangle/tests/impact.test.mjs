@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {fromCatalog,seedFor,catalogSize,LEVELS} from '../engine/balanced/puzzle.mjs';
-import {geometryFor,collisionImpact,collisionOffset} from '../engine/balanced/motion.mjs';
-import {shape,contact,SPEC} from '../engine/strict/physics.mjs';
+import {fromCatalog,seedFor,catalogSize,LEVELS} from '../engine/puzzle.mjs';
+import {geometryFor,collisionImpact,collisionOffset} from '../engine/motion.mjs';
+import {shape,contact,SPEC} from '../engine/physics.mjs';
 test('impact follows earliest physical contact, including head and shaft witnesses',()=>{let pairs=0,maxGap=0;for(const d of Object.keys(LEVELS))for(let i=0;i<catalogSize(d);i++){const b=fromCatalog(seedFor(d,'C',i)),g=geometryFor(b),s=b.arrows.map(a=>shape(g,a.nodes));for(const a of b.arrows){const live=new Set([a.id,...a.deps]);const z=collisionImpact(b,a,live,g);if(!a.deps.length){assert.equal(z.point,null);continue}const earliest=Math.min(...a.deps.map(j=>contact(g,s[a.id],s[j]).possible));assert.ok(Math.abs(z.offset-Math.max(0,earliest-.00001))<1e-8);assert.ok(a.deps.includes(z.blocker));assert.ok(z.point.every(Number.isFinite));assert.ok(Math.abs(z.gap)<=SPEC.arcError+1e-6,`${b.seed} #${a.id}: gap ${z.gap}`);maxGap=Math.max(maxGap,Math.abs(z.gap));pairs++;const remaining=new Set([a.id,z.blocker]);assert.equal(collisionOffset(b,a,remaining,g),z.offset);}}console.log('Earliest impacts',pairs,'max chord ink gap',maxGap)});

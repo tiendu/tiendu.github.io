@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newPenalty,blockedShot,clearShot,cleanPenalty} from '../client/penalty.mjs';
 import {readSession,saveSession,recordClear} from '../client/session.mjs';
-const seed='T2B-E-C00000000', key='tangle:t2b:p2:session';
+const seed='T3-E-C00000000', key='tangle:t3:p2:session';
 const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}};
 test('consecutive distinct blocked shots escalate and cap at 60 seconds',()=>{
  const p=newPenalty();assert.deepEqual(Array.from({length:8},(_,id)=>blockedShot(p,id,[99])),[5000,10000,20000,40000,60000,60000,60000,60000]);assert.equal(p.total,315000);
@@ -19,8 +19,8 @@ test('higher of repeat and global streak is charged, not their sum',()=>{
 test('reload preserves accumulated time and both streaks',()=>{
  const store=storage(),s=readSession(store),p=newPenalty();blockedShot(p,1,[2,3]);blockedShot(p,1,[2,3]);s.round={seed,left:[1,2,3,4],errors:2,elapsed:1200,penalty:p};saveSession(s,store);const r=readSession(store).round;assert.deepEqual(r.penalty,p);assert.equal(blockedShot(r.penalty,1,[2,3]),20000);clearShot(r.penalty,4);assert.equal(blockedShot(r.penalty,1,[2,3]),40000);
 });
-test('legacy records and round remain untouched, sound preference migrates',()=>{
- const store=storage(),old=JSON.stringify({version:1,round:{seed,left:[1,2],errors:3,elapsed:1000},stats:{easy:{clears:12}},best:{[seed]:1000},sound:true});store.setItem('tangle:t2b:session',old);const s=readSession(store);assert.equal(s.sound,true);assert.equal(s.round,null);assert.deepEqual(s.best,{});assert.deepEqual(s.stats,{});recordClear(s,{seed,d:'easy'},15000,1);saveSession(s,store);assert.equal(store.getItem('tangle:t2b:session'),old);assert.equal(readSession(store).best[seed],15000);s.sound=false;saveSession(s,store);assert.equal(readSession(store).sound,false);
+test('old records ignored, no migration',()=>{
+ const store=storage(),old=JSON.stringify({version:1,round:{seed,left:[1,2],errors:3,elapsed:1000},stats:{easy:{clears:12}},best:{[seed]:1000},sound:true});store.setItem('tangle:t2b:session',old);const s=readSession(store);assert.equal(s.sound,false);assert.equal(s.round,null);assert.deepEqual(s.best,{});assert.deepEqual(s.stats,{});recordClear(s,{seed,d:'easy'},15000,1);saveSession(s,store);assert.equal(store.getItem('tangle:t2b:session'),old);assert.equal(readSession(store).best[seed],15000);s.sound=false;saveSession(s,store);assert.equal(readSession(store).sound,false);
 });
 test('reject malformed penalty snapshots without silently forgiving penalties',()=>{
  const p=newPenalty();blockedShot(p,1,[2]);assert.equal(cleanPenalty({...p,total:0},1,[1,2]),null);assert.equal(cleanPenalty(p,1,[1]),null);assert.equal(cleanPenalty({...p,streak:6},1,[1,2]),null);assert.equal(cleanPenalty({...p,repeats:[...p.repeats,...p.repeats]},1,[1,2]),null);assert.deepEqual(cleanPenalty(newPenalty(),0,[1]),newPenalty());const store=storage();store.setItem(key,JSON.stringify({version:1,round:{seed,left:[1,2],errors:1,elapsed:0},sound:true}));assert.equal(readSession(store).round,null);
