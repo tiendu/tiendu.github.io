@@ -14,8 +14,7 @@ export default defineConfig({
   integrations: [
     sitemap({
       filter(page) {
-        return !page.includes("/tags/") && !page.includes("/categories/") &&
-          !/^\/games\/unarrow\/?$/.test(new URL(page).pathname);
+        return !page.includes("/tags/") && !page.includes("/categories/");
       },
       serialize(item) {
         return {
