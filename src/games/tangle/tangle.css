@@ -115,3 +115,35 @@ body:has([data-tangle]) > .page-content, .game-page:has([data-tangle]) {
 @keyframes tangle-pop { 0% { transform: scale(.7); } 70% { transform: scale(1.08); } 100% { transform: scale(1); } }
 @keyframes tangle-coil { 0% { stroke-dashoffset: 100; } 100% { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .tangle-eyes, .tangle-celebrate, .tangle-coil { animation: none; } .tangle-stage .trajectory, .tangle-stage .lattice-nodes { transition: none; } .tangle-stage .impact-ripple circle { animation: none; opacity: .55; } }
+/* Kinetic ink: the board's real shaft/head widths never change. */
+.tangle-nav-mode { display: flex; align-items: center; gap: 6px; }
+.tangle-mini-mascot { width: 29px; height: 29px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tangle[data-state=menu] .tangle-mini-mascot { display: none; }
+.tangle-mini-mascot > g { display: none; }
+.tangle-mini-mascot[data-mood=idle] .mood-idle, .tangle-mini-mascot[data-mood=bonk] .mood-bonk, .tangle-mini-mascot[data-mood=shock] .mood-shock, .tangle-mini-mascot[data-mood=victory] .mood-victory { display: inline; }
+.tangle-stage .ink-wake { opacity: 0; animation: tangle-wake 145ms linear; pointer-events: none; }
+.tangle-stage .ink-wake path { stroke: currentColor; fill: none; stroke-width: var(--shaft-width); stroke-linecap: round; stroke-linejoin: round; }
+.tangle-stage .ink-wake .wake-head { stroke-width: var(--head-width); }
+@keyframes tangle-wake { from { opacity: .16; } to { opacity: 0; } }
+/* Ghost ink only; no halo around stationary physical footprints. */
+.tangle-stage .in-flight:not(.bonk) { filter: drop-shadow(0 1px 1px rgb(0 0 0 / .10)); }
+.tangle-stage .released-nodes, .tangle-stage .lattice-resonance { fill: currentColor; pointer-events: none; }
+.tangle-stage .released-nodes { animation: tangle-release 210ms ease-out both; }
+@keyframes tangle-release { from { opacity: .56; } to { opacity: 0; } }
+.tangle-stage .lattice-resonance circle { opacity: 0; animation: tangle-resonate 240ms ease-out both; }
+@keyframes tangle-resonate { 0%,100% { opacity: 0; } 35% { opacity: .65; } }
+.tangle-stage .inspecting [data-arrow]:not(.inspected):not(.in-flight) { opacity: .42; }
+.tangle-stage .inspected .head-focus { opacity: .075; }
+.tangle-stage svg { -webkit-touch-callout: none; }
+.tangle-hud [data-left] { display: inline-block; font-variant-numeric: tabular-nums; }
+.tangle[data-assembling] .tangle-stage > svg { pointer-events: none; }
+.tangle-seal { position: relative; width: min(220px, 74vw); aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex-shrink: 0; }
+.tangle-seal .seal-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.tangle-seal .seal-ring circle { stroke: currentColor; stroke-width: .65; opacity: .35; fill: none; }
+.tangle-seal .seal-ring text { fill: currentColor; font: 10px system-ui,sans-serif; letter-spacing: 2px; }
+.tangle-seal .tangle-mascot { width: 62px; height: 51px; }
+.tangle-seal h2 { font-size: 20px; }
+.tangle-seal [data-final] { font: 650 clamp(23px, 6vw, 31px)/1.1 system-ui,sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.05em; }
+.tangle[data-tutorial=true] .tangle-seal [data-final] { font-size: 17px; }
+@media (max-height: 520px) { .tangle-seal { width: 170px; } .tangle-seal .tangle-mascot { width: 45px; height: 37px; } .tangle-seal h2 { font-size: 17px; } .tangle-seal [data-final] { font-size: 23px; } }
+@media (prefers-reduced-motion: reduce) { .tangle-stage .ink-wake, .tangle-stage .released-nodes, .tangle-stage .lattice-resonance { display: none; } .tangle-stage .in-flight { filter: none; } }
