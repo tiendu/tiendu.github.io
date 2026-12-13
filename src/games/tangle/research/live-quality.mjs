@@ -5,14 +5,32 @@ import {createGame, solve} from '../engine/engine.mjs';
 import {canonicalKey, rng, propose} from './factory.mjs';
 import {rewire} from './quality.mjs';
 import {edges,minimumLayoutDistance,MIN_LAYOUT_DISTANCE,graft,independentPartition,slideCut} from './diversity.mjs';
-export const GATES=Object.freeze({easy:{ratio:1,min:7,max:18,occupancy:.875},medium:{ratio:1,min:12,max:24,occupancy:.88},hard:{ratio:1,min:20,max:34,occupancy:.88},evil:{ratio:1,min:30,max:46,occupancy:.86}});
-// Easy allows 63/72 nodes; Evil remains at .86. No claim about human difficulty.
+export const GATES=Object.freeze({easy:{ratio:1,min:7,max:18,occupancy:.70,maxOccupancy:.90,freeEscape:.25,escapeRun:.45},medium:{ratio:1,min:10,max:24,occupancy:.70,maxOccupancy:.90,freeEscape:.15,escapeRun:.35},hard:{ratio:1,min:16,max:34,occupancy:.70,maxOccupancy:.90,freeEscape:.08,escapeRun:.25},evil:{ratio:1,min:24,max:46,occupancy:.70,maxOccupancy:.90,freeEscape:.05,escapeRun:.20}});
+// Occupancy is an aesthetic range, not a difficulty score. Opening budgets
+// use the actual engine, not the direction of the arrow alone.
 // Admission is a property of the actual starting board, not an isolated strand.
 // External blockers may prevent an otherwise possible self-contact until later.
+// A free escape is a full radial departure in one tap, not a shift.
+// Removing an escaping strand cannot add a blocker. Repeated escape-only taps
+// therefore give a deterministic closure of the immediately free region.
+export function openingProfile(game){
+ const state=game.initial,first=state.map((_,id)=>game.tap(state,id));
+ const escapes=first.filter(m=>m.kind==='escape').length;
+ const dissolves=first.filter(m=>m.kind==='self'||m.kind==='orbit').length;
+ const shifts=first.filter(m=>m.kind==='shift').length;
+ let current=state,escapeRun=0;
+ while(!game.solved(current)){
+  let move=null;
+  for(let id=0;id<current.length;id++)if(current[id]>=0){const m=game.tap(current,id);if(m.kind==='escape'){move=m;break;}}
+  if(!move)break;current=move.state;escapeRun++;
+ }
+ return {escapes,dissolves,shifts,escapeRun,escapeRatio:escapes/state.length,escapeRunRatio:escapeRun/state.length};
+}
 export function initialTangle(game){
  return game.models.every((m,i)=>!m.isCircular(game.initial[i])&&
   !['self','orbit'].includes(game.tap(game.initial,i).kind));
 }
+export function outerExit(g,p){return g.nodes[p.at(-1)].ring===g.rings.length&&g.nodes[p.at(-2)].ring<g.rings.length;}
 const crosses=(g,p)=>p.slice(1).reduce((n,v,i)=>n+Number(g.nodes[v].ring!==g.nodes[p[i]].ring),0);
 // Soft proposal preference only: favor more radial crossings and distinct
 // turn motifs. Never alter legality or reject an otherwise valid board merely
@@ -23,7 +41,20 @@ export function shapePreference(g,paths){
   const turns=p.slice(1).map((v,i)=>{const a=g.nodes[p[i]],b=g.nodes[v],e=g.edges[g.edge(a.id,b.id)];return a.ring!==b.ring?(b.ring>a.ring?'O':'I'):(e.a===a.id?'C':'A');}).join('');
   const mirror=turns.replace(/[CA]/g,c=>c==='C'?'A':'C');motifs.add([turns,mirror].sort()[0]);
  }
- return 100*mixed/Math.max(1,paths.length)+(complexity+motifs.size)/Math.max(1,paths.length);
+ return 100*mixed/Math.max(1,paths.length)+(complexity+motifs.size)/Math.max(1,paths.length)-35*paths.filter(p=>outerExit(g,p)).length/Math.max(1,paths.length);
+}
+// Propose an endpoint edit that removes an outward-facing emergency exit,
+// or opens breathing room in a dense region. Witness replay remains mandatory.
+export function openingEdit(g,paths,random){
+ const exits=paths.flatMap((p,i)=>outerExit(g,p)?[i]:[]),i=exits.length&&random()<.8?exits[Math.floor(random()*exits.length)]:Math.floor(random()*paths.length),p=paths[i];
+ if(!p)return null;const used=new Set(paths.flat()),variants=[];
+ for(const q of [p,p.slice().reverse()]){
+  if(q!==p)variants.push(q);
+  for(let n=1;n<=Math.min(3,q.length-2);n++)variants.push(q.slice(n),q.slice(0,-n));
+  for(const n of g.near[q.at(-1)])if(!used.has(n))variants.push([...q,n]);
+ }
+ const valid=variants.filter(q=>!outerExit(g,q)&&q.some(n=>g.nodes[n].ring!==g.nodes[q[0]].ring));
+ if(!valid.length)return null;const out=paths.slice();out[i]=valid[Math.floor(random()*valid.length)];return out;
 }
 function preferredEdit(g,paths,random,make){
  const base=shapePreference(g,paths);let best=null,score=-Infinity;
@@ -32,14 +63,16 @@ function preferredEdit(g,paths,random,make){
  return best&&(score>=base||random()<.15)?best:paths;
 }
 export function admission(d,paths){
- const gate=GATES[d];if(!gate||!Array.isArray(paths)||paths.length<gate.min||paths.length>gate.max)return null;
- const g=geometryFor(d),used=new Set(paths.flat());if(used.size!==paths.reduce((n,p)=>n+p.length,0)||used.size/g.nodes.length<gate.occupancy)return null;
+ const gate=GATES[d];if(!gate||!Array.isArray(paths)||paths.length<gate.min||paths.length>gate.max||paths.some(p=>!Array.isArray(p)||p.length<2))return null;
+ const g=geometryFor(d),used=new Set(paths.flat()),occupancy=used.size/g.nodes.length;if(used.size!==paths.reduce((n,p)=>n+p.length,0)||[...used].some(n=>!Number.isInteger(n)||!g.nodes[n])||occupancy<gate.occupancy||occupancy>gate.maxOccupancy+1e-9)return null;
+ const outerExits=paths.filter(p=>outerExit(g,p)).length;if(outerExits/paths.length>gate.freeEscape+1e-9)return null;
  // Cheap exact initial-shaft test: arcs on different radii require a radial edge.
  const tangled=paths.filter(p=>p.some(n=>g.nodes[n]?.ring!==g.nodes[p[0]]?.ring)).length;
  if(tangled/paths.length+1e-9<gate.ratio)return null;
  let game;try{game=createGame(g,paths);}catch{return null;}
- const m=game.metrics(game.initial);if(m.tangled!==paths.length||game.solved(game.initial)||!initialTangle(game))return null;
- return {game,occupancy:used.size/g.nodes.length,initial:m};
+ const m=game.metrics(game.initial);if(m.tangled!==paths.length||game.solved(game.initial))return null;
+ const opening=openingProfile(game);if(opening.dissolves||!(opening.escapes+opening.shifts)||opening.escapeRatio>gate.freeEscape+1e-9||opening.escapeRunRatio>gate.escapeRun+1e-9)return null;
+ return {game,occupancy,initial:m,opening:{...opening,outerExits}};
 }
 export function verifyWitness(d,paths,moves){
  return verifyAdmitted(admission(d,paths),moves);
@@ -49,7 +82,7 @@ function verifyAdmitted(a,moves){
  let state=a.game.initial,shifted=0,straightened=0;
  for(const x of moves){if(!x||!Number.isInteger(x.id)||x.id<0||x.id>=state.length||a.game.solved(state))return null;const m=a.game.tap(state,x.id);if(m.state===state||m.kind!==x.kind)return null;if(m.kind==='shift'){shifted++;if(!a.game.models[x.id].isCircular(state[x.id])&&a.game.models[x.id].isCircular(m.to))straightened++;}state=m.state;}
  if(!a.game.solved(state)||!straightened||!a.game.metrics(state).remaining)return null;
- return {occupancy:a.occupancy,initial:a.initial,terminal:a.game.metrics(state),shifts:shifted,straightened};
+ return {occupancy:a.occupancy,initial:a.initial,terminal:a.game.metrics(state),opening:a.opening,shifts:shifted,straightened};
 }
 // The old journal is a hint, not authority. Replay only actual effective moves
 // and their new kinds, then try a bounded completion from the resulting state.
@@ -75,14 +108,14 @@ export function generateOne(d,parents,{seed=1,attempts=16,budget=100,known=[],kn
   let paths,witness=null;
   if(mode==='independent'){
    const target=Math.round((GATES[d].min+GATES[d].max)/2);paths=independentPartition(g,target,random);
-   const rank=p=>shapePreference(g,p);
-   let score=rank(paths);for(let j=0;j<paths.length*5&&!shouldStop();j++){const p=rewire(g,paths,random);if(!p)continue;const v=rank(p);if(v>=score){paths=p;score=v;}}
+   const rank=p=>shapePreference(g,p)-100*Math.max(0,p.flat().length/g.nodes.length-GATES[d].maxOccupancy);
+   let score=rank(paths);for(let j=0;j<paths.length*5&&!shouldStop();j++){const p=random()<.25?openingEdit(g,paths,random):rewire(g,paths,random);if(!p)continue;const v=rank(p);if(v>=score){paths=p;score=v;}}
   }else if(mode==='graft'){
    if(!original||!donors.length)continue;paths=graft(g,original.paths,donors[Math.floor(random()*donors.length)].paths,random);if(!paths)continue;
   }else{
    if(!base)continue;paths=base.paths;witness=base.moves;
    const count=2+Math.floor(random()*4);
-   for(let j=0;j<count;j++)paths=preferredEdit(g,paths,random,()=>{const op=random();return op<.65?slideCut(g,paths,random):op<.92?rewire(g,paths,random):propose(g,paths,random);});
+   for(let j=0;j<count;j++)paths=preferredEdit(g,paths,random,()=>{const op=random();return op<.25?openingEdit(g,paths,random):op<.65?slideCut(g,paths,random):op<.90?rewire(g,paths,random):propose(g,paths,random);});
   }
   if(shouldStop())break;
   const key=canonicalKey(g,paths);if(seen.has(key))continue;seen.add(key);

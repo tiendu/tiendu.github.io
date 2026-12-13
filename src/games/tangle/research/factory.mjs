@@ -100,15 +100,17 @@ export function certifyCandidate(g,paths,{budget=600,clearBudget=1200,trials=0,s
  for(const move of result.moves){const model=game.models[move.id],head=model.at(model.length+model.stops[state[move.id]]),angle=(Math.atan2(head[1],head[0])+2*Math.PI+1e-8)%(2*Math.PI),sector=Math.floor(angle/(Math.PI/4));sectors.add(sector);run=sector===lastSector?run+1:1;maxRun=Math.max(run,maxRun);lastSector=sector;
   const m=game.tap(state,move.id);if(m.kind==='shift'){shifts++;if(!model.isCircular(state[move.id])&&model.isCircular(m.to))straightened++;}if(game.metrics(m.state).radial>game.metrics(state).radial+1e-8)backslides++;state=m.state;}
 
- const r={paths:copy(paths),moves:result.moves,occupancy:occupancy(g,paths),initial,terminal:end,shifts,straightened,clearOnly:clear.status,visited:result.visited,backslides,sectors:sectors.size,maxSectorRun:maxRun};
+ const freeEscapes=game.initial.filter((_,id)=>game.tap(game.initial,id).kind==='escape').length;
+ const r={paths:copy(paths),moves:result.moves,occupancy:occupancy(g,paths),initial,terminal:end,shifts,straightened,clearOnly:clear.status,visited:result.visited,backslides,sectors:sectors.size,maxSectorRun:maxRun,freeEscapes};
  if(trials){for(const policy of POLICIES)r[policy]=policyTrials(game,{trials,seed,policy});}
  if(recoveryBudget)r.recovery=firstActionRecovery(game,{budget:recoveryBudget});
  return r;
 }
 
-// Selection rewards density, actual straightening and a proven need to shift.
+// Selection rewards constrained openings, actual straightening and a proven need to shift.
+// Coverage within the aesthetic range earns no extra reward.
 // Counts and bot success are descriptive; they do not constitute human ratings.
-function score(c,target){return c.occupancy*150+Math.min(c.initial.tangled,12)*.5+Math.min(c.straightened,6)*2+Number(c.clearOnly==='exhausted')*8+Math.min(c.terminal.remaining,6)*.5-Math.max(0,c.paths.length-target)*.8;}
+function score(c,target){return -80*(c.freeEscapes/c.paths.length)-100*Math.max(0,.70-c.occupancy,c.occupancy-.90)+Math.min(c.initial.tangled,12)*.5+Math.min(c.straightened,6)*2+Number(c.clearOnly==='exhausted')*8+Math.min(c.terminal.remaining,6)*.5-Math.max(0,c.paths.length-target)*.8;}
 function growVacancy(g,paths,random,target){
  const used=new Set(paths.flat()),extensions=paths.flatMap((p,i)=>[true,false].flatMap(tail=>neighbors(g,tail?p[0]:p.at(-1)).filter(n=>!used.has(n)).map(n=>({i,tail,n}))));
  if(!extensions.length||paths.length<target&&random()<.25){
@@ -121,7 +123,7 @@ export function buildFactory(g,seeds,{seed=901,attempts=100,budget=500,clearBudg
  if(!Number.isSafeInteger(attempts)||attempts<0||!Number.isSafeInteger(beam)||beam<1)throw Error('Invalid factory limits');
  const random=rng(seed),pool=[],seen=new Set();let evaluated=0,accepted=0;
  function offer(paths,witness=null){const key=canonicalKey(g,paths);if(seen.has(key))return;seen.add(key);evaluated++;
-  const c=certifyCandidate(g,paths,{budget,clearBudget,witness});if(!c||c.initial.tangled<2||!c.straightened||!c.terminal.remaining)return;accepted++;pool.push(c);pool.sort((a,b)=>score(b,target)-score(a,target)||b.occupancy-a.occupancy);if(pool.length>beam)pool.pop();}
+  const c=certifyCandidate(g,paths,{budget,clearBudget,witness});if(!c||c.initial.tangled<2||!c.straightened||!c.terminal.remaining)return;accepted++;pool.push(c);pool.sort((a,b)=>score(b,target)-score(a,target));if(pool.length>beam)pool.pop();}
  for(const s of seeds)offer(s.paths,s.moves);
  // Seed-free construction: bend several independent tails into free neighboring
  // rings. These are proposals, not certified inverse moves.
@@ -134,7 +136,7 @@ export function buildFactory(g,seeds,{seed=901,attempts=100,budget=500,clearBudg
   if(bent.size>=2)offer(p);
  }
  for(let k=0;k<attempts;k++){
-  if(!pool.length)break;const base=pick(pool,random);let p=random()<.55?growVacancy(g,base.paths,random,target):propose(g,base.paths,random);if(!p)continue;
+  if(!pool.length)break;const base=pick(pool,random);let p=base.occupancy<.80&&random()<.55?growVacancy(g,base.paths,random,target):propose(g,base.paths,random);if(!p)continue;
   if(random()<.2)p=propose(g,p,random)??p;offer(p,base.moves);
  }
  const candidates=pool.map(c=>certifyCandidate(g,c.paths,{budget,clearBudget,trials,seed,witness:c.moves}));
@@ -156,9 +158,9 @@ export function buildIndependent(g,{seed=8617,attempts=100,budget=80,clearBudget
   let c=certifyCandidate(g,paths,{budget,clearBudget:Math.min(clearBudget,100)});
   if(!c||c.moves.length<4||!c.straightened||!c.terminal.remaining)continue;
   for(let k=0;k<growth;k++){
-   const p=propose(g,c.paths,random);if(!p||occupancy(g,p)<c.occupancy)continue;evaluated++;
+   const p=propose(g,c.paths,random);if(!p||occupancy(g,p)<Math.min(.70,c.occupancy-.025))continue;evaluated++;
    const next=certifyCandidate(g,p,{budget:Math.min(budget,50),clearBudget:Math.min(clearBudget,80),witness:c.moves});
-   if(next&&next.moves.length>=5&&next.straightened&&next.terminal.remaining&&next.initial.tangled>=3)c=next;
+   if(next&&next.moves.length>=5&&next.straightened&&next.terminal.remaining&&next.initial.tangled>=3&&score(next,target)>=score(c,target))c=next;
   }
   c=certifyCandidate(g,c.paths,{budget,clearBudget,trials,seed,witness:c.moves});if(!c)continue;
   const key=canonicalKey(g,c.paths);if(seen.has(key))continue;seen.add(key);accepted++;candidates.push(c);

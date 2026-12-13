@@ -45,7 +45,7 @@ export function rewire(g,paths,random){
  if(!splits.length)return null;
  const split=splits[Math.floor(random()*splits.length)],p=paths.map(x=>x.slice());p[i]=joined.slice(0,split);p[j]=joined.slice(split);if(random()<.5)p[i].reverse();if(random()<.5)p[j].reverse();return p;
 }
-const score=c=>100*c.initial.tangled/c.paths.length+45*c.occupancy+2*Math.min(c.straightened,8)+Number(c.clearOnly==='exhausted')*5;
+const score=c=>100*c.initial.tangled/c.paths.length+-50*c.freeEscapes/c.paths.length-80*Math.max(0,.70-c.occupancy,c.occupancy-.90)+2*Math.min(c.straightened,8)+Number(c.clearOnly==='exhausted')*5;
 export function buildStrategic(g,seeds,{seed=42,attempts=120,budget=90,clearBudget=160,beam=6,familyCap=2}={}){
  if(!Number.isSafeInteger(attempts)||attempts<0||!Number.isSafeInteger(beam)||beam<1||!Number.isSafeInteger(familyCap)||familyCap<1)throw Error('Invalid strategic factory limits');
  const random=rng(seed),pool=[],seen=new Set(),newKeys=new Set();let evaluated=0,accepted=0;
@@ -57,8 +57,8 @@ export function buildStrategic(g,seeds,{seed=42,attempts=120,budget=90,clearBudg
  for(const s of seeds)offer(s.paths,s.moves);
  for(let i=0;i<attempts&&pool.length;i++){
   const base=pool[Math.floor(random()*pool.length)],p=random()<.8?rewire(g,base.paths,random):propose(g,base.paths,random);if(!p)continue;
-  // Reject loss of coverage; keep arrow counts near the parent via rewire.
-  if(new Set(p.flat()).size/g.nodes.length<base.occupancy-.025)continue;offer(p,base.moves,true,base.family);
+  // Allow space to open up; keep arrow counts near the parent via rewire.
+  if(new Set(p.flat()).size/g.nodes.length<Math.min(.70,base.occupancy-.025))continue;offer(p,base.moves,true,base.family);
  }
  return {seed,attempts,evaluated,accepted,candidates:pool.filter(c=>newKeys.has(c.key)).map(({key,family,...c})=>c)};
 }
