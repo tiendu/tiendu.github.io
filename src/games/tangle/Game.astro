@@ -1,30 +1,31 @@
 ---
 import './tangle.css';
+import './untangle.css';
 import Mascot from './Mascot.astro';
 ---
 <section class="tangle" data-tangle data-state="menu" aria-label="Tangle puzzle">
   <header class="tangle-nav"><a href="/games/" data-games>← GAMES</a><button data-menu-back hidden>← MENU</button><span class="tangle-nav-mode"><Mascot class="tangle-mini-mascot" live /><span data-mode>MENU</span></span></header>
   <section data-menu class="tangle-menu">
-    <div class="tangle-brand"><Mascot /><div><h1>TANGLE.</h1><p>One arrow at a time.</p></div></div>
+    <div class="tangle-brand"><Mascot /><div><h1>TANGLE.</h1><p>Don’t clear the board. Untangle it.</p></div></div>
     <button class="tangle-resume" data-resume hidden><strong>Resume</strong><span data-resume-meta></span></button>
     <div class="tangle-levels" aria-label="Choose difficulty">
-      {['easy','medium','hard','evil'].map((d,i)=><button data-level={d}><svg viewBox="0 0 64 64" aria-hidden="true">{Array.from({length:i+1},(_,j)=><path transform={`rotate(${j*103} 32 32)`} d={`M${32+9+j*6} 32A${9+j*6} ${9+j*6} 0 1 1 32 ${32-9-j*6}l-4 -3m4 3l-4 3`}/>)}</svg><strong>{d[0].toUpperCase()+d.slice(1)}</strong><span>{[12,18,28,42][i]} arrows →</span></button>)}
+      {['easy','medium','hard','evil'].map((d,i)=><button data-level={d}><svg viewBox="0 0 64 64" aria-hidden="true">{Array.from({length:i+1},(_,j)=><path transform={`rotate(${j*103} 32 32)`} d={`M${32+9+j*6} 32A${9+j*6} ${9+j*6} 0 1 1 32 ${32-9-j*6}l-4 -3m4 3l-4 3`}/>)}</svg><strong>{d[0].toUpperCase()+d.slice(1)}</strong><span>Play →</span></button>)}
     </div>
-    <details><summary>How to play</summary><p>Tap an arrow to send it along its path and out in the direction of its tip. Clear every arrow. Blocked shots add 5, 10, 20, 40, then 60 seconds for consecutive mistakes. A clear shot resets the streak, but retrying the same arrow before removing a blocker still escalates. Hold an arrow to inspect its shape without firing. Pinch to zoom; drag to pan. Use + / − and 0 to zoom or reset with a keyboard.</p><button data-tutorial>Try tutorial →</button></details>
-    <details><summary>Open puzzle</summary><form data-seed-form><label>Seed or share link<input data-seed-input maxlength="2048" placeholder="T3-X-C00000000" autocomplete="off" spellcheck="false"/></label><button>Open</button></form></details>
-    <details><summary>Statistics</summary><div data-stats></div><p>Scores use progressive penalties (P2) and stay on this device.</p></details>
-    <details><summary>Settings</summary><button data-sound aria-pressed="false">Sound: off</button></details>
-    <p data-menu-status role="status"></p><button data-retry hidden>Retry opening puzzle →</button>
+    <details><summary>How to play</summary><p>Tap a strand to move it along the direction of its tip. It follows a ring or a radial line and stops at the last safe checkpoint when blocked. Escape, self-contact or a complete orbit removes a strand. Untangle all remaining strands until each lies entirely on one ring. Straightened strands still block others. Undo or restart if you get stuck. Hold to inspect; pinch to zoom or drag when zoomed.</p><button data-practice>Try tutorial →</button></details>
+    <details><summary>Open puzzle</summary><form data-seed-form><label>Seed or share link<input data-seed-input maxlength="4096" placeholder="Puzzle seed" autocomplete="off" spellcheck="false"/></label><button>Open</button></form></details>
+    <details><summary>Statistics</summary><div data-statistics></div><p>Best times are stored on this device.</p></details>
+    <details><summary>Settings</summary><button data-sound aria-pressed="false">Sound: off</button> <button data-haptics aria-pressed="false" hidden>Haptics: off</button></details>
+    <p data-menu-status role="status"></p>
   </section>
   <section data-game class="tangle-game" hidden>
-    <div class="tangle-hud"><strong data-time>00:00.00</strong><div><b data-left>—</b> left<br/><small><b data-errors>0</b> <span data-error-label>mistakes</span></small></div><progress data-progress max="1" value="0" aria-label="Arrows cleared"></progress></div>
-    <div class="tangle-stage"><svg data-board viewBox="-5 -5 10 10" aria-label="Circular arrow puzzle"></svg><button type="button" data-reset-view hidden>Reset view</button>
-      <section data-ready class="tangle-overlay" hidden><Mascot class="tangle-mascot" /><h2>What a mess.</h2><p>Clear the board. Beat the clock.</p><p data-replace-note hidden>Starting will replace your saved round.</p><button data-start>Start →</button></section>
+    <div class="tangle-hud"><strong data-time>00:00.00</strong><div><b data-left>—</b> tangled<br/><small><b data-count>—</b></small></div><progress data-progress max="1" value="0" aria-label="Strands untangled"></progress></div>
+    <div class="tangle-stage"><svg data-board viewBox="-5 -5 10 10" aria-label="Circular arrow puzzle" tabindex="0"></svg><button type="button" data-reset-view hidden>Reset view</button>
+      <section data-ready class="tangle-overlay" hidden><Mascot class="tangle-mascot" /><h2>What a mess.</h2><p>Untangle the board. Beat the clock.</p><p data-replace-note hidden>Starting will replace your saved round.</p><button data-start>Start →</button></section>
       <section data-paused class="tangle-overlay" hidden><h2>Paused.</h2><p>Your time is stopped.</p><button data-continue>Continue →</button></section>
-      <section data-result class="tangle-overlay" hidden><div class="tangle-seal"><svg class="seal-ring" viewBox="0 0 220 220" aria-hidden="true"><defs><path id="tangle-seal-top" d="M20 110A90 90 0 0 1 200 110"/><path id="tangle-seal-bottom" d="M20 110A90 90 0 0 0 200 110"/></defs><circle cx="110" cy="110" r="105"/><circle cx="110" cy="110" r="80" stroke-dasharray=".7 4"/><text><textPath href="#tangle-seal-top" startOffset="50%" text-anchor="middle" data-seal-level></textPath></text><text><textPath href="#tangle-seal-bottom" startOffset="50%" text-anchor="middle" data-seal-clear></textPath></text></svg><Mascot class="tangle-mascot tangle-celebrate" mood="victory" /><h2 data-result-title>Untangled!</h2><strong data-final></strong></div><p data-result-meta></p><p data-result-best></p><p data-result-status role="status"></p><div class="tangle-actions"><button data-next>Next tangle →</button><button data-replay>Replay</button><button data-share-result>Share result</button></div></section>
-      <section data-loading class="tangle-overlay" hidden><Mascot class="tangle-mascot" /><h2>Making a mess…</h2><p>Opening your puzzle.</p><button data-cancel-open>Cancel</button></section>
+      <section data-result class="tangle-overlay" hidden><div class="tangle-seal"><svg class="seal-ring" viewBox="0 0 220 220" aria-hidden="true"><defs><path id="tangle-seal-top" d="M20 110A90 90 0 0 1 200 110"/><path id="tangle-seal-bottom" d="M20 110A90 90 0 0 0 200 110"/></defs><circle cx="110" cy="110" r="105"/><circle cx="110" cy="110" r="80" stroke-dasharray=".7 4"/><text><textPath href="#tangle-seal-top" startOffset="50%" text-anchor="middle" data-seal-level></textPath></text><text><textPath href="#tangle-seal-bottom" startOffset="50%" text-anchor="middle" data-seal-clear></textPath></text></svg><Mascot class="tangle-mascot tangle-celebrate" mood="victory" /><h2>Untangled!</h2><strong data-final></strong></div><p data-result-meta></p><p data-result-best></p><p data-result-status role="status"></p><div class="tangle-actions"><button data-next>Next tangle →</button><button data-replay>Replay</button><button data-undo-result>Undo</button><button data-share-result>Share puzzle</button></div></section>
+      <section data-loading class="tangle-overlay" hidden><Mascot class="tangle-mascot" /><h2 data-loading-title>Making a mess…</h2><p data-loading-note>Finding a verified puzzle.</p><div class="tangle-actions"><button data-cancel-open>Cancel</button><button data-retry hidden>Try again</button><button data-repeat hidden>Replay a puzzle</button></div></section>
     </div>
-    <div class="tangle-footer"><p data-status role="status"></p><div class="tangle-seedbar"><button data-copy title="Copy seed"><span data-seed>—</span> ⧉</button><small data-best></small><button data-share>Share ↗</button></div><div class="tangle-actions"><button data-pause>Pause</button><button data-restart>↻ Restart</button><button data-new>New →</button></div></div>
+    <div class="tangle-footer"><p data-status role="status"></p><div class="tangle-seedbar"><button data-copy title="Copy puzzle seed"><span data-seed>—</span> ⧉</button><small data-best></small><button data-share>Share ↗</button></div><div class="tangle-actions"><button data-pause>Pause</button><button data-undo>Undo</button><button data-restart>↻ Restart</button><button data-new>New →</button></div></div>
   </section>
   <noscript>This game requires JavaScript.</noscript>
 </section>

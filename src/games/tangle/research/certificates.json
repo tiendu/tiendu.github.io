@@ -1,0 +1,4824 @@
+{
+  "policy": {
+    "trials": 12,
+    "seed": 901,
+    "budget": 200,
+    "clearBudget": 2000,
+    "recoveryBudget": 0,
+    "minOccupancy": 0.84,
+    "newAdmissionDifficultyScreen": true,
+    "minNewTangled": 4,
+    "minNewTangledRatio": 0.6,
+    "strategicRank": true,
+    "reusedPublishedBenchmarks": true,
+    "benchmarkSignature": "d868bfb73aa17bbe1ca3543a06343f87475106d96f45416ffa9d7c67fb0e8c65",
+    "liveAdmission": {
+      "easy": 0.6,
+      "medium": 0.7,
+      "hard": 0.8,
+      "evil": 0.8
+    }
+  },
+  "boards": [
+    {
+      "id": "T4-E-b54c6672117e",
+      "d": "easy",
+      "moves": [
+        {
+          "id": 14,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 1,
+          "kind": "shift"
+        },
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 0,
+          "kind": "escape"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        }
+      ],
+      "occupancy": 0.9583333333333334,
+      "initial": {
+        "remaining": 15,
+        "tangled": 9,
+        "radial": 13
+      },
+      "terminal": {
+        "remaining": 10,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 9,
+      "straightened": 4,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 0,
+      "sectors": 8,
+      "maxSectorRun": 2,
+      "random": {
+        "trials": 12,
+        "wins": 2,
+        "deadEnds": 10,
+        "moves": 154,
+        "shifts": 115,
+        "backslides": 16,
+        "meanRetainedRatio": 0.6666666666666666,
+        "meanNewlyStraightenedRatio": 0.26666666666666666
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 160,
+        "shifts": 100,
+        "backslides": 0,
+        "meanRetainedRatio": 0.6666666666666666,
+        "meanNewlyStraightenedRatio": 0.26666666666666666
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 160,
+        "shifts": 100,
+        "backslides": 0,
+        "meanRetainedRatio": 0.6666666666666666,
+        "meanNewlyStraightenedRatio": 0.26666666666666666
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 183,
+        "shifts": 123,
+        "backslides": 7,
+        "meanRetainedRatio": 0.6666666666666666,
+        "meanNewlyStraightenedRatio": 0.26666666666666666
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 176,
+        "shifts": 128,
+        "backslides": 15,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      }
+    },
+    {
+      "id": "E-3fd1a8852ec1",
+      "d": "easy",
+      "moves": [
+        {
+          "id": 14,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 1,
+          "kind": "shift"
+        },
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 0,
+          "kind": "escape"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        }
+      ],
+      "occupancy": 0.9583333333333334,
+      "initial": {
+        "remaining": 15,
+        "tangled": 9,
+        "radial": 13
+      },
+      "terminal": {
+        "remaining": 10,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 9,
+      "straightened": 4,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 0,
+      "sectors": 8,
+      "maxSectorRun": 2,
+      "random": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 170,
+        "shifts": 139,
+        "backslides": 19,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 152,
+        "shifts": 92,
+        "backslides": 0,
+        "meanRetainedRatio": 0.6666666666666666,
+        "meanNewlyStraightenedRatio": 0.26666666666666666
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 152,
+        "shifts": 92,
+        "backslides": 0,
+        "meanRetainedRatio": 0.6666666666666666,
+        "meanNewlyStraightenedRatio": 0.26666666666666666
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 152,
+        "shifts": 92,
+        "backslides": 0,
+        "meanRetainedRatio": 0.6666666666666666,
+        "meanNewlyStraightenedRatio": 0.26666666666666666
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 3,
+        "deadEnds": 9,
+        "moves": 164,
+        "shifts": 122,
+        "backslides": 13,
+        "meanRetainedRatio": 0.6666666666666666,
+        "meanNewlyStraightenedRatio": 0.26666666666666666
+      }
+    },
+    {
+      "id": "E-8e2158d014a3",
+      "d": "easy",
+      "moves": [
+        {
+          "id": 14,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 1,
+          "kind": "shift"
+        },
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "escape"
+        }
+      ],
+      "occupancy": 0.9444444444444444,
+      "initial": {
+        "remaining": 15,
+        "tangled": 9,
+        "radial": 13
+      },
+      "terminal": {
+        "remaining": 10,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 13,
+      "straightened": 4,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 1,
+      "sectors": 7,
+      "maxSectorRun": 2,
+      "random": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 155,
+        "shifts": 117,
+        "backslides": 17,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 226,
+        "shifts": 166,
+        "backslides": 12,
+        "meanRetainedRatio": 0.6666666666666666,
+        "meanNewlyStraightenedRatio": 0.26666666666666666
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 226,
+        "shifts": 166,
+        "backslides": 12,
+        "meanRetainedRatio": 0.6666666666666666,
+        "meanNewlyStraightenedRatio": 0.26666666666666666
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 226,
+        "shifts": 166,
+        "backslides": 12,
+        "meanRetainedRatio": 0.6666666666666666,
+        "meanNewlyStraightenedRatio": 0.26666666666666666
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 149,
+        "shifts": 113,
+        "backslides": 17,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      }
+    },
+    {
+      "id": "E-8f485afcc651",
+      "d": "easy",
+      "moves": [
+        {
+          "id": 14,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 7,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 1,
+          "kind": "shift"
+        },
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 0,
+          "kind": "escape"
+        },
+        {
+          "id": 6,
+          "kind": "orbit"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        }
+      ],
+      "occupancy": 0.9722222222222222,
+      "initial": {
+        "remaining": 15,
+        "tangled": 9,
+        "radial": 13
+      },
+      "terminal": {
+        "remaining": 9,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 7,
+      "straightened": 3,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 0,
+      "sectors": 7,
+      "maxSectorRun": 2,
+      "random": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 131,
+        "shifts": 106,
+        "backslides": 12,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 6,
+        "deadEnds": 6,
+        "moves": 140,
+        "shifts": 98,
+        "backslides": 6,
+        "meanRetainedRatio": 0.6,
+        "meanNewlyStraightenedRatio": 0.19999999999999998
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 6,
+        "deadEnds": 6,
+        "moves": 140,
+        "shifts": 98,
+        "backslides": 6,
+        "meanRetainedRatio": 0.6,
+        "meanNewlyStraightenedRatio": 0.19999999999999998
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 6,
+        "deadEnds": 6,
+        "moves": 140,
+        "shifts": 98,
+        "backslides": 6,
+        "meanRetainedRatio": 0.6,
+        "meanNewlyStraightenedRatio": 0.19999999999999998
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 4,
+        "deadEnds": 8,
+        "moves": 155,
+        "shifts": 114,
+        "backslides": 14,
+        "meanRetainedRatio": 0.6,
+        "meanNewlyStraightenedRatio": 0.2
+      }
+    },
+    {
+      "id": "E-71afc439d559",
+      "d": "easy",
+      "moves": [
+        {
+          "id": 14,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 1,
+          "kind": "shift"
+        },
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 0,
+          "kind": "escape"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        },
+        {
+          "id": 6,
+          "kind": "shift"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "escape"
+        }
+      ],
+      "occupancy": 0.9583333333333334,
+      "initial": {
+        "remaining": 15,
+        "tangled": 9,
+        "radial": 14
+      },
+      "terminal": {
+        "remaining": 9,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 7,
+      "straightened": 3,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 0,
+      "sectors": 7,
+      "maxSectorRun": 2,
+      "random": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 106,
+        "shifts": 84,
+        "backslides": 16,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 7,
+        "deadEnds": 5,
+        "moves": 172,
+        "shifts": 109,
+        "backslides": 5,
+        "meanRetainedRatio": 0.6,
+        "meanNewlyStraightenedRatio": 0.19999999999999998
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 6,
+        "deadEnds": 6,
+        "moves": 133,
+        "shifts": 87,
+        "backslides": 6,
+        "meanRetainedRatio": 0.6,
+        "meanNewlyStraightenedRatio": 0.19999999999999998
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 7,
+        "deadEnds": 5,
+        "moves": 172,
+        "shifts": 109,
+        "backslides": 5,
+        "meanRetainedRatio": 0.6,
+        "meanNewlyStraightenedRatio": 0.19999999999999998
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 92,
+        "shifts": 76,
+        "backslides": 14,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      }
+    },
+    {
+      "id": "E-516836757188",
+      "d": "easy",
+      "moves": [
+        {
+          "id": 1,
+          "kind": "self"
+        },
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "shift"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 8,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        },
+        {
+          "id": 0,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "shift"
+        }
+      ],
+      "occupancy": 0.9583333333333334,
+      "initial": {
+        "remaining": 15,
+        "tangled": 9,
+        "radial": 14
+      },
+      "terminal": {
+        "remaining": 10,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 21,
+      "straightened": 4,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 1,
+      "sectors": 8,
+      "maxSectorRun": 3,
+      "random": {
+        "trials": 12,
+        "wins": 7,
+        "deadEnds": 5,
+        "moves": 253,
+        "shifts": 190,
+        "backslides": 10,
+        "meanRetainedRatio": 0.619047619047619,
+        "meanNewlyStraightenedRatio": 0.21904761904761902
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 7,
+        "deadEnds": 5,
+        "moves": 245,
+        "shifts": 190,
+        "backslides": 7,
+        "meanRetainedRatio": 0.619047619047619,
+        "meanNewlyStraightenedRatio": 0.21904761904761902
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 7,
+        "deadEnds": 5,
+        "moves": 245,
+        "shifts": 185,
+        "backslides": 7,
+        "meanRetainedRatio": 0.5714285714285714,
+        "meanNewlyStraightenedRatio": 0.17142857142857143
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 7,
+        "deadEnds": 5,
+        "moves": 245,
+        "shifts": 190,
+        "backslides": 7,
+        "meanRetainedRatio": 0.619047619047619,
+        "meanNewlyStraightenedRatio": 0.21904761904761902
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 9,
+        "deadEnds": 3,
+        "moves": 313,
+        "shifts": 229,
+        "backslides": 5,
+        "meanRetainedRatio": 0.4592592592592593,
+        "meanNewlyStraightenedRatio": 0.08888888888888888
+      }
+    },
+    {
+      "id": "E-3d432b1a75a4",
+      "d": "easy",
+      "moves": [
+        {
+          "id": 1,
+          "kind": "self"
+        },
+        {
+          "id": 6,
+          "kind": "escape"
+        },
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 7,
+          "kind": "shift"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 8,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        },
+        {
+          "id": 0,
+          "kind": "escape"
+        }
+      ],
+      "occupancy": 0.9444444444444444,
+      "initial": {
+        "remaining": 15,
+        "tangled": 9,
+        "radial": 16
+      },
+      "terminal": {
+        "remaining": 9,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 17,
+      "straightened": 3,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 1,
+      "sectors": 8,
+      "maxSectorRun": 3,
+      "random": {
+        "trials": 12,
+        "wins": 10,
+        "deadEnds": 2,
+        "moves": 287,
+        "shifts": 195,
+        "backslides": 12,
+        "meanRetainedRatio": 0.4666666666666667,
+        "meanNewlyStraightenedRatio": 0.08666666666666667
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 261,
+        "shifts": 180,
+        "backslides": 12,
+        "meanRetainedRatio": 0.5499999999999999,
+        "meanNewlyStraightenedRatio": 0.16666666666666666
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 264,
+        "shifts": 180,
+        "backslides": 12,
+        "meanRetainedRatio": 0.5333333333333333,
+        "meanNewlyStraightenedRatio": 0.15555555555555553
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 261,
+        "shifts": 180,
+        "backslides": 12,
+        "meanRetainedRatio": 0.5499999999999999,
+        "meanNewlyStraightenedRatio": 0.16666666666666666
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 11,
+        "deadEnds": 1,
+        "moves": 285,
+        "shifts": 189,
+        "backslides": 7,
+        "meanRetainedRatio": 0.45454545454545453,
+        "meanNewlyStraightenedRatio": 0.08484848484848484
+      }
+    },
+    {
+      "id": "T4-M-3f9895eacb78",
+      "d": "medium",
+      "moves": [
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "escape"
+        },
+        {
+          "id": 1,
+          "kind": "self"
+        },
+        {
+          "id": 7,
+          "kind": "escape"
+        },
+        {
+          "id": 17,
+          "kind": "escape"
+        },
+        {
+          "id": 16,
+          "kind": "escape"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "orbit"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        }
+      ],
+      "occupancy": 0.9711538461538461,
+      "initial": {
+        "remaining": 19,
+        "tangled": 14,
+        "radial": 24
+      },
+      "terminal": {
+        "remaining": 9,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 15,
+      "straightened": 4,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 0,
+      "sectors": 8,
+      "maxSectorRun": 4,
+      "random": {
+        "trials": 12,
+        "wins": 5,
+        "deadEnds": 7,
+        "moves": 411,
+        "shifts": 279,
+        "backslides": 16,
+        "meanRetainedRatio": 0.4526315789473684,
+        "meanNewlyStraightenedRatio": 0.2
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 293,
+        "shifts": 170,
+        "backslides": 0,
+        "meanRetainedRatio": 0.46052631578947373,
+        "meanNewlyStraightenedRatio": 0.20175438596491224
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 294,
+        "shifts": 170,
+        "backslides": 0,
+        "meanRetainedRatio": 0.45614035087719307,
+        "meanNewlyStraightenedRatio": 0.20175438596491224
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 346,
+        "shifts": 214,
+        "backslides": 0,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 2,
+        "deadEnds": 10,
+        "moves": 369,
+        "shifts": 241,
+        "backslides": 5,
+        "meanRetainedRatio": 0.2631578947368421,
+        "meanNewlyStraightenedRatio": 0.10526315789473684
+      }
+    },
+    {
+      "id": "M-097112302547",
+      "d": "medium",
+      "moves": [
+        {
+          "id": 1,
+          "kind": "self"
+        },
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 7,
+          "kind": "escape"
+        },
+        {
+          "id": 17,
+          "kind": "escape"
+        },
+        {
+          "id": 18,
+          "kind": "escape"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "escape"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "orbit"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 16,
+          "kind": "shift"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "orbit"
+        },
+        {
+          "id": 9,
+          "kind": "orbit"
+        },
+        {
+          "id": 0,
+          "kind": "orbit"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 8,
+          "kind": "shift"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "orbit"
+        },
+        {
+          "id": 11,
+          "kind": "orbit"
+        },
+        {
+          "id": 8,
+          "kind": "shift"
+        },
+        {
+          "id": 16,
+          "kind": "orbit"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        }
+      ],
+      "occupancy": 0.9615384615384616,
+      "initial": {
+        "remaining": 19,
+        "tangled": 16,
+        "radial": 25
+      },
+      "terminal": {
+        "remaining": 3,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 18,
+      "straightened": 6,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 1,
+      "sectors": 8,
+      "maxSectorRun": 4,
+      "random": {
+        "trials": 12,
+        "wins": 6,
+        "deadEnds": 6,
+        "moves": 375,
+        "shifts": 217,
+        "backslides": 7,
+        "meanRetainedRatio": 0.14035087719298245,
+        "meanNewlyStraightenedRatio": 0.07894736842105263
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 426,
+        "shifts": 246,
+        "backslides": 12,
+        "meanRetainedRatio": 0.21052631578947367,
+        "meanNewlyStraightenedRatio": 0.13596491228070173
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 423,
+        "shifts": 234,
+        "backslides": 12,
+        "meanRetainedRatio": 0.17105263157894737,
+        "meanNewlyStraightenedRatio": 0.11842105263157891
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 239,
+        "shifts": 119,
+        "backslides": 0,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 7,
+        "deadEnds": 5,
+        "moves": 416,
+        "shifts": 250,
+        "backslides": 13,
+        "meanRetainedRatio": 0.12781954887218044,
+        "meanNewlyStraightenedRatio": 0.07518796992481203
+      }
+    },
+    {
+      "id": "M-345c55b32739",
+      "d": "medium",
+      "moves": [
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "escape"
+        },
+        {
+          "id": 1,
+          "kind": "self"
+        },
+        {
+          "id": 7,
+          "kind": "escape"
+        },
+        {
+          "id": 17,
+          "kind": "escape"
+        },
+        {
+          "id": 16,
+          "kind": "escape"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 18,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 8,
+          "kind": "shift"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "orbit"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        }
+      ],
+      "occupancy": 0.9903846153846154,
+      "initial": {
+        "remaining": 20,
+        "tangled": 15,
+        "radial": 24
+      },
+      "terminal": {
+        "remaining": 11,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 8,
+      "straightened": 6,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 0,
+      "sectors": 8,
+      "maxSectorRun": 4,
+      "random": {
+        "trials": 12,
+        "wins": 10,
+        "deadEnds": 2,
+        "moves": 360,
+        "shifts": 211,
+        "backslides": 1,
+        "meanRetainedRatio": 0.41500000000000004,
+        "meanNewlyStraightenedRatio": 0.21000000000000002
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 292,
+        "shifts": 171,
+        "backslides": 0,
+        "meanRetainedRatio": 0.49583333333333335,
+        "meanNewlyStraightenedRatio": 0.2666666666666666
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 231,
+        "shifts": 123,
+        "backslides": 0,
+        "meanRetainedRatio": 0.5499999999999999,
+        "meanNewlyStraightenedRatio": 0.29999999999999993
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 367,
+        "shifts": 237,
+        "backslides": 0,
+        "meanRetainedRatio": 0.4583333333333333,
+        "meanNewlyStraightenedRatio": 0.24166666666666667
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 10,
+        "deadEnds": 2,
+        "moves": 451,
+        "shifts": 278,
+        "backslides": 1,
+        "meanRetainedRatio": 0.29500000000000004,
+        "meanNewlyStraightenedRatio": 0.12000000000000002
+      }
+    },
+    {
+      "id": "M-8b691891af16",
+      "d": "medium",
+      "moves": [
+        {
+          "id": 1,
+          "kind": "self"
+        },
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 17,
+          "kind": "escape"
+        },
+        {
+          "id": 18,
+          "kind": "escape"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "escape"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "orbit"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 16,
+          "kind": "shift"
+        },
+        {
+          "id": 7,
+          "kind": "shift"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "orbit"
+        },
+        {
+          "id": 9,
+          "kind": "orbit"
+        },
+        {
+          "id": 7,
+          "kind": "escape"
+        },
+        {
+          "id": 0,
+          "kind": "orbit"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 8,
+          "kind": "shift"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "orbit"
+        },
+        {
+          "id": 11,
+          "kind": "orbit"
+        },
+        {
+          "id": 8,
+          "kind": "shift"
+        },
+        {
+          "id": 16,
+          "kind": "orbit"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        }
+      ],
+      "occupancy": 0.9615384615384616,
+      "initial": {
+        "remaining": 19,
+        "tangled": 17,
+        "radial": 26
+      },
+      "terminal": {
+        "remaining": 3,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 19,
+      "straightened": 7,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 1,
+      "sectors": 8,
+      "maxSectorRun": 4,
+      "random": {
+        "trials": 12,
+        "wins": 8,
+        "deadEnds": 4,
+        "moves": 450,
+        "shifts": 272,
+        "backslides": 12,
+        "meanRetainedRatio": 0.07236842105263158,
+        "meanNewlyStraightenedRatio": 0.046052631578947366
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 425,
+        "shifts": 236,
+        "backslides": 12,
+        "meanRetainedRatio": 0.17105263157894737,
+        "meanNewlyStraightenedRatio": 0.11403508771929823
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 420,
+        "shifts": 233,
+        "backslides": 12,
+        "meanRetainedRatio": 0.17982456140350878,
+        "meanNewlyStraightenedRatio": 0.11842105263157894
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 9,
+        "deadEnds": 3,
+        "moves": 406,
+        "shifts": 249,
+        "backslides": 15,
+        "meanRetainedRatio": 0.2046783625730994,
+        "meanNewlyStraightenedRatio": 0.1345029239766082
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 3,
+        "deadEnds": 9,
+        "moves": 365,
+        "shifts": 222,
+        "backslides": 9,
+        "meanRetainedRatio": 0.017543859649122806,
+        "meanNewlyStraightenedRatio": 0.017543859649122806
+      }
+    },
+    {
+      "id": "M-1eab0ea7daab",
+      "d": "medium",
+      "moves": [
+        {
+          "id": 1,
+          "kind": "self"
+        },
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 7,
+          "kind": "escape"
+        },
+        {
+          "id": 17,
+          "kind": "escape"
+        },
+        {
+          "id": 18,
+          "kind": "escape"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "escape"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "orbit"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 16,
+          "kind": "shift"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "orbit"
+        },
+        {
+          "id": 9,
+          "kind": "orbit"
+        },
+        {
+          "id": 0,
+          "kind": "orbit"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 8,
+          "kind": "shift"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "orbit"
+        },
+        {
+          "id": 11,
+          "kind": "orbit"
+        },
+        {
+          "id": 8,
+          "kind": "shift"
+        },
+        {
+          "id": 16,
+          "kind": "orbit"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        }
+      ],
+      "occupancy": 0.9519230769230769,
+      "initial": {
+        "remaining": 19,
+        "tangled": 16,
+        "radial": 25
+      },
+      "terminal": {
+        "remaining": 3,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 18,
+      "straightened": 6,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 1,
+      "sectors": 8,
+      "maxSectorRun": 4,
+      "random": {
+        "trials": 12,
+        "wins": 8,
+        "deadEnds": 4,
+        "moves": 388,
+        "shifts": 231,
+        "backslides": 8,
+        "meanRetainedRatio": 0.23026315789473684,
+        "meanNewlyStraightenedRatio": 0.1513157894736842
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 424,
+        "shifts": 243,
+        "backslides": 12,
+        "meanRetainedRatio": 0.20614035087719298,
+        "meanNewlyStraightenedRatio": 0.14473684210526316
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 433,
+        "shifts": 242,
+        "backslides": 12,
+        "meanRetainedRatio": 0.16228070175438597,
+        "meanNewlyStraightenedRatio": 0.10087719298245612
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 236,
+        "shifts": 116,
+        "backslides": 0,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 7,
+        "deadEnds": 5,
+        "moves": 417,
+        "shifts": 253,
+        "backslides": 13,
+        "meanRetainedRatio": 0.14285714285714285,
+        "meanNewlyStraightenedRatio": 0.08270676691729324
+      }
+    },
+    {
+      "id": "M-86e4f63e6e1d",
+      "d": "medium",
+      "moves": [
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "escape"
+        },
+        {
+          "id": 1,
+          "kind": "self"
+        },
+        {
+          "id": 7,
+          "kind": "escape"
+        },
+        {
+          "id": 17,
+          "kind": "escape"
+        },
+        {
+          "id": 16,
+          "kind": "escape"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 18,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 8,
+          "kind": "shift"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "orbit"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        }
+      ],
+      "occupancy": 0.9903846153846154,
+      "initial": {
+        "remaining": 20,
+        "tangled": 15,
+        "radial": 24
+      },
+      "terminal": {
+        "remaining": 11,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 8,
+      "straightened": 6,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 0,
+      "sectors": 8,
+      "maxSectorRun": 5,
+      "random": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 373,
+        "shifts": 236,
+        "backslides": 0,
+        "meanRetainedRatio": 0.42916666666666664,
+        "meanNewlyStraightenedRatio": 0.2208333333333333
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 245,
+        "shifts": 132,
+        "backslides": 0,
+        "meanRetainedRatio": 0.5291666666666667,
+        "meanNewlyStraightenedRatio": 0.2875
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 215,
+        "shifts": 107,
+        "backslides": 0,
+        "meanRetainedRatio": 0.5499999999999999,
+        "meanNewlyStraightenedRatio": 0.29999999999999993
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 416,
+        "shifts": 271,
+        "backslides": 0,
+        "meanRetainedRatio": 0.3958333333333334,
+        "meanNewlyStraightenedRatio": 0.19166666666666665
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 489,
+        "shifts": 310,
+        "backslides": 2,
+        "meanRetainedRatio": 0.25416666666666665,
+        "meanNewlyStraightenedRatio": 0.08333333333333336
+      }
+    },
+    {
+      "id": "M-e1c43a137baf",
+      "d": "medium",
+      "moves": [
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "escape"
+        },
+        {
+          "id": 7,
+          "kind": "escape"
+        },
+        {
+          "id": 17,
+          "kind": "escape"
+        },
+        {
+          "id": 18,
+          "kind": "escape"
+        },
+        {
+          "id": 16,
+          "kind": "escape"
+        },
+        {
+          "id": 1,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "shift"
+        },
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 8,
+          "kind": "shift"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "orbit"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        }
+      ],
+      "occupancy": 0.9903846153846154,
+      "initial": {
+        "remaining": 20,
+        "tangled": 15,
+        "radial": 24
+      },
+      "terminal": {
+        "remaining": 11,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 8,
+      "straightened": 6,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 0,
+      "sectors": 8,
+      "maxSectorRun": 5,
+      "random": {
+        "trials": 12,
+        "wins": 2,
+        "deadEnds": 10,
+        "moves": 224,
+        "shifts": 127,
+        "backslides": 8,
+        "meanRetainedRatio": 0.55,
+        "meanNewlyStraightenedRatio": 0.3
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 6,
+        "deadEnds": 6,
+        "moves": 265,
+        "shifts": 145,
+        "backslides": 0,
+        "meanRetainedRatio": 0.5499999999999999,
+        "meanNewlyStraightenedRatio": 0.3
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 233,
+        "shifts": 125,
+        "backslides": 0,
+        "meanRetainedRatio": 0.5499999999999999,
+        "meanNewlyStraightenedRatio": 0.29999999999999993
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 261,
+        "shifts": 153,
+        "backslides": 0,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 219,
+        "shifts": 133,
+        "backslides": 8,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      }
+    },
+    {
+      "id": "T4-H-f1a95893aef8",
+      "d": "hard",
+      "moves": [
+        {
+          "id": 0,
+          "kind": "escape"
+        },
+        {
+          "id": 4,
+          "kind": "self"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        },
+        {
+          "id": 9,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "escape"
+        },
+        {
+          "id": 28,
+          "kind": "self"
+        },
+        {
+          "id": 29,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 10,
+          "kind": "escape"
+        },
+        {
+          "id": 23,
+          "kind": "escape"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 18,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 21,
+          "kind": "shift"
+        },
+        {
+          "id": 26,
+          "kind": "shift"
+        },
+        {
+          "id": 20,
+          "kind": "shift"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 24,
+          "kind": "shift"
+        },
+        {
+          "id": 7,
+          "kind": "escape"
+        },
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 16,
+          "kind": "shift"
+        },
+        {
+          "id": 17,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "escape"
+        },
+        {
+          "id": 1,
+          "kind": "shift"
+        },
+        {
+          "id": 22,
+          "kind": "shift"
+        },
+        {
+          "id": 18,
+          "kind": "orbit"
+        },
+        {
+          "id": 27,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 1,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 25,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 1,
+          "kind": "shift"
+        },
+        {
+          "id": 22,
+          "kind": "orbit"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 17,
+          "kind": "shift"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 21,
+          "kind": "shift"
+        },
+        {
+          "id": 26,
+          "kind": "shift"
+        },
+        {
+          "id": 20,
+          "kind": "shift"
+        },
+        {
+          "id": 24,
+          "kind": "shift"
+        },
+        {
+          "id": 16,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 27,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 25,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 1,
+          "kind": "escape"
+        },
+        {
+          "id": 21,
+          "kind": "shift"
+        },
+        {
+          "id": 17,
+          "kind": "escape"
+        },
+        {
+          "id": 26,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "orbit"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 20,
+          "kind": "shift"
+        },
+        {
+          "id": 24,
+          "kind": "shift"
+        },
+        {
+          "id": 16,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 25,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 21,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "escape"
+        },
+        {
+          "id": 19,
+          "kind": "orbit"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 26,
+          "kind": "shift"
+        },
+        {
+          "id": 20,
+          "kind": "shift"
+        },
+        {
+          "id": 27,
+          "kind": "escape"
+        }
+      ],
+      "occupancy": 0.925,
+      "initial": {
+        "remaining": 30,
+        "tangled": 27,
+        "radial": 54
+      },
+      "terminal": {
+        "remaining": 9,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 56,
+      "straightened": 10,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 6,
+      "sectors": 8,
+      "maxSectorRun": 4,
+      "random": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 431,
+        "shifts": 336,
+        "backslides": 53,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 378,
+        "shifts": 246,
+        "backslides": 33,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 446,
+        "shifts": 290,
+        "backslides": 48,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 449,
+        "shifts": 353,
+        "backslides": 48,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 451,
+        "shifts": 352,
+        "backslides": 56,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      }
+    },
+    {
+      "id": "H-9141fd493a59",
+      "d": "hard",
+      "moves": [
+        {
+          "id": 0,
+          "kind": "escape"
+        },
+        {
+          "id": 4,
+          "kind": "self"
+        },
+        {
+          "id": 9,
+          "kind": "escape"
+        },
+        {
+          "id": 7,
+          "kind": "escape"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "escape"
+        },
+        {
+          "id": 28,
+          "kind": "self"
+        },
+        {
+          "id": 29,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 10,
+          "kind": "escape"
+        },
+        {
+          "id": 23,
+          "kind": "escape"
+        },
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 18,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 16,
+          "kind": "escape"
+        },
+        {
+          "id": 21,
+          "kind": "shift"
+        },
+        {
+          "id": 26,
+          "kind": "shift"
+        },
+        {
+          "id": 20,
+          "kind": "shift"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 24,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 17,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 1,
+          "kind": "shift"
+        },
+        {
+          "id": 22,
+          "kind": "orbit"
+        },
+        {
+          "id": 18,
+          "kind": "orbit"
+        },
+        {
+          "id": 17,
+          "kind": "shift"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "orbit"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 27,
+          "kind": "shift"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 25,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 1,
+          "kind": "escape"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 21,
+          "kind": "shift"
+        },
+        {
+          "id": 17,
+          "kind": "escape"
+        },
+        {
+          "id": 19,
+          "kind": "orbit"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 26,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "escape"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 20,
+          "kind": "shift"
+        },
+        {
+          "id": 27,
+          "kind": "escape"
+        }
+      ],
+      "occupancy": 0.925,
+      "initial": {
+        "remaining": 30,
+        "tangled": 25,
+        "radial": 54
+      },
+      "terminal": {
+        "remaining": 9,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 36,
+      "straightened": 7,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 5,
+      "sectors": 8,
+      "maxSectorRun": 7,
+      "random": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 441,
+        "shifts": 330,
+        "backslides": 44,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 8,
+        "deadEnds": 4,
+        "moves": 582,
+        "shifts": 371,
+        "backslides": 48,
+        "meanRetainedRatio": 0.30416666666666664,
+        "meanNewlyStraightenedRatio": 0.13749999999999998
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 678,
+        "shifts": 426,
+        "backslides": 60,
+        "meanRetainedRatio": 0.29999999999999993,
+        "meanNewlyStraightenedRatio": 0.13333333333333333
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 470,
+        "shifts": 362,
+        "backslides": 36,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 434,
+        "shifts": 328,
+        "backslides": 35,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      }
+    },
+    {
+      "id": "H-852e5afeb9f5",
+      "d": "hard",
+      "moves": [
+        {
+          "id": 0,
+          "kind": "escape"
+        },
+        {
+          "id": 4,
+          "kind": "self"
+        },
+        {
+          "id": 9,
+          "kind": "escape"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        },
+        {
+          "id": 10,
+          "kind": "self"
+        },
+        {
+          "id": 3,
+          "kind": "escape"
+        },
+        {
+          "id": 7,
+          "kind": "escape"
+        },
+        {
+          "id": 28,
+          "kind": "self"
+        },
+        {
+          "id": 29,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 18,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 16,
+          "kind": "escape"
+        },
+        {
+          "id": 21,
+          "kind": "shift"
+        },
+        {
+          "id": 26,
+          "kind": "shift"
+        },
+        {
+          "id": 20,
+          "kind": "shift"
+        },
+        {
+          "id": 15,
+          "kind": "escape"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 24,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 17,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 1,
+          "kind": "shift"
+        },
+        {
+          "id": 22,
+          "kind": "shift"
+        },
+        {
+          "id": 23,
+          "kind": "shift"
+        },
+        {
+          "id": 22,
+          "kind": "shift"
+        },
+        {
+          "id": 18,
+          "kind": "orbit"
+        },
+        {
+          "id": 23,
+          "kind": "shift"
+        },
+        {
+          "id": 22,
+          "kind": "orbit"
+        },
+        {
+          "id": 17,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 27,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 25,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 1,
+          "kind": "escape"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 21,
+          "kind": "shift"
+        },
+        {
+          "id": 17,
+          "kind": "escape"
+        },
+        {
+          "id": 19,
+          "kind": "orbit"
+        },
+        {
+          "id": 26,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "escape"
+        },
+        {
+          "id": 20,
+          "kind": "shift"
+        },
+        {
+          "id": 27,
+          "kind": "escape"
+        },
+        {
+          "id": 23,
+          "kind": "escape"
+        }
+      ],
+      "occupancy": 0.925,
+      "initial": {
+        "remaining": 30,
+        "tangled": 25,
+        "radial": 54
+      },
+      "terminal": {
+        "remaining": 9,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 34,
+      "straightened": 7,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 6,
+      "sectors": 8,
+      "maxSectorRun": 5,
+      "random": {
+        "trials": 12,
+        "wins": 2,
+        "deadEnds": 10,
+        "moves": 534,
+        "shifts": 374,
+        "backslides": 66,
+        "meanRetainedRatio": 0.26666666666666666,
+        "meanNewlyStraightenedRatio": 0.1
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 377,
+        "shifts": 221,
+        "backslides": 36,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 377,
+        "shifts": 221,
+        "backslides": 36,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 471,
+        "shifts": 327,
+        "backslides": 48,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 436,
+        "shifts": 300,
+        "backslides": 66,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      }
+    },
+    {
+      "id": "H-10adb2a6521a",
+      "d": "hard",
+      "moves": [
+        {
+          "id": 0,
+          "kind": "escape"
+        },
+        {
+          "id": 4,
+          "kind": "self"
+        },
+        {
+          "id": 9,
+          "kind": "escape"
+        },
+        {
+          "id": 7,
+          "kind": "escape"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "escape"
+        },
+        {
+          "id": 28,
+          "kind": "self"
+        },
+        {
+          "id": 29,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 10,
+          "kind": "escape"
+        },
+        {
+          "id": 23,
+          "kind": "escape"
+        },
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 18,
+          "kind": "escape"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 21,
+          "kind": "shift"
+        },
+        {
+          "id": 26,
+          "kind": "shift"
+        },
+        {
+          "id": 20,
+          "kind": "shift"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 24,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 16,
+          "kind": "shift"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 17,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 1,
+          "kind": "shift"
+        },
+        {
+          "id": 22,
+          "kind": "orbit"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "orbit"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 27,
+          "kind": "shift"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 25,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 1,
+          "kind": "escape"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 21,
+          "kind": "shift"
+        },
+        {
+          "id": 26,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "escape"
+        },
+        {
+          "id": 14,
+          "kind": "escape"
+        },
+        {
+          "id": 19,
+          "kind": "orbit"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 20,
+          "kind": "shift"
+        },
+        {
+          "id": 27,
+          "kind": "escape"
+        }
+      ],
+      "occupancy": 0.925,
+      "initial": {
+        "remaining": 30,
+        "tangled": 25,
+        "radial": 52
+      },
+      "terminal": {
+        "remaining": 10,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 36,
+      "straightened": 7,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 4,
+      "sectors": 8,
+      "maxSectorRun": 6,
+      "random": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 469,
+        "shifts": 366,
+        "backslides": 35,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 3,
+        "deadEnds": 9,
+        "moves": 524,
+        "shifts": 360,
+        "backslides": 36,
+        "meanRetainedRatio": 0.3333333333333333,
+        "meanNewlyStraightenedRatio": 0.16666666666666666
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 662,
+        "shifts": 422,
+        "backslides": 48,
+        "meanRetainedRatio": 0.3333333333333333,
+        "meanNewlyStraightenedRatio": 0.16666666666666666
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 464,
+        "shifts": 368,
+        "backslides": 24,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 402,
+        "shifts": 308,
+        "backslides": 25,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      }
+    },
+    {
+      "id": "H-e4b7f3d3872e",
+      "d": "hard",
+      "moves": [
+        {
+          "id": 0,
+          "kind": "escape"
+        },
+        {
+          "id": 4,
+          "kind": "self"
+        },
+        {
+          "id": 9,
+          "kind": "escape"
+        },
+        {
+          "id": 7,
+          "kind": "escape"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "escape"
+        },
+        {
+          "id": 28,
+          "kind": "self"
+        },
+        {
+          "id": 29,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 10,
+          "kind": "escape"
+        },
+        {
+          "id": 23,
+          "kind": "escape"
+        },
+        {
+          "id": 5,
+          "kind": "escape"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 18,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 30,
+          "kind": "escape"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 21,
+          "kind": "shift"
+        },
+        {
+          "id": 26,
+          "kind": "shift"
+        },
+        {
+          "id": 20,
+          "kind": "shift"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 24,
+          "kind": "shift"
+        },
+        {
+          "id": 12,
+          "kind": "shift"
+        },
+        {
+          "id": 1,
+          "kind": "shift"
+        },
+        {
+          "id": 22,
+          "kind": "shift"
+        },
+        {
+          "id": 18,
+          "kind": "shift"
+        },
+        {
+          "id": 2,
+          "kind": "shift"
+        },
+        {
+          "id": 18,
+          "kind": "orbit"
+        },
+        {
+          "id": 2,
+          "kind": "orbit"
+        },
+        {
+          "id": 1,
+          "kind": "shift"
+        },
+        {
+          "id": 22,
+          "kind": "orbit"
+        },
+        {
+          "id": 16,
+          "kind": "shift"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 17,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 13,
+          "kind": "shift"
+        },
+        {
+          "id": 6,
+          "kind": "escape"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 27,
+          "kind": "shift"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 25,
+          "kind": "shift"
+        },
+        {
+          "id": 11,
+          "kind": "shift"
+        },
+        {
+          "id": 1,
+          "kind": "escape"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 19,
+          "kind": "shift"
+        },
+        {
+          "id": 21,
+          "kind": "shift"
+        },
+        {
+          "id": 16,
+          "kind": "escape"
+        },
+        {
+          "id": 17,
+          "kind": "escape"
+        },
+        {
+          "id": 19,
+          "kind": "orbit"
+        },
+        {
+          "id": 15,
+          "kind": "shift"
+        },
+        {
+          "id": 26,
+          "kind": "shift"
+        },
+        {
+          "id": 20,
+          "kind": "shift"
+        },
+        {
+          "id": 27,
+          "kind": "escape"
+        }
+      ],
+      "occupancy": 0.925,
+      "initial": {
+        "remaining": 31,
+        "tangled": 25,
+        "radial": 52
+      },
+      "terminal": {
+        "remaining": 10,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 38,
+      "straightened": 8,
+      "clearOnly": "exhausted",
+      "visited": 0,
+      "backslides": 4,
+      "sectors": 8,
+      "maxSectorRun": 6,
+      "random": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 408,
+        "shifts": 293,
+        "backslides": 28,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 7,
+        "deadEnds": 5,
+        "moves": 595,
+        "shifts": 399,
+        "backslides": 28,
+        "meanRetainedRatio": 0.32718894009216587,
+        "meanNewlyStraightenedRatio": 0.1336405529953917
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 12,
+        "deadEnds": 0,
+        "moves": 698,
+        "shifts": 446,
+        "backslides": 48,
+        "meanRetainedRatio": 0.32258064516129037,
+        "meanNewlyStraightenedRatio": 0.1290322580645161
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 336,
+        "shifts": 240,
+        "backslides": 0,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 454,
+        "shifts": 345,
+        "backslides": 31,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      }
+    },
+    {
+      "id": "T4-X-f321be24f780",
+      "d": "evil",
+      "moves": [
+        {
+          "id": 15,
+          "kind": "escape"
+        },
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 18,
+          "kind": "escape"
+        },
+        {
+          "id": 16,
+          "kind": "escape"
+        },
+        {
+          "id": 19,
+          "kind": "escape"
+        },
+        {
+          "id": 20,
+          "kind": "self"
+        },
+        {
+          "id": 1,
+          "kind": "escape"
+        },
+        {
+          "id": 6,
+          "kind": "self"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        },
+        {
+          "id": 12,
+          "kind": "self"
+        },
+        {
+          "id": 13,
+          "kind": "escape"
+        },
+        {
+          "id": 5,
+          "kind": "shift"
+        },
+        {
+          "id": 17,
+          "kind": "self"
+        },
+        {
+          "id": 28,
+          "kind": "shift"
+        },
+        {
+          "id": 21,
+          "kind": "escape"
+        },
+        {
+          "id": 2,
+          "kind": "escape"
+        },
+        {
+          "id": 11,
+          "kind": "escape"
+        },
+        {
+          "id": 22,
+          "kind": "shift"
+        },
+        {
+          "id": 36,
+          "kind": "shift"
+        },
+        {
+          "id": 39,
+          "kind": "shift"
+        },
+        {
+          "id": 23,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "orbit"
+        },
+        {
+          "id": 24,
+          "kind": "escape"
+        },
+        {
+          "id": 30,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 5,
+          "kind": "shift"
+        },
+        {
+          "id": 27,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "orbit"
+        },
+        {
+          "id": 7,
+          "kind": "shift"
+        },
+        {
+          "id": 28,
+          "kind": "shift"
+        },
+        {
+          "id": 32,
+          "kind": "shift"
+        },
+        {
+          "id": 33,
+          "kind": "shift"
+        },
+        {
+          "id": 25,
+          "kind": "shift"
+        },
+        {
+          "id": 38,
+          "kind": "shift"
+        },
+        {
+          "id": 40,
+          "kind": "shift"
+        },
+        {
+          "id": 41,
+          "kind": "shift"
+        },
+        {
+          "id": 33,
+          "kind": "shift"
+        },
+        {
+          "id": 38,
+          "kind": "escape"
+        },
+        {
+          "id": 35,
+          "kind": "shift"
+        },
+        {
+          "id": 7,
+          "kind": "shift"
+        },
+        {
+          "id": 25,
+          "kind": "shift"
+        },
+        {
+          "id": 32,
+          "kind": "orbit"
+        },
+        {
+          "id": 40,
+          "kind": "orbit"
+        },
+        {
+          "id": 7,
+          "kind": "orbit"
+        },
+        {
+          "id": 37,
+          "kind": "escape"
+        },
+        {
+          "id": 23,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 5,
+          "kind": "shift"
+        },
+        {
+          "id": 36,
+          "kind": "shift"
+        },
+        {
+          "id": 41,
+          "kind": "shift"
+        },
+        {
+          "id": 33,
+          "kind": "shift"
+        },
+        {
+          "id": 25,
+          "kind": "shift"
+        },
+        {
+          "id": 29,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "escape"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 39,
+          "kind": "shift"
+        },
+        {
+          "id": 31,
+          "kind": "shift"
+        },
+        {
+          "id": 22,
+          "kind": "shift"
+        },
+        {
+          "id": 35,
+          "kind": "shift"
+        },
+        {
+          "id": 26,
+          "kind": "shift"
+        },
+        {
+          "id": 28,
+          "kind": "shift"
+        },
+        {
+          "id": 29,
+          "kind": "escape"
+        },
+        {
+          "id": 31,
+          "kind": "escape"
+        },
+        {
+          "id": 34,
+          "kind": "escape"
+        },
+        {
+          "id": 10,
+          "kind": "shift"
+        },
+        {
+          "id": 26,
+          "kind": "shift"
+        },
+        {
+          "id": 5,
+          "kind": "orbit"
+        },
+        {
+          "id": 22,
+          "kind": "orbit"
+        },
+        {
+          "id": 26,
+          "kind": "escape"
+        }
+      ],
+      "occupancy": 0.9115853658536586,
+      "initial": {
+        "remaining": 43,
+        "tangled": 37,
+        "radial": 87
+      },
+      "terminal": {
+        "remaining": 11,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 37,
+      "straightened": 11,
+      "clearOnly": "budget",
+      "visited": 0,
+      "backslides": 3,
+      "sectors": 8,
+      "maxSectorRun": 5,
+      "random": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 492,
+        "shifts": 297,
+        "backslides": 41,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 502,
+        "shifts": 269,
+        "backslides": 20,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 590,
+        "shifts": 296,
+        "backslides": 12,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 469,
+        "shifts": 265,
+        "backslides": 24,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 520,
+        "shifts": 321,
+        "backslides": 52,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      }
+    },
+    {
+      "id": "T4-X-e96420aeb43d",
+      "d": "evil",
+      "moves": [
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 15,
+          "kind": "escape"
+        },
+        {
+          "id": 18,
+          "kind": "escape"
+        },
+        {
+          "id": 10,
+          "kind": "escape"
+        },
+        {
+          "id": 16,
+          "kind": "escape"
+        },
+        {
+          "id": 19,
+          "kind": "escape"
+        },
+        {
+          "id": 20,
+          "kind": "self"
+        },
+        {
+          "id": 1,
+          "kind": "escape"
+        },
+        {
+          "id": 6,
+          "kind": "self"
+        },
+        {
+          "id": 2,
+          "kind": "escape"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        },
+        {
+          "id": 12,
+          "kind": "self"
+        },
+        {
+          "id": 13,
+          "kind": "escape"
+        },
+        {
+          "id": 5,
+          "kind": "shift"
+        },
+        {
+          "id": 17,
+          "kind": "self"
+        },
+        {
+          "id": 28,
+          "kind": "shift"
+        },
+        {
+          "id": 21,
+          "kind": "escape"
+        },
+        {
+          "id": 11,
+          "kind": "escape"
+        },
+        {
+          "id": 22,
+          "kind": "shift"
+        },
+        {
+          "id": 36,
+          "kind": "shift"
+        },
+        {
+          "id": 23,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "orbit"
+        },
+        {
+          "id": 24,
+          "kind": "escape"
+        },
+        {
+          "id": 30,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 5,
+          "kind": "shift"
+        },
+        {
+          "id": 27,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "orbit"
+        },
+        {
+          "id": 7,
+          "kind": "shift"
+        },
+        {
+          "id": 32,
+          "kind": "shift"
+        },
+        {
+          "id": 33,
+          "kind": "shift"
+        },
+        {
+          "id": 38,
+          "kind": "escape"
+        },
+        {
+          "id": 25,
+          "kind": "shift"
+        },
+        {
+          "id": 35,
+          "kind": "shift"
+        },
+        {
+          "id": 7,
+          "kind": "orbit"
+        },
+        {
+          "id": 32,
+          "kind": "orbit"
+        },
+        {
+          "id": 37,
+          "kind": "escape"
+        },
+        {
+          "id": 41,
+          "kind": "escape"
+        },
+        {
+          "id": 23,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 5,
+          "kind": "shift"
+        },
+        {
+          "id": 33,
+          "kind": "shift"
+        },
+        {
+          "id": 25,
+          "kind": "shift"
+        },
+        {
+          "id": 36,
+          "kind": "shift"
+        },
+        {
+          "id": 40,
+          "kind": "shift"
+        },
+        {
+          "id": 23,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 33,
+          "kind": "shift"
+        },
+        {
+          "id": 25,
+          "kind": "shift"
+        },
+        {
+          "id": 36,
+          "kind": "shift"
+        },
+        {
+          "id": 29,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "escape"
+        },
+        {
+          "id": 31,
+          "kind": "shift"
+        },
+        {
+          "id": 22,
+          "kind": "shift"
+        },
+        {
+          "id": 35,
+          "kind": "shift"
+        },
+        {
+          "id": 26,
+          "kind": "shift"
+        },
+        {
+          "id": 28,
+          "kind": "shift"
+        },
+        {
+          "id": 29,
+          "kind": "escape"
+        },
+        {
+          "id": 31,
+          "kind": "escape"
+        },
+        {
+          "id": 34,
+          "kind": "escape"
+        },
+        {
+          "id": 26,
+          "kind": "shift"
+        },
+        {
+          "id": 5,
+          "kind": "orbit"
+        },
+        {
+          "id": 22,
+          "kind": "orbit"
+        },
+        {
+          "id": 26,
+          "kind": "escape"
+        },
+        {
+          "id": 35,
+          "kind": "orbit"
+        },
+        {
+          "id": 36,
+          "kind": "orbit"
+        },
+        {
+          "id": 40,
+          "kind": "shift"
+        },
+        {
+          "id": 23,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        }
+      ],
+      "occupancy": 0.8689024390243902,
+      "initial": {
+        "remaining": 42,
+        "tangled": 37,
+        "radial": 83
+      },
+      "terminal": {
+        "remaining": 7,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 34,
+      "straightened": 8,
+      "clearOnly": "budget",
+      "visited": 0,
+      "backslides": 3,
+      "sectors": 8,
+      "maxSectorRun": 4,
+      "random": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 440,
+        "shifts": 238,
+        "backslides": 51,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 455,
+        "shifts": 213,
+        "backslides": 28,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 489,
+        "shifts": 193,
+        "backslides": 12,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 416,
+        "shifts": 196,
+        "backslides": 28,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 456,
+        "shifts": 263,
+        "backslides": 55,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      }
+    },
+    {
+      "id": "X-76c9f68c6398",
+      "d": "evil",
+      "moves": [
+        {
+          "id": 19,
+          "kind": "escape"
+        },
+        {
+          "id": 4,
+          "kind": "escape"
+        },
+        {
+          "id": 15,
+          "kind": "escape"
+        },
+        {
+          "id": 18,
+          "kind": "escape"
+        },
+        {
+          "id": 10,
+          "kind": "escape"
+        },
+        {
+          "id": 16,
+          "kind": "escape"
+        },
+        {
+          "id": 20,
+          "kind": "self"
+        },
+        {
+          "id": 1,
+          "kind": "escape"
+        },
+        {
+          "id": 6,
+          "kind": "self"
+        },
+        {
+          "id": 2,
+          "kind": "escape"
+        },
+        {
+          "id": 8,
+          "kind": "escape"
+        },
+        {
+          "id": 12,
+          "kind": "self"
+        },
+        {
+          "id": 13,
+          "kind": "escape"
+        },
+        {
+          "id": 5,
+          "kind": "shift"
+        },
+        {
+          "id": 17,
+          "kind": "self"
+        },
+        {
+          "id": 28,
+          "kind": "shift"
+        },
+        {
+          "id": 21,
+          "kind": "escape"
+        },
+        {
+          "id": 11,
+          "kind": "escape"
+        },
+        {
+          "id": 42,
+          "kind": "escape"
+        },
+        {
+          "id": 22,
+          "kind": "shift"
+        },
+        {
+          "id": 36,
+          "kind": "shift"
+        },
+        {
+          "id": 23,
+          "kind": "shift"
+        },
+        {
+          "id": 9,
+          "kind": "orbit"
+        },
+        {
+          "id": 24,
+          "kind": "escape"
+        },
+        {
+          "id": 30,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "shift"
+        },
+        {
+          "id": 5,
+          "kind": "shift"
+        },
+        {
+          "id": 27,
+          "kind": "escape"
+        },
+        {
+          "id": 3,
+          "kind": "orbit"
+        },
+        {
+          "id": 7,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "shift"
+        },
+        {
+          "id": 32,
+          "kind": "shift"
+        },
+        {
+          "id": 33,
+          "kind": "shift"
+        },
+        {
+          "id": 38,
+          "kind": "escape"
+        },
+        {
+          "id": 25,
+          "kind": "shift"
+        },
+        {
+          "id": 14,
+          "kind": "escape"
+        },
+        {
+          "id": 35,
+          "kind": "shift"
+        },
+        {
+          "id": 7,
+          "kind": "orbit"
+        },
+        {
+          "id": 34,
+          "kind": "escape"
+        },
+        {
+          "id": 22,
+          "kind": "orbit"
+        },
+        {
+          "id": 32,
+          "kind": "orbit"
+        },
+        {
+          "id": 37,
+          "kind": "escape"
+        },
+        {
+          "id": 41,
+          "kind": "escape"
+        },
+        {
+          "id": 23,
+          "kind": "shift"
+        },
+        {
+          "id": 0,
+          "kind": "shift"
+        },
+        {
+          "id": 35,
+          "kind": "orbit"
+        },
+        {
+          "id": 5,
+          "kind": "shift"
+        },
+        {
+          "id": 26,
+          "kind": "escape"
+        },
+        {
+          "id": 28,
+          "kind": "shift"
+        },
+        {
+          "id": 29,
+          "kind": "escape"
+        },
+        {
+          "id": 31,
+          "kind": "escape"
+        }
+      ],
+      "occupancy": 0.8780487804878049,
+      "initial": {
+        "remaining": 43,
+        "tangled": 38,
+        "radial": 85
+      },
+      "terminal": {
+        "remaining": 9,
+        "tangled": 0,
+        "radial": 0
+      },
+      "shifts": 17,
+      "straightened": 8,
+      "clearOnly": "budget",
+      "visited": 0,
+      "backslides": 0,
+      "sectors": 8,
+      "maxSectorRun": 4,
+      "random": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 567,
+        "shifts": 322,
+        "backslides": 73,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "greedy": {
+        "trials": 12,
+        "wins": 3,
+        "deadEnds": 9,
+        "moves": 599,
+        "shifts": 277,
+        "backslides": 27,
+        "meanRetainedRatio": 0.20155038759689925,
+        "meanNewlyStraightenedRatio": 0.13178294573643412
+      },
+      "escape-first": {
+        "trials": 12,
+        "wins": 8,
+        "deadEnds": 4,
+        "moves": 650,
+        "shifts": 239,
+        "backslides": 8,
+        "meanRetainedRatio": 0.20058139534883718,
+        "meanNewlyStraightenedRatio": 0.1308139534883721
+      },
+      "straighten-first": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 764,
+        "shifts": 393,
+        "backslides": 32,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      },
+      "peeling": {
+        "trials": 12,
+        "wins": 0,
+        "deadEnds": 12,
+        "moves": 536,
+        "shifts": 333,
+        "backslides": 56,
+        "meanRetainedRatio": null,
+        "meanNewlyStraightenedRatio": null
+      }
+    }
+  ]
+}

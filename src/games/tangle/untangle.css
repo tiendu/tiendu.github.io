@@ -1,0 +1,16 @@
+/* Small additions to T3's existing visual system. Keep tangle.css unchanged. */
+.tangle { box-sizing: border-box; --shaft-width: .105; --head-width: .145; }
+.tangle-stage .lattice-nodes, .tangle-stage .lattice-nodes circle { stroke: none; }
+.tangle-stage .tangle-finale { fill: none; stroke: currentColor; pointer-events: none; }
+.tangle-stage [data-arrow].bonk { animation: tangle-bonk .16s ease-out; }
+@keyframes tangle-bonk { 50% { opacity: .5; } }
+.tangle-stage .tangle-overlay [data-result-status]:empty { display: none; }
+.tangle-stage .tangle-overlay .tangle-actions { max-width: 420px; }
+.tangle-stage .tangle-overlay [data-retry] { background: var(--ink); color: var(--paper); }
+/* SVG remains keyboard-focusable for zoom/pan, without a browser-colored box on pointer taps. */
+.tangle .tangle-stage > svg[data-board] { -webkit-tap-highlight-color: transparent; }
+.tangle .tangle-stage > svg[data-board]:focus { outline: none; }
+.tangle .tangle-stage > svg[data-board]:focus-visible { outline: 1px solid var(--rule); outline-offset: -1px; }
+.tangle-footer p { height: auto; min-height: 1.4em; }
+.tangle-seedbar [data-seed] { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .tangle-stage [data-arrow].bonk { animation: none; } }
