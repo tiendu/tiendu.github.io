@@ -6,3 +6,20 @@ test('portable seed contains exact paths and witness and rejects malformed or tr
 test('browser supply never silently repeats exhausted catalogue, supports explicit replay',()=>{const supply=createSupply(catalog,{read:()=>[],write:()=>{},spawn:()=>{throw Error('no worker');}}),stats=Object.fromEntries(catalog.map(b=>[b.id,true]));assert.equal(supply.pick('evil',stats),null);assert.ok(supply.pick('evil',stats,null,true));});
 test('worker results are cached; timeout and cancellation do not block the next request',async()=>{const data=new Map(),workers=[];let mode='answer';const spawn=()=>{const worker={terminate(){this.dead=true;},postMessage(req){if(mode==='answer')queueMicrotask(()=>this.onmessage({data:{row:decodePuzzle(id)}}));}};workers.push(worker);return worker;};const supply=createSupply(catalog,{read:k=>data.get(k),write:(k,v)=>data.set(k,v),spawn,timeout:20});const result=await supply.fresh('easy');assert.equal(result.id,id);assert.deepEqual(data.get('generated'),[id]);assert.equal(await supply.fresh('easy',{[id]:true}),null);mode='hang';const p=supply.fresh('easy');supply.cancel();assert.equal(await p,null);assert.ok(workers.at(-1).dead);assert.equal(await supply.fresh('easy'),null);mode='answer';const restored=createSupply(catalog,{read:k=>data.get(k),write:(k,v)=>data.set(k,v),spawn,timeout:20});assert.equal((await restored.validate(restored.find(id))).id,id);});
 test('seeded generator produces replay-verified geometry distinct from bootstrap',()=>{const r=generateOne('easy',parents,{seed:5010,attempts:80,budget:90});assert.ok(r);assert.ok(verifyWitness(r.d,r.paths,r.moves));assert.ok(!parents.filter(b=>b.d==='easy').some(b=>canonicalKey(geometryFor('easy'),b.paths)===r.key));assert.deepEqual(decodePuzzle(encodePuzzle(r)).paths,r.paths);});
+
+test('same-level Next joins a pending prefetch without restarting its deadline',async()=>{
+ const workers=[],writes=new Map(),spawn=()=>{const w={terminate(){this.terminations=(this.terminations??0)+1;},postMessage(req){this.req=req;}};workers.push(w);return w;};
+ const supply=createSupply(catalog,{read:k=>writes.get(k),write:(k,v)=>writes.set(k,v),spawn,timeout:1000});
+ const prefetch=supply.fresh('easy');supply.cancelUnless('easy');const next=supply.fresh('easy');assert.equal(workers.length,1);assert.equal(workers[0].terminations,undefined);
+ workers[0].onmessage({data:{row:decodePuzzle(id)}});assert.deepEqual(await next,await prefetch);assert.equal(workers[0].terminations,1);assert.equal(supply.busy,false);assert.deepEqual(writes.get('generated'),[id]);assert.ok(supply.pool('easy').some(b=>b.id===id));
+});
+test('switching difficulty cancels old prefetch and ignores late results',async()=>{
+ const workers=[],spawn=()=>{const w={terminate(){this.dead=true;},postMessage(){}};workers.push(w);return w;};
+ const supply=createSupply(catalog,{read:()=>[],write:()=>{},spawn,timeout:1000});
+ const a=supply.fresh('easy');supply.cancelUnless('hard');const b=supply.fresh('hard');assert.equal(await a,null);assert.ok(workers[0].dead);workers[0].onmessage({data:{row:decodePuzzle(id)}});assert.ok(!supply.pool('easy').some(b=>b.id===id));supply.cancel();assert.equal(await b,null);assert.equal(supply.busy,false);
+});
+test('late coalesced callers keep the initial timeout and finished work remains cached',async()=>{
+ const workers=[],spawn=()=>{const w={terminate(){this.dead=true;},postMessage(){}};workers.push(w);return w;};
+ const supply=createSupply(catalog,{read:()=>[],write:()=>{},spawn,timeout:25});const first=supply.fresh('easy');await new Promise(r=>setTimeout(r,5));const second=supply.fresh('easy');assert.equal(await first,null);assert.equal(await second,null);assert.equal(workers.length,1);assert.ok(workers[0].dead);
+ const third=supply.fresh('easy');workers[1].onmessage({data:{row:decodePuzzle(id)}});assert.equal((await third).id,id);assert.equal(workers.length,2);
+});
