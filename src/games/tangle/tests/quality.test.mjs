@@ -7,7 +7,7 @@ import {rng,canonicalKey} from '../research/factory.mjs';
 import {rewire,strategicProfile,buildStrategic} from '../research/quality.mjs';
 const read=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),'utf8'));
 const catalog=read('../data/catalog.json'),certs=read('../research/certificates.json').boards;
-const sample=catalog.find(b=>b.id==='T4-E-b54c6672117e'),witness=certs.find(c=>c.id===sample.id).moves,g=geometryFor(sample.d);
+const sample=catalog.find(b=>b.d==='easy'),witness=certs.find(c=>c.id===sample.id).moves,g=geometryFor(sample.d);
 test('rewiring preserves occupied nodes, arrow count and adjacency without mutating the input',()=>{
  const original=JSON.stringify(sample.paths),random=rng(77),nodes=sample.paths.flat().sort((a,b)=>a-b);let changed=0;
  for(let i=0;i<100;i++){const p=rewire(g,sample.paths,random);if(!p)continue;assert.deepEqual(p.flat().sort((a,b)=>a-b),nodes);assert.equal(p.length,sample.paths.length);assert.ok(p.every(a=>a.length>=2&&a.slice(1).every((n,j)=>g.edge(n,a[j])!==undefined)));if(canonicalKey(g,p)!==canonicalKey(g,sample.paths))changed++;}
@@ -28,5 +28,5 @@ test('strategic generation deterministic and admits only replayable nonterminal 
 test('certificate reuse refuses changed benchmark options before writing any output',async()=>{
  const {spawnSync}=await import('node:child_process'),{mkdtempSync,existsSync,rmSync}=await import('node:fs'),{tmpdir}=await import('node:os'),{join}=await import('node:path'),{fileURLToPath}=await import('node:url');
  const dir=mkdtempSync(join(tmpdir(),'tangle-reuse-')),out=join(dir,'catalog.json'),cert=join(dir,'certs.json');
- try{const p=spawnSync(process.execPath,[fileURLToPath(new URL('../research/catalog-cli.mjs',import.meta.url)),'--include-current=true','--reuse-current-certificates=true','--per-level=40','--trials=99',`--catalog=${out}`,`--certificates=${cert}`],{encoding:'utf8'});assert.notEqual(p.status,0);assert.match(p.stderr,/matching benchmark options/);assert.ok(!existsSync(out));assert.ok(!existsSync(cert));}finally{rmSync(dir,{recursive:true,force:true});}
+ try{const p=spawnSync(process.execPath,[fileURLToPath(new URL('../research/catalog-cli.mjs',import.meta.url)),'--include-current=true','--reuse-current-certificates=true','--per-level=75','--trials=99',`--catalog=${out}`,`--certificates=${cert}`],{encoding:'utf8'});assert.notEqual(p.status,0);assert.match(p.stderr,/matching benchmark options/);assert.ok(!existsSync(out));assert.ok(!existsSync(cert));}finally{rmSync(dir,{recursive:true,force:true});}
 });
