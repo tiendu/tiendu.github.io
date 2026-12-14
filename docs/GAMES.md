@@ -102,6 +102,7 @@ configuration entry.
 ## Tangle
 
 Tangle is a circular, single-player browser puzzle at `/games/tangle/`.
-T3 uses one strict physics engine, an offline puzzle factory, and a fixed
-production catalogue. The seed contract, runtime, and maintenance workflow are
-described in `src/games/tangle/README.md`.
+Tap a strand to shift, straighten and dissolve, or escape. The game uses one
+physics engine, a curated catalogue of 160 puzzles (40 per difficulty), and a
+bounded live generator. The seed contract, runtime, and maintenance workflow
+are described in `src/games/tangle/README.md`.

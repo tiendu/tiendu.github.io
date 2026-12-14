@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 test('Tangle keeps the original visual components and all static client data hooks',()=>{
  const game=read('../Game.astro'),main=read('../client/main.mjs');
@@ -12,4 +12,11 @@ test('Tangle keeps the original visual components and all static client data hoo
 test('lattice dots are fill-only and stage retains the original flexible viewport layout',()=>{
  const css=read('../untangle.css'),base=read('../tangle.css'),main=read('../client/main.mjs');
  assert.match(css,/\.lattice-nodes circle\s*\{\s*stroke:\s*none/);assert.match(css,/box-sizing:\s*border-box/);assert.match(base,/grid-template-rows:\s*auto minmax\(0,1fr\) auto/);assert.match(main,/r:\.032,stroke:'none'/);
+});
+
+test('Tangle has one public game route and no retired Pull Lab assets',()=>{
+ const menu=read('../../../pages/games/index.astro');
+ const routes=[...menu.matchAll(/\{\s*title:\s*"TANGLE",\s*href:\s*"([^"]+)"/g)].map(m=>m[1]);
+ assert.deepEqual(routes,['/games/tangle/']);
+ assert.equal(existsSync(new URL('../../../../public/tangle-lab/',import.meta.url)),false);
 });
