@@ -11,7 +11,7 @@ test('Tangle keeps the original visual components and all static client data hoo
 });
 test('lattice dots are fill-only and stage retains the original flexible viewport layout',()=>{
  const css=read('../untangle.css'),base=read('../tangle.css'),main=read('../client/main.mjs');
- assert.match(css,/\.lattice-nodes circle\s*\{\s*stroke:\s*none/);assert.match(css,/box-sizing:\s*border-box/);assert.match(base,/grid-template-rows:\s*auto minmax\(0,1fr\) auto/);assert.match(main,/r:\.032,stroke:'none'/);
+ assert.match(css,/\.lattice-nodes circle\s*\{\s*stroke:\s*none/);assert.match(css,/box-sizing:\s*border-box/);assert.match(base,/grid-template-rows:\s*auto minmax\(0,1fr\) auto/);assert.match(main,/r:\.042,stroke:'none'/);
 });
 
 test('Tangle has one public game route and no retired Pull Lab assets',()=>{

@@ -14,3 +14,22 @@
 .tangle-footer p { height: auto; min-height: 1.4em; }
 .tangle-seedbar [data-seed] { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .tangle-stage [data-arrow].bonk { animation: none; } }
+
+/* Reveal the real next checkpoint only while pointing at a strand. */
+.tangle-stage .lattice-nodes { opacity: .30; }
+.tangle-stage .lattice-guide { fill: none; stroke: currentColor; pointer-events: none; }
+.tangle-stage .lattice-leg { stroke-width: .035; stroke-dasharray: .09 .12; opacity: .55; }
+.tangle-stage .lattice-target { stroke-width: .045; opacity: .75; }
+.tangle-stage .lattice-stop { stroke-width: .065; opacity: .9; }
+.tangle-stage .lattice-bonk-guide { animation: lattice-feedback .65s ease-out both; }
+.tangle-stage [data-arrow].lattice-blocker .shaft,
+.tangle-stage [data-arrow].lattice-blocker .head { animation: lattice-blocker .65s ease-out; }
+@keyframes lattice-feedback { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes lattice-blocker { 0%, 30% { opacity: .42; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .tangle-stage .lattice-bonk-guide,
+  .tangle-stage [data-arrow].lattice-blocker .shaft,
+  .tangle-stage [data-arrow].lattice-blocker .head { animation: none; }
+  .tangle-stage [data-arrow].lattice-blocker .shaft,
+  .tangle-stage [data-arrow].lattice-blocker .head { opacity: .6; }
+}
