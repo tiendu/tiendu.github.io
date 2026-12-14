@@ -1,13 +1,13 @@
 // Portable puzzle token: exact ordered node paths plus a witness action journal.
 // A token is data, not arbitrary code or a promise that the puzzle is valid.
 const tags={easy:'E',medium:'M',hard:'H',evil:'X'},levels=Object.fromEntries(Object.entries(tags).map(([d,t])=>[t,d]));
-const kinds=['shift','escape','self','orbit'];
-export const isPortable=id=>typeof id==='string'&&id.length<=2048&&/^U1-[EMHX]-[A-Za-z0-9_-]+$/.test(id);
+const kinds=['shift','escape','straighten'];
+export const isPortable=id=>typeof id==='string'&&id.length<=2048&&/^(?:U3-[EMH]|U4-X)-[A-Za-z0-9_-]+$/.test(id);
 export function encodePuzzle({d,paths,moves}){
  if(!tags[d]||paths.length>64||moves.length>512)throw Error('Portable puzzle limits');
  const bytes=[paths.length];for(const p of paths){if(p.length<2||p.length>255)throw Error('Invalid strand');bytes.push(p.length);for(const n of p){if(!Number.isInteger(n)||n<0||n>=512)throw Error('Invalid node');bytes.push(n>>8,n&255);}}
  bytes.push(moves.length>>8,moves.length&255);for(const m of moves){const k=kinds.indexOf(m.kind);if(k<0||!Number.isInteger(m.id)||m.id<0||m.id>=paths.length)throw Error('Invalid move');bytes.push(m.id*4+k);}
- const id=`U1-${tags[d]}-${btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}`;
+ const id=`${d==='evil'?'U4':'U3'}-${tags[d]}-${btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}`;
  if(!isPortable(id))throw Error('Portable puzzle too large');return id;
 }
 export function decodePuzzle(id){

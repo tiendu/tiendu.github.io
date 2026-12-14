@@ -32,3 +32,11 @@ test('generation honors a stopped budget and published live floors are nonzero',
  assert.equal(generateOne('easy',parents,{shouldStop:()=>true}),null);
  for(const {target,floor} of Object.values(LIVE_DIVERSITY))assert.ok(floor>0&&target>=floor&&target<=MIN_LAYOUT_DISTANCE);
 });
+
+test('region twisting reconnects seams with disjoint legal paths, without altering the parent',async()=>{
+ const {twistRegion}=await import('../research/diversity.mjs');const h=geometryFor('evil'),b=catalog.find(b=>b.d==='evil'),before=JSON.stringify(b.paths);let count=0;
+ for(let seed=0;seed<80;seed++){const x=twistRegion(h,b.paths,rng(seed));if(!x)continue;count++;assert.equal(x.length,b.paths.length);assert.equal(new Set(x.flat()).size,x.flat().length);for(const p of x)for(let k=1;k<p.length;k++)assert.notEqual(h.edge(p[k-1],p[k]),undefined);}
+ // A sparse known seam must be reconnectable even if a densely occupied
+ // production layout has no room for a particular twist.
+ const sparse=[[h.levels[6][0],h.levels[7][0],h.levels[7][1]]];const x=twistRegion(h,sparse,(()=>{const a=[.999,.9,.05];let i=0;return ()=>a[i++%a.length];})());assert.ok(x);assert.equal(new Set(x.flat()).size,x.flat().length);for(const p of x)for(let k=1;k<p.length;k++)assert.notEqual(h.edge(p[k-1],p[k]),undefined);assert.equal(JSON.stringify(b.paths),before);
+});

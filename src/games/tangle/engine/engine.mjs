@@ -25,6 +25,11 @@ function route(g,nodes){
   for(const p of [...g.nodes.map(x=>x.p),[0,0]]){const v=p.map((x,i)=>x-head.p[i]),s=v[0]*direction[0]+v[1]*direction[1];if(s>EPS&&dist(add(head.p,direction,s),p)<EPS)points.push(s);}
   points.sort((a,b)=>a-b);let prev=0;for(const s of [...points,end])if(s>prev+EPS){push(line(add(head.p,direction,prev),add(head.p,direction,s)));stops.push(total-length);prev=s;}
  }
+ // Split the final sweep at the exact point where the trailing end enters
+ // the last uninterrupted arc. Never inspect collisions beyond dissolution.
+ if(angular){let begin=length;for(let i=pieces.length-1;i>=0;i--){const p=pieces[i];if(p.r!==head.ring||p.sign!==last.sign)break;begin=p.start;}
+  if(begin>EPS&&begin<stops.at(-1)-EPS&&!stops.some(x=>Math.abs(x-begin)<=EPS)){stops.push(begin);stops.sort((a,b)=>a-b);}
+ }
  function locate(s){s=clamp(s,0,total);const p=pieces.find(p=>s<p.end-EPS)??pieces.at(-1);return [p,clamp(s-p.start,0,p.len)];}
  function at(s){const [p,t]=locate(s);return p.at(t)}
  function dir(s){const [p,t]=locate(s);return p.dir(t)}
@@ -73,20 +78,30 @@ function route(g,nodes){
  return {length,angular,ring:angular?head.ring:null,stops,at,dir,pose,ink,inkAt,inkBox,sweep,radialLength,isCircular};
 }
 function overlaps(A,B){return separation(A,B).lo<=0;}
-export function createGame(g,paths){
+// A short-lived search may reuse identical route geometry and collision pairs
+// across candidate boards. Default gameplay remains isolated. IDs are never
+// reused after eviction, and both maps have hard entry bounds.
+export function createSearchCache(g,{maxModels=96,maxPairs=250000}={}){
+ if(!Number.isSafeInteger(maxModels)||maxModels<1||!Number.isSafeInteger(maxPairs)||maxPairs<1)throw Error('Invalid search cache limits');
+ const routes=new Map(),pairs=new Map();let serial=0;
+ return {g,pairs,maxPairs,model(path){const key=path.join(',');let row=routes.get(key);if(row){routes.delete(key);routes.set(key,row);return row;}row={model:route(g,path),id:serial++};if(routes.size>=maxModels)routes.delete(routes.keys().next().value);routes.set(key,row);return row;},stats:()=>({models:routes.size,pairs:pairs.size})};
+}
+export function createGame(g,paths,{cache=null}={}){
  if(!Array.isArray(paths)||!paths.length||paths.some(p=>!Array.isArray(p)||p.length<2||new Set(p).size!==p.length||p.some(n=>!Number.isInteger(n)||!g.nodes[n])))throw Error('Invalid paths');
- const models=paths.map(p=>route(g,p)),initial=paths.map(()=>0),pairCache=new Map();
+ if(cache&&cache.g!==g)throw Error('Search cache geometry mismatch');
+ const rows=paths.map((p,i)=>cache?cache.model(p):{model:route(g,p),id:i}),models=rows.map(r=>r.model),initial=models.map(m=>m.isCircular(0)?-1:0),pairCache=cache?.pairs??new Map();
  for(let i=0;i<models.length;i++)for(let j=0;j<i;j++)if(overlaps(models[i].ink(0),models[j].ink(0)))throw Error('Initial ink overlap');
- function firstExternal(i,k,j,l,s){const key=`${i}:${k}/${j}:${l}`;if(!pairCache.has(key)){const ink=models[j].ink(l);let hit=Infinity;if(!distant(s.box,models[j].inkBox(l)))for(let x=0;x<s.samples.length;x++)if(overlaps(s.samples[x],ink)){hit=x;break}if(pairCache.size>=250000)pairCache.clear();pairCache.set(key,hit);}return pairCache.get(key);}
+ function firstExternal(i,k,j,l,s){const key=`${rows[i].id}:${k}/${rows[j].id}:${l}`;if(!pairCache.has(key)){const ink=models[j].ink(l);let hit=Infinity;if(!distant(s.box,models[j].inkBox(l)))for(let x=0;x<s.samples.length;x++)if(overlaps(s.samples[x],ink)){hit=x;break}if(pairCache.size>=(cache?.maxPairs??250000))pairCache.clear();pairCache.set(key,hit);}return pairCache.get(key);}
  function tap(state,id){const start=state[id];if(!Number.isInteger(start)||start<0)return {state,kind:'noop',id,from:start,to:start,offset:0};const m=models[id];let k=start;
   while(k<m.stops.length-1){const s=m.sweep(k);let external=Infinity,blocker=null;for(let j=0;j<state.length;j++)if(j!==id&&state[j]>=0){const hit=firstExternal(id,k,j,state[j],s);if(hit<external){external=hit;blocker=j;}}
-   if((external!==Infinity&&external<=s.self)||(s.self===Infinity&&s.uncertain!==Infinity)){if(s.self===Infinity&&s.uncertain<external)blocker=id;if(k===start)return {state,kind:'blocked',id,blocker,from:start,to:k,offset:m.stops[k]};const next=state.slice();next[id]=k;return {state:next,kind:'shift',id,blocker,from:start,to:k,offset:m.stops[k]};}
-   if(s.self!==Infinity){const next=state.slice();next[id]=-1;return {state:next,kind:'self',id,from:start,to:-1,offset:m.stops[k]+(m.stops[k+1]-m.stops[k])*s.self/(s.samples.length-1)};}
+   if(external!==Infinity||s.self!==Infinity||s.uncertain!==Infinity){if(Math.min(s.self,s.uncertain)<external)blocker=id;if(k===start)return {state,kind:'blocked',id,blocker,from:start,to:k,offset:m.stops[k]};const next=state.slice();next[id]=k;return {state:next,kind:'shift',id,blocker,from:start,to:k,offset:m.stops[k]};}
    k++;
+   if(m.isCircular(k)){const next=state.slice();next[id]=-1;return {state:next,kind:"straighten",id,from:start,to:-1,offset:m.stops[k]};}
   }
-  const next=state.slice();next[id]=-1;return {state:next,kind:m.angular?'orbit':'escape',id,from:start,to:-1,offset:m.stops[k]};
+  if(m.angular){if(k===start)return {state,kind:"blocked",id,blocker:id,from:start,to:k,offset:m.stops[k]};const next=state.slice();next[id]=k;return {state:next,kind:"shift",id,blocker:id,from:start,to:k,offset:m.stops[k]};}
+  const next=state.slice();next[id]=-1;return {state:next,kind:'escape',id,from:start,to:-1,offset:m.stops[k]};
  }
- const solved=s=>Array.isArray(s)&&s.length===models.length&&models.every((m,i)=>s[i]===-1||m.isCircular(s[i]));
+ const solved=s=>Array.isArray(s)&&s.length===models.length&&models.every((m,i)=>s[i]===-1);
  const metrics=s=>({remaining:s.filter(k=>k>=0).length,tangled:s.filter((k,i)=>k>=0&&!models[i].isCircular(k)).length,radial:s.reduce((sum,k,i)=>sum+(k>=0?models[i].radialLength(k):0),0)});
  // Raw movement remains available for targeted physics tests only.
  const advance=(state,id)=>solved(state)?{state,id,kind:'noop',from:state[id],to:state[id],offset:0}:tap(state,id);
@@ -97,10 +112,18 @@ export function createGame(g,paths){
 export function solve(game,{budget=500,policy='mixed',start=game.initial}={}){
  if(!Number.isSafeInteger(budget)||budget<1||!['mixed','clear-only'].includes(policy))throw Error('Invalid solver options');
  if(!Array.isArray(start)||start.length!==game.models.length||game.models.some((m,i)=>!Number.isInteger(start[i])||start[i]<-1||start[i]>=m.stops.length))throw Error('Invalid solver start');
+ // A clear never adds occupancy. Any available clear remains available
+ // after other clears, so the maximal clear-only closure is order independent.
+ if(policy==='clear-only'){let state=start,moves=[],visited=0;
+  while(visited<budget){visited++;if(game.solved(state))return {status:'solved',moves,visited};let next=null;
+   for(let id=0;id<state.length;id++)if(state[id]>=0){const m=game.tap(state,id);if(m.to===-1&&m.state!==state){next=m;break;}}
+   if(!next)return {status:'exhausted',moves:[],visited};moves.push({id:next.id,kind:next.kind});state=next.state;
+  }return {status:game.solved(state)?'solved':'budget',moves:game.solved(state)?moves:[],visited};
+ }
  const seen=new Set(),stack=[{state:start,moves:[]}];let visited=0;
  while(stack.length&&visited<budget){const {state,moves}=stack.pop(),key=game.key(state);if(seen.has(key))continue;seen.add(key);visited++;
   if(game.solved(state))return {status:'solved',moves,visited};
-  const choices=[];for(let id=0;id<state.length;id++)if(state[id]>=0){const m=game.tap(state,id);if(m.state===state||seen.has(game.key(m.state)))continue;if(policy==='clear-only'&&m.kind==='shift')continue;choices.push(m);}
+  const choices=[];for(let id=0;id<state.length;id++)if(state[id]>=0){const m=game.tap(state,id);if(m.state===state||seen.has(game.key(m.state)))continue;choices.push(m);}
   // Prefer removal; then try larger shifts first. DFS keeps witnesses small
   // and retains alternatives for escaping player-created deadlocks.
   for(const m of choices)m.rank=game.metrics(m.state);

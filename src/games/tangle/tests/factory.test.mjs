@@ -21,7 +21,7 @@ test('bounded solver can start from any actual first move; recovery partitions o
  const game=createGame(g,[[8,0,1],[5,6],[24,25]]),r=firstActionRecovery(game,{budget:100});assert.ok(r.total);assert.equal(r.total,r.solved+r.exhausted+r.budget);for(const m of legalSteps(game,game.initial)){const r=solve(game,{start:m.state,budget:100});if(r.status==='solved'){let s=m.state;for(const x of r.moves){const a=game.tap(s,x.id);assert.equal(a.kind,x.kind);s=a.state;}assert.ok(game.solved(s));}}
 });
 test('certifier rejects already ordered boards and verifies all returned witness metrics',()=>{
- assert.equal(certifyCandidate(g,[[0,1],[3,4]]),null);const p=[[8,0,1],[5,6]],r=certifyCandidate(g,p,{trials:8,seed:17,recoveryBudget:100});assert.ok(r);assert.equal(r.clearOnly,'exhausted');assert.ok(r.straightened>=1);assert.equal(r.terminal.tangled,0);assert.ok(r.terminal.remaining);const game=createGame(g,p);assert.deepEqual(r.random,policyTrials(game,{trials:8,seed:17}));
+ assert.equal(certifyCandidate(g,[[0,1],[3,4]]),null);const p=catalogue.find(b=>b.d==='easy').paths,r=certifyCandidate(g,p,{trials:8,seed:17,recoveryBudget:100});assert.ok(r);assert.equal(r.clearOnly,'exhausted');assert.ok(r.straightened>=1);assert.equal(r.terminal.tangled,0);assert.equal(r.terminal.remaining,0);const game=createGame(g,p);assert.deepEqual(r.random,policyTrials(game,{trials:8,seed:17}));
 });
 test('seeded factory deterministic, does not mutate seeds, every admitted board has a witness',()=>{
  const p=catalogue.find(b=>b.d==='easy'),cert=certs.boards.find(b=>b.id===p.id),seeds=[{paths:p.paths,moves:cert.moves}],snapshot=JSON.stringify(seeds),opts={seed:42,attempts:8,budget:80,clearBudget:100,beam:2,trials:3};
@@ -40,10 +40,10 @@ test('exhaustive reachable states of small two-strand boards: monotone moves, no
  }
  assert.ok(boards>=100);assert.ok(states>=boards);console.log(`Exhaustive fixture: ${boards} boards, ${states} reachable states`);
 });
-test('all published preview boards replay on final engine, all retained shafts stay collision-free',()=>{
+test('all published preview boards replay on final engine, all live shafts stay collision-free',()=>{
  assert.equal(catalogue.length,certs.boards.length);assert.equal(new Set(catalogue.map(b=>b.id)).size,catalogue.length);
  for(const d of ['easy','medium','hard','evil'])assert.ok(catalogue.some(b=>b.d===d));
- for(const b of catalogue){const cert=certs.boards.find(c=>c.id===b.id),geom=geometryFor(b.d),game=createGame(geom,b.paths);assert.ok(cert);assert.ok(!game.solved(game.initial));assert.ok(cert.straightened>0);assert.ok(cert.occupancy>=certs.policy.minOccupancy);assert.equal(cert.occupancy,new Set(b.paths.flat()).size/geom.nodes.length);let s=game.initial;for(const x of cert.moves){assert.ok(!game.solved(s));const m=game.tap(s,x.id);assert.equal(m.kind,x.kind);assert.notStrictEqual(m.state,s);s=m.state;safe(game,s);}assert.ok(game.solved(s));assert.deepEqual(game.metrics(s),cert.terminal);assert.ok(cert.terminal.remaining>0);if(cert.clearOnly==='exhausted')assert.equal(solve(game,{policy:'clear-only',budget:certs.policy.clearBudget}).status,'exhausted');}
+ for(const b of catalogue){const cert=certs.boards.find(c=>c.id===b.id),geom=geometryFor(b.d),game=createGame(geom,b.paths);assert.ok(cert);assert.ok(!game.solved(game.initial));assert.ok(cert.straightened>0);assert.ok(cert.occupancy>=certs.policy.minOccupancy);assert.equal(cert.occupancy,new Set(b.paths.flat()).size/geom.nodes.length);let s=game.initial;for(const x of cert.moves){assert.ok(!game.solved(s));const m=game.tap(s,x.id);assert.equal(m.kind,x.kind);assert.notStrictEqual(m.state,s);s=m.state;safe(game,s);}assert.ok(game.solved(s));assert.deepEqual(game.metrics(s),cert.terminal);assert.equal(cert.terminal.remaining,0);if(cert.clearOnly==='exhausted')assert.equal(solve(game,{policy:'clear-only',budget:certs.policy.clearBudget}).status,'exhausted');}
 });
 test('seed-free ring construction can create nonterminal replay-certified boards',()=>{
  const r=buildFactory(g,[],{seed:901,attempts:48,budget:150,clearBudget:200,trials:0,beam:2});assert.ok(r.candidates.length);for(const c of r.candidates){const game=createGame(g,c.paths);assert.ok(c.initial.tangled>=2);assert.ok(c.straightened>0);assert.ok(game.solved(replayState(game,c.moves)));}
@@ -54,7 +54,7 @@ test('final catalogue has no exact common lattice symmetry duplicates',()=>{
 });
 
 test('adversarial policies replay deterministically and retain distinct outcome metrics',async()=>{
- const {POLICIES}=await import('../research/factory.mjs'),game=createGame(g,[[8,0,1],[5,6]]);for(const policy of POLICIES){const opts={policy,trials:6,seed:23};const a=policyTrials(game,opts);assert.deepEqual(a,policyTrials(game,opts));assert.equal(a.trials,a.wins+a.deadEnds);if(a.wins){assert.ok(a.meanRetainedRatio>=a.meanNewlyStraightenedRatio);assert.ok(a.meanRetainedRatio<=1);}else assert.equal(a.meanRetainedRatio,null);}assert.throws(()=>policyTrials(game,{policy:'unknown'}));
+ const {POLICIES}=await import('../research/factory.mjs'),game=createGame(g,[[8,0,1],[5,6]]);for(const policy of POLICIES){const opts={policy,trials:6,seed:23};const a=policyTrials(game,opts);assert.deepEqual(a,policyTrials(game,opts));assert.equal(a.trials,a.wins+a.deadEnds);if(a.wins){assert.equal(a.meanRetainedRatio,0);assert.ok(a.meanNewlyStraightenedRatio>=0&&a.meanNewlyStraightenedRatio<=1);assert.ok(a.meanRetainedRatio<=1);}else assert.equal(a.meanRetainedRatio,null);}assert.throws(()=>policyTrials(game,{policy:'unknown'}));
 });
 
 test('offline motion audit checks interpolated geometry and rejects corrupt certificates',async()=>{

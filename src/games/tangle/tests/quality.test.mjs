@@ -13,13 +13,13 @@ test('rewiring preserves occupied nodes, arrow count and adjacency without mutat
  for(let i=0;i<100;i++){const p=rewire(g,sample.paths,random);if(!p)continue;assert.deepEqual(p.flat().sort((a,b)=>a-b),nodes);assert.equal(p.length,sample.paths.length);assert.ok(p.every(a=>a.length>=2&&a.slice(1).every((n,j)=>g.edge(n,a[j])!==undefined)));if(canonicalKey(g,p)!==canonicalKey(g,sample.paths))changed++;}
  assert.ok(changed>0);assert.equal(JSON.stringify(sample.paths),original);
 });
-test('strategic flexibility records two replayable victories for an initially tangled angular strand',()=>{
- const game=createGame(g,sample.paths),r=strategicProfile(game,witness,{budget:90}),baseline=replayState(game,witness);assert.ok(r.flexible.length>0);
- for(const f of r.flexible){const end=replayState(game,f.moves);assert.ok(game.solved(end));assert.ok(game.models[f.id].angular&&!game.models[f.id].isCircular(0));assert.notEqual(baseline[f.id]<0,end[f.id]<0);const kept=baseline[f.id]>=0?baseline:end;assert.ok(game.models[f.id].isCircular(kept[f.id]));}
- assert.deepEqual(r,strategicProfile(game,witness,{budget:90}));
+test('strategic flexibility records replayable alternative first actions',()=>{
+ const game=createGame(g,sample.paths),r=strategicProfile(game,witness,{budget:160});
+ for(const f of r.flexible){assert.ok(game.solved(replayState(game,f.moves)));assert.notEqual(f.baseline,f.alternative);assert.equal(f.moves[0].id,f.alternative);}
+ assert.equal(r.eligible,1+r.flexible.length+r.unknown+r.exhausted);assert.deepEqual(r,strategicProfile(game,witness,{budget:160}));
 });
-test('budget exhaustion is not a proof of an inflexible strand; invalid witnesses rejected',()=>{
- const game=createGame(g,sample.paths),r=strategicProfile(game,witness,{budget:1});assert.equal(r.status,'budget');assert.equal(r.flexible.length,0);assert.equal(r.visited,1);assert.throws(()=>strategicProfile(game,[],{budget:1}),/Invalid winning witness/);assert.throws(()=>strategicProfile(game,witness,{budget:0}),/Invalid strategic budget/);
+test('bounded strategic search does not confuse unknown with proven dead ends',()=>{
+ const game=createGame(g,sample.paths),r=strategicProfile(game,witness,{budget:1});assert.ok(r.visited<=1);assert.equal(r.eligible,1+r.flexible.length+r.unknown+r.exhausted);assert.throws(()=>strategicProfile(game,[],{budget:1}),/Invalid winning witness/);assert.throws(()=>strategicProfile(game,witness,{budget:0}),/Invalid strategic budget/);
 });
 test('strategic generation deterministic and admits only replayable nonterminal boards',()=>{
  const seeds=[{paths:sample.paths,moves:witness}],options={seed:42,attempts:12,budget:60,clearBudget:80,beam:4,familyCap:2},a=buildStrategic(g,seeds,options);assert.deepEqual(a,buildStrategic(g,seeds,options));assert.ok(a.candidates.length<=2);assert.ok(a.accepted>=1);

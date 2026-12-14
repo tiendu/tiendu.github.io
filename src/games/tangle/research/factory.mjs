@@ -18,29 +18,37 @@ export function canonicalKey(g,paths){
  return keys.sort()[0];
 }
 const effective=(game,s)=>s.flatMap((k,id)=>{if(k<0)return [];const m=game.tap(s,id);return m.state===s?[]:[m];});
+// A board's deterministic transitions can be shared across bot trials. Scope
+// the bounded cache to the game, never to the RNG, and never mutate its rows.
+const trialCaches=new WeakMap();
+function trialChoices(game,state){
+ let cache=trialCaches.get(game);if(!cache){cache=new Map();trialCaches.set(game,cache);}
+ const key=game.key(state);let row=cache.get(key);if(row)return row;
+ const before=game.metrics(state),choices=effective(game,state).map(m=>{
+  const after=game.metrics(m.state),model=game.models[m.id],h=model.at(model.length+model.stops[state[m.id]]),radial=after.tangled*1000+after.radial;
+  return {m,after,angle:Math.atan2(h[1],h[0]),greedy:radial,escape:(m.kind==='escape'?0:m.to<0?1:2)*100000+after.tangled*1000+after.radial,straighten:Number(m.kind!=='straighten')*100000+after.tangled*1000+after.radial};
+ });row={before,choices};if(cache.size>=4096)cache.delete(cache.keys().next().value);cache.set(key,row);return row;
+}
 
 export const POLICIES=['random','greedy','escape-first','straighten-first','peeling'];
-export function policyTrials(game,{trials=32,seed=901,policy='random'}={}){
+export function policyTrials(game,{trials=32,seed=901,policy='random',stopAfterWins=Infinity,shouldStop=()=>false}={}){
  if(!POLICIES.includes(policy)||!Number.isSafeInteger(trials)||trials<1)throw Error('Invalid policy');
  const random=rng(seed);let wins=0,deadEnds=0,moves=0,shifts=0,backslides=0,retained=0,actualStraightened=0;
  const angularDistance=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
  for(let t=0;t<trials;t++){
+  if(shouldStop()||wins>=stopAfterWins)return {trials:t,wins,incomplete:true};
   let state=game.initial,focus=random()*2*Math.PI,straightened=new Set();
   while(!game.solved(state)){
-   let choices=effective(game,state);if(!choices.length){deadEnds++;break;}
-   const before=game.metrics(state);
+   if(shouldStop())return {trials:t,wins,incomplete:true};
+   const row=trialChoices(game,state);let choices=row.choices;if(!choices.length){deadEnds++;break;}
+   const before=row.before;
    if(policy!=='random'){
-    const scores=choices.map(m=>{const a=game.metrics(m.state),model=game.models[m.id],became=m.to>=0&&!model.isCircular(state[m.id])&&model.isCircular(m.to),h=model.at(model.length+model.stops[state[m.id]]);
-     if(policy==='greedy')return a.tangled*1000+a.radial;
-     if(policy==='escape-first')return (m.kind==='escape'?0:m.to<0?1:2)*100000+a.tangled*1000+a.radial;
-     if(policy==='straighten-first')return Number(!became)*100000+a.tangled*1000+a.radial;
-     return angularDistance(Math.atan2(h[1],h[0]),focus);
-    });const best=Math.min(...scores);choices=choices.filter((_,i)=>Math.abs(scores[i]-best)<1e-8);
+    const scores=choices.map(c=>policy==='greedy'?c.greedy:policy==='escape-first'?c.escape:policy==='straighten-first'?c.straighten:angularDistance(c.angle,focus));const best=Math.min(...scores);choices=choices.filter((_,i)=>Math.abs(scores[i]-best)<1e-8);
    }
-   const m=pick(choices,random),model=game.models[m.id];if(game.metrics(m.state).radial>before.radial+1e-8)backslides++;
-   if(m.kind==='shift'){shifts++;if(!model.isCircular(state[m.id])&&model.isCircular(m.to))straightened.add(m.id);}moves++;state=m.state;
+   const {m,after}=pick(choices,random);if(after.radial>before.radial+1e-8)backslides++;
+   if(m.kind==='shift')shifts++;if(m.kind==='straighten')straightened.add(m.id);moves++;state=m.state;
   }
-  if(game.solved(state)){wins++;retained+=game.metrics(state).remaining/game.models.length;actualStraightened+=[...straightened].filter(id=>state[id]>=0).length/game.models.length;}
+  if(game.solved(state)){wins++;retained+=game.metrics(state).remaining/game.models.length;actualStraightened+=straightened.size/game.models.length;}
  }
  return {trials,wins,deadEnds,moves,shifts,backslides,meanRetainedRatio:wins?retained/wins:null,meanNewlyStraightenedRatio:wins?actualStraightened/wins:null};
 }
@@ -98,10 +106,10 @@ export function certifyCandidate(g,paths,{budget=600,clearBudget=1200,trials=0,s
  const clear=solve(game,{budget:clearBudget,policy:'clear-only'}),initial=game.metrics(game.initial),end=game.metrics(terminal);
  let state=game.initial,straightened=0,shifts=0,backslides=0,maxRun=0,run=0,lastSector=-1;const sectors=new Set();
  for(const move of result.moves){const model=game.models[move.id],head=model.at(model.length+model.stops[state[move.id]]),angle=(Math.atan2(head[1],head[0])+2*Math.PI+1e-8)%(2*Math.PI),sector=Math.floor(angle/(Math.PI/4));sectors.add(sector);run=sector===lastSector?run+1:1;maxRun=Math.max(run,maxRun);lastSector=sector;
-  const m=game.tap(state,move.id);if(m.kind==='shift'){shifts++;if(!model.isCircular(state[move.id])&&model.isCircular(m.to))straightened++;}if(game.metrics(m.state).radial>game.metrics(state).radial+1e-8)backslides++;state=m.state;}
+  const m=game.tap(state,move.id);if(m.kind==='shift')shifts++;if(m.kind==='straighten')straightened++;if(game.metrics(m.state).radial>game.metrics(state).radial+1e-8)backslides++;state=m.state;}
 
- const freeEscapes=game.initial.filter((_,id)=>game.tap(game.initial,id).kind==='escape').length;
- const r={paths:copy(paths),moves:result.moves,occupancy:occupancy(g,paths),initial,terminal:end,shifts,straightened,clearOnly:clear.status,visited:result.visited,backslides,sectors:sectors.size,maxSectorRun:maxRun,freeEscapes};
+ const freeClears=game.initial.filter((_,id)=>game.tap(game.initial,id).to===-1&&game.initial[id]>=0).length;
+ const r={paths:copy(paths),moves:result.moves,occupancy:occupancy(g,paths),initial,terminal:end,shifts,straightened,clearOnly:clear.status,visited:result.visited,backslides,sectors:sectors.size,maxSectorRun:maxRun,freeClears};
  if(trials){for(const policy of POLICIES)r[policy]=policyTrials(game,{trials,seed,policy});}
  if(recoveryBudget)r.recovery=firstActionRecovery(game,{budget:recoveryBudget});
  return r;
@@ -110,7 +118,7 @@ export function certifyCandidate(g,paths,{budget=600,clearBudget=1200,trials=0,s
 // Selection rewards constrained openings, actual straightening and a proven need to shift.
 // Coverage within the aesthetic range earns no extra reward.
 // Counts and bot success are descriptive; they do not constitute human ratings.
-function score(c,target){return -80*(c.freeEscapes/c.paths.length)-100*Math.max(0,.70-c.occupancy,c.occupancy-.90)+Math.min(c.initial.tangled,12)*.5+Math.min(c.straightened,6)*2+Number(c.clearOnly==='exhausted')*8+Math.min(c.terminal.remaining,6)*.5-Math.max(0,c.paths.length-target)*.8;}
+function score(c,target){return -80*(c.freeClears/c.paths.length)-100*Math.max(0,.65-c.occupancy,c.occupancy-.90)+Math.min(c.initial.tangled,12)*.5+Math.min(c.straightened,6)*2+Number(c.clearOnly==='exhausted')*8-Math.max(0,c.paths.length-target)*.8;}
 function growVacancy(g,paths,random,target){
  const used=new Set(paths.flat()),extensions=paths.flatMap((p,i)=>[true,false].flatMap(tail=>neighbors(g,tail?p[0]:p.at(-1)).filter(n=>!used.has(n)).map(n=>({i,tail,n}))));
  if(!extensions.length||paths.length<target&&random()<.25){
@@ -119,21 +127,25 @@ function growVacancy(g,paths,random,target){
  }
  const {i,tail,n}=pick(extensions,random),p=copy(paths);tail?p[i].unshift(n):p[i].push(n);return p;
 }
+function freshPartition(g,random,target){
+ const p=[],used=new Set();
+ for(let j=0;j<target*4&&p.length<target;j++){
+  const starts=g.nodes.filter(n=>!used.has(n.id)&&g.near[n.id].some(v=>!used.has(v)&&g.nodes[v].ring!==n.ring));if(!starts.length)break;
+  const a=pick(starts,random).id,b=pick(g.near[a].filter(v=>!used.has(v)&&g.nodes[v].ring!==g.nodes[a].ring),random),q=[a,b];
+  const limit=3+Math.floor(random()*6);while(q.length<limit){const free=g.near[q.at(-1)].filter(n=>!used.has(n)&&!q.includes(n));if(!free.length)break;q.push(pick(free,random));}
+  for(const n of q)used.add(n);p.push(random()<.5?q:q.reverse());
+ }
+ return p;
+}
 export function buildFactory(g,seeds,{seed=901,attempts=100,budget=500,clearBudget=1200,trials=32,target=12,beam=5}={}){
  if(!Number.isSafeInteger(attempts)||attempts<0||!Number.isSafeInteger(beam)||beam<1)throw Error('Invalid factory limits');
  const random=rng(seed),pool=[],seen=new Set();let evaluated=0,accepted=0;
  function offer(paths,witness=null){const key=canonicalKey(g,paths);if(seen.has(key))return;seen.add(key);evaluated++;
-  const c=certifyCandidate(g,paths,{budget,clearBudget,witness});if(!c||c.initial.tangled<2||!c.straightened||!c.terminal.remaining)return;accepted++;pool.push(c);pool.sort((a,b)=>score(b,target)-score(a,target));if(pool.length>beam)pool.pop();}
+  const c=certifyCandidate(g,paths,{budget,clearBudget,witness});if(!c||c.initial.tangled<2||c.initial.tangled!==paths.length||!c.straightened||!c.shifts)return;accepted++;pool.push(c);pool.sort((a,b)=>score(b,target)-score(a,target));if(pool.length>beam)pool.pop();}
  for(const s of seeds)offer(s.paths,s.moves);
- // Seed-free construction: bend several independent tails into free neighboring
- // rings. These are proposals, not certified inverse moves.
- for(let k=0;k<Math.min(12,Math.ceil(attempts/8));k++){
-  const p=ringPartition(g,random),used=new Set(p.flat()),bent=new Set();
-  for(let j=0;j<2+Math.floor(k/4);j++){
-   const options=p.flatMap((a,i)=>bent.has(i)?[]:neighbors(g,a[0]).filter(n=>!used.has(n)&&g.nodes[n].ring!==g.nodes[a[0]].ring).map(n=>[i,n]));
-   if(!options.length)break;const [i,n]=pick(options,random);p[i].unshift(n);used.add(n);bent.add(i);
-  }
-  if(bent.size>=2)offer(p);
+ // Circular-only paths vanish at time zero; start with mixed paths.
+ for(let k=0;k<Math.min(64,attempts);k++){
+  const p=freshPartition(g,random,target);if(p.length>=2)offer(p);
  }
  for(let k=0;k<attempts;k++){
   if(!pool.length)break;const base=pick(pool,random);let p=base.occupancy<.80&&random()<.55?growVacancy(g,base.paths,random,target):propose(g,base.paths,random);if(!p)continue;
@@ -143,24 +155,19 @@ export function buildFactory(g,seeds,{seed=901,attempts=100,budget=500,clearBudg
  return {seed,attempts,evaluated,accepted,candidates};
 }
 
-// Independent families: generate separated ring partitions, weave several
-// tails through adjacent vacant nodes, then grow each accepted family alone.
+// Independent families: generate mixed radial/angular random walks,
+// then grow each accepted family alone.
 // A family may fail its entire search budget; no admission without replay.
 export function buildIndependent(g,{seed=8617,attempts=100,budget=80,clearBudget=300,trials=8,target=12,beam=5,growth=35}={}){
  const random=rng(seed),candidates=[],seen=new Set();let evaluated=0,accepted=0;
  for(let i=0;i<attempts&&candidates.length<beam;i++){
-  const paths=ringPartition(g,random),used=new Set(paths.flat()),bent=new Set();
-  for(let j=0;j<Math.min(target,3+i%3);j++){
-   const opts=paths.flatMap((p,k)=>bent.has(k)?[]:g.near[p[0]].filter(n=>!used.has(n)&&g.nodes[p[0]].ring!==g.nodes[n].ring).map(n=>[k,n]));
-   if(!opts.length)break;const [k,n]=pick(opts,random);paths[k].unshift(n);used.add(n);bent.add(k);
-  }
-  if(bent.size<3)continue;evaluated++;
+  const paths=freshPartition(g,random,target);if(paths.length<3)continue;evaluated++;
   let c=certifyCandidate(g,paths,{budget,clearBudget:Math.min(clearBudget,100)});
-  if(!c||c.moves.length<4||!c.straightened||!c.terminal.remaining)continue;
+  if(!c||c.initial.tangled!==paths.length||c.moves.length<4||!c.straightened||!c.shifts)continue;
   for(let k=0;k<growth;k++){
-   const p=propose(g,c.paths,random);if(!p||occupancy(g,p)<Math.min(.70,c.occupancy-.025))continue;evaluated++;
+   const p=propose(g,c.paths,random);if(!p||occupancy(g,p)<Math.min(.65,c.occupancy-.025))continue;evaluated++;
    const next=certifyCandidate(g,p,{budget:Math.min(budget,50),clearBudget:Math.min(clearBudget,80),witness:c.moves});
-   if(next&&next.moves.length>=5&&next.straightened&&next.terminal.remaining&&next.initial.tangled>=3&&score(next,target)>=score(c,target))c=next;
+   if(next&&next.moves.length>=5&&next.straightened&&next.shifts&&next.initial.tangled===p.length&&next.initial.tangled>=3&&score(next,target)>=score(c,target))c=next;
   }
   c=certifyCandidate(g,c.paths,{budget,clearBudget,trials,seed,witness:c.moves});if(!c)continue;
   const key=canonicalKey(g,c.paths);if(seen.has(key))continue;seen.add(key);accepted++;candidates.push(c);

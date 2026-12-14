@@ -47,3 +47,35 @@ export function slideCut(g,paths,random){
  const cuts=[a.length-2,a.length-1,a.length+1,a.length+2].filter(n=>n>=2&&n<=joined.length-2);if(!cuts.length)return null;
  const n=cuts[Math.floor(random()*cuts.length)],p=paths.slice();p[i]=joined.slice(0,n);p[j]=joined.slice(n);return p;
 }
+
+// Rotate a group of outer rings relative to the core, then reconnect each
+// crossing strand by legal angular edges on either side of the seam. This is
+// a structural proposal, not a gameplay move or a certified equivalence.
+export function twistRegion(g,paths,random){
+ if(g.levels.length<5)return null;
+ const cut=3+Math.floor(random()*(g.levels.length-4)),inner=g.levels[cut-1],outer=g.levels[cut];
+ const delta=(random()<.5?-1:1)*(1+Math.floor(random()*Math.min(5,inner.length/4)));
+ const index=new Map(g.levels.flatMap((ring,r)=>ring.map((n,j)=>[n,[r,j]])));
+ const map=n=>{const [r,j]=index.get(n),ring=g.levels[r];return r<cut?n:ring[((j+delta*ring.length/inner.length)%ring.length+ring.length)%ring.length];};
+ const out=paths.map(p=>p.map(map)),used=new Set(out.flat());if(used.size!==out.flat().length)return null;
+ for(let i=0;i<out.length;i++){
+  const p=out[i],q=[p[0]];
+  for(let j=1;j<p.length;j++){
+   const a=p[j-1],b=p[j];if(g.edge(a,b)!==undefined){q.push(b);continue;}
+   const [ra,ja]=index.get(a),[rb,jb]=index.get(b);if(Math.abs(ra-rb)!==1)return null;
+   const options=[];
+   for(const r of [ra,rb]){
+    const ring=g.levels[r],n=ring.length,from=ja*n/g.levels[ra].length,to=jb*n/g.levels[rb].length;
+    if(!Number.isInteger(from)||!Number.isInteger(to))continue;
+    for(const sign of [1,-1]){
+     const steps=((to-from)*sign+n)%n;if(steps>n/4)continue;
+     const mid=[];for(let k=r===ra?1:0;k<=steps-(r===rb?1:0);k++)mid.push(ring[(from+sign*k+n)%n]);
+     if(mid.every(v=>!used.has(v))&&g.edge(q.at(-1),mid[0]??b)!==undefined&&g.edge(mid.at(-1)??a,b)!==undefined)options.push(mid);
+    }
+   }
+   if(!options.length)return null;options.sort((a,b)=>a.length-b.length);const mid=options[0];for(const v of mid)used.add(v);q.push(...mid,b);
+  }
+  out[i]=q;
+ }
+ return out;
+}
