@@ -9,6 +9,16 @@ const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
 const short=c=>c==null?'—':`${RANKS[c%13]}${SUITS[Math.floor(c/13)]}`;
 export function mountRummy(root=document.querySelector('[data-rummy]')){
  if(!root||root.dataset.mounted)return;root.dataset.mounted='1';const $=s=>root.querySelector(`[data-${s}]`),backend=root.dataset.backend.replace(/\/$/,'');
+ root.closest('.game-page')?.classList.add('ru-game-page');
+ // Older mobile browsers may lack dynamic viewport units or :has().
+ function updateViewport(){
+  const v=window.visualViewport;
+  if(v&&v.scale!==1)return;
+  root.style.setProperty('--ru-viewport-height',`${Math.floor(v?.height||window.innerHeight)}px`);
+ }
+ window.addEventListener('resize',updateViewport);
+ window.visualViewport?.addEventListener('resize',updateViewport);
+ updateViewport();
  let local=null,state=null,room=null,identity=null,socket=null,session=null,mode=null,timer=null,retry=null,attempt=0,waiting=false,connecting=false,selected=new Set(),ops=[],sort='smart',newCard=null,suggestionIndex=0,resultRev=null;
  const setStatus=s=>{$('status').textContent=s;};const btn=(s,fn)=>$(s).addEventListener('click',fn);const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;};
  function saveSession(){try{if(session)sessionStorage.setItem('rummy-session',JSON.stringify(session));else sessionStorage.removeItem('rummy-session');}catch{}}
@@ -35,6 +45,9 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
  function render(){
   const online=mode==='online',over=!!state&&(state.stalled||state.winner!==null),own=!!state&&state.you===state.turn&&!over;
   const active=own&&!waiting&&!connecting,play=active&&state.phase==='play',draw=active&&state.phase==='draw';
+  root.classList.toggle('is-playing',!!state);
+  document.body.classList.toggle('ru-table-open',!!state);
+  $('board').classList.toggle('is-draw',draw);
   $('menu').hidden=!!mode;$('lobby').hidden=!online||!!state;$('board').hidden=!state;
   $('mode-label').textContent=online?`Room ${session?.room??''}`:mode==='local'?'Local table':'2–6 players';
   $('open-history').hidden=!state;$('open-results').hidden=!over;$('exit').hidden=!state;
