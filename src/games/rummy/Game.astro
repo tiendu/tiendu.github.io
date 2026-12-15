@@ -6,6 +6,7 @@ import './rummy.css';
   <header class="ru-head">
     <div class="ru-brand"><a href="/games/" aria-label="Back to games">←</a><h1>Rummy<span>.</span></h1><span data-mode-label>2–6 players</span></div>
     <nav class="ru-nav" aria-label="Table tools">
+      <button type="button" class="ru-quiet" data-open-results hidden>Results</button>
       <button type="button" class="ru-quiet" data-open-history hidden>Log</button>
       <button type="button" class="ru-quiet" data-open-rules>Help</button>
       <button type="button" class="ru-quiet" data-exit hidden>Exit</button>
@@ -33,7 +34,7 @@ import './rummy.css';
     <div class="ru-turnbar">
       <div class="ru-turn-copy"><strong data-turn aria-live="polite"></strong><span data-round-state></span></div>
       <span class="ru-clock" data-clock></span>
-      <div class="ru-steps" aria-label="Turn progress"><span data-step-draw>1 Draw</span><span data-step-play>2 Play</span></div>
+      <div class="ru-steps" aria-label="Turn progress"><span data-step-draw>Draw</span><span data-step-play>Play</span></div>
     </div>
     <div class="ru-recent" data-recent></div>
     <section class="ru-center" aria-label="Table">
@@ -51,12 +52,23 @@ import './rummy.css';
       <div class="ru-cards" data-hand></div>
       <p class="ru-guidance" data-hint aria-live="polite"></p>
       <div class="ru-play-actions">
-        <button type="button" data-suggest>Find meld</button><button type="button" data-meld>Meld</button><button type="button" data-undo>Undo</button>
-        <button class="ru-primary" type="button" data-discard-action>Discard</button><button class="ru-primary" type="button" data-finish hidden>Finish</button>
-        <button class="ru-primary" type="button" data-replay hidden>Play again</button>
+        <button type="button" data-suggest hidden>Find meld</button><button type="button" data-undo hidden>Undo</button>
+        <button type="button" data-take-pile hidden>Take discard</button><button class="ru-primary" type="button" data-draw-stock hidden>Draw stock</button>
+        <button class="ru-primary" type="button" data-meld hidden>Meld</button>
+        <button class="ru-primary" type="button" data-discard-action hidden>Discard</button><button class="ru-primary" type="button" data-finish hidden>Finish</button>
+        <span class="ru-action-message" data-action-message hidden></span>
+        <button class="ru-primary" type="button" data-show-results hidden>Results</button>
       </div>
     </section>
   </section>
+  <dialog class="ru-dialog ru-results" data-results-dialog aria-labelledby="ru-results-title">
+    <div class="ru-dialog-head"><h2 id="ru-results-title">Round complete</h2><button class="ru-quiet" type="button" data-close-results>Table</button></div>
+    <div class="ru-result-hero"><span data-result-kicker></span><strong data-result-title></strong><small data-result-caption></small></div>
+    <div class="ru-result-columns"><span>Place / player</span><span>Cards</span><span>Points</span></div>
+    <div data-results-list></div>
+    <details class="ru-session"><summary>Session standings</summary><div data-session-stats></div></details>
+    <div class="ru-result-actions"><button type="button" data-result-exit>Exit</button><button class="ru-primary" type="button" data-replay>Play again</button><span data-rematch-note hidden>Waiting for host to start the next round.</span></div>
+  </dialog>
   <dialog class="ru-dialog ru-history" data-history-dialog aria-labelledby="ru-log-title">
     <div class="ru-dialog-head"><h2 id="ru-log-title">Activity</h2><button class="ru-quiet" type="button" data-close-history>Close</button></div>
     <h3>Last completed turn</h3><div data-last></div>
@@ -67,6 +79,6 @@ import './rummy.css';
     <p><strong>1. Draw</strong> — Take one card from the stock or top discard.</p>
     <p><strong>2. Meld</strong> — Select 3–4 cards of the same rank, or 3+ consecutive cards of the same suit (Ace low). Tap Meld. Select a single card to add it to a compatible public meld. Undo reverses the last staged action.</p>
     <p><strong>3. Discard</strong> — Select one card and tap Discard to commit the turn. If your hand is empty, tap Finish instead. You cannot immediately return the card you took from the discard pile.</p>
-    <p>First out wins. After 240 turns the match is a draw. Online turns have 30 seconds; the computer completes timed-out turns.</p>
+    <p>First out wins. Remaining players rank by cards left, then points (A = 1, faces = 10); exact ties share a place. After 240 turns the match is a draw. Online turns have 30 seconds; the computer completes timed-out turns.</p>
   </dialog>
 </div>

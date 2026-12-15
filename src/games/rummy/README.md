@@ -1,0 +1,33 @@
+# Rummy
+
+The same table engine runs locally and in the Rummy Durable Object. The browser
+renders only the viewer's hand and public table state. No difficulty setting:
+empty seats receive AI players with randomized profiles. The interface fits one
+viewport on normal desktop and portrait mobile sizes; crowded melds scroll
+inside the table and dialogs scroll independently. Very short windows fall back
+to ordinary document flow.
+
+## Results and sessions
+
+First out wins. Other seats rank by remaining card count, then by remaining
+points (Ace = 1, face cards = 10). Exact ties share competition rank (1, 2, 2,
+4). A turn-limit draw ranks all seats but awards no win. The authoritative
+projection emits final hands only after the round ends. Session standings
+include completed rounds, not the active round. Rematches retain the aggregate;
+new rooms and new local tables reset it. AI display identities remain stable
+by bot slot for a session, although profiles are sampled anew each round.
+
+Smart sorting groups disjoint complete melds and then potential pairs, using
+only the visible hand. It does not play a move or alter the game engine.
+Movement animations are presentation-only and respect reduced motion.
+
+## Verification and deployment
+
+Run `npm run test:rummy` (or `node --test src/games/rummy/tests/*.test.mjs`) and
+`make verify`. From `multiplayer/`, run `npm ci` and `npm run check:rummy`.
+Deploy the Rummy Worker before rebuilding Pages. No new Durable Object binding,
+migration, secret or repository variable is required for results/session stats.
+Older stored tables without previous statistics remain readable. Older frontend
+builds can ignore the additional projection fields. Reload clients after both
+services are updated; the new frontend can show a basic result if an older
+Worker has not yet supplied final hands.
