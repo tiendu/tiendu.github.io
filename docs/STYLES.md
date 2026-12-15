@@ -13,8 +13,8 @@ src/styles/
 ├── system/                    Header, frame, archives, projects, topics, and their breakpoints
 ├── article.css                Import manifest for article pages
 ├── article/                   Reader, discovery, desktop, and article UX rules
-├── pages/home.css             Import manifest for the Blackjack homepage
-├── pages/home/                Homepage Blackjack styles
+├── pages/home.css             Import manifest for the homepage
+├── pages/home/                Homepage styles
 └── components/                Styles owned by individual reusable components
 ```
 

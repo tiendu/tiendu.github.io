@@ -1,0 +1,5 @@
+export const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+export const SUITS=['♠','♥','♣','♦'];
+const NAMES=['spades','hearts','clubs','diamonds'];
+export function label(c){return c==null?'Face-down card':`${RANKS[c%13]} of ${NAMES[Math.floor(c/13)]}`;}
+export function card(c,{button=false,selected=false,disabled=false,onClick}={}){const e=document.createElement(button?'button':'span');e.className='playing-card';e.setAttribute('aria-label',label(c));if(button){e.type='button';e.disabled=disabled;e.setAttribute('aria-pressed',String(selected));if(onClick)e.addEventListener('click',onClick);}else e.setAttribute('role','img');if(c==null){e.classList.add('playing-card-back');const s=document.createElement('span');s.textContent='◇';s.setAttribute('aria-hidden','true');e.append(s);return e;}const suit=Math.floor(c/13);if(suit%2)e.classList.add('playing-card-red');for(const [cls,text] of [['rank',RANKS[c%13]],['suit',SUITS[suit]]]){const s=document.createElement('span');s.className=`playing-card-${cls}`;s.textContent=text;s.setAttribute('aria-hidden','true');e.append(s);}return e;}

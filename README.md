@@ -2,9 +2,12 @@
 
 Astro source for <https://tiendu.github.io>.
 
-The homepage (`/`) runs a browser Blackjack game. Posts, projects, topics,
+The homepage (`/`) shows an interactive ASCII jellyfish. Posts, projects, topics,
 and the about page use a minimal dark interface; individual posts use a paper
 reading surface.
+
+Games: Rummy, SIX, Tangle and Number. See [`docs/GAMES.md`](docs/GAMES.md)
+and [`docs/RUMMY.md`](docs/RUMMY.md).
 
 ## Number
 

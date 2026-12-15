@@ -1,91 +1,23 @@
 # Browser games
 
-The homepage (`/`) runs Blackjack locally in the browser. Its UI, rules, tally
-storage, and tests live under `src/games/blackjack/`.
+- **RUMMY** — draw, meld, discard; local AI and online rooms for 2–6 seats.
+- **SIX** — dice survival; local and online.
+- **TANGLE** — circular single-player puzzle.
+- **NUMBER** — pass-and-play number game with optional online rooms.
 
-`/games/` lists three standalone games:
+See [Rummy](RUMMY.md) for the card game rules and deployment. Retired games
+Blackjack, Mines and Tank, their artwork and deployment files, and stale
+Unfold infrastructure are preserved under `archived/games/` outside production.
 
-- **UNFOLD** — road-building strategy; local game and online rooms
-- **MINES** — puzzle; local game and cooperative online rooms
-- **NUMBER** — pass-and-play number game, with optional online rooms
-
-Each standalone game's UI and logic live under `src/games/<name>/`. The Astro
-routes under `src/pages/games/` are intentionally thin. Shared logic belongs
-under `src/games/shared/` only when several games use it.
-
-## Multiplayer boundaries
-
-Share hosting and transport utilities, not game engines. The shared server
-modules own room admission, lease duration, display-name normalization,
-Cloudflare socket presence, duplicate connection replacement, message budgets,
-and public roster projection. The shared client room URL helper handles the
-existing root and game-prefixed WebSocket routes.
-
-Each game owns its wire protocol, authentication policy, host and seat rules,
-reconnect timing, persistence, private state projection, and game rules.
-Number retains its portable room service for Node and Cloudflare. Tank retains
-its real-time loop and delta snapshots. Do not unify these with event-driven
-turn-based games merely to reduce file counts. New card games must project
-private hands and deck state on the server; never broadcast the raw room state.
-
-## Mines
-
-Dig and flag along the shared sides of the revealed area. Clues count all eight
-neighbors, including diagonals.
-
-In solo play, the field is 12×12 with 32 mines. Reach the opposite edge from
-your pennant. You start without protection; finding the copper fuse lets you
-survive one explosion.
-
-Co-op has 2–5 players acting in join order. Players dig or pass on their turn,
-while frontier flags and open-clue pings are available between turns. The crew
-shares a collectible fuse and must connect every pennant to the exit. A
-currently active player has 15 seconds to reconnect; play pauses if fewer than
-two participants remain connected.
-
-Set `MINES_BACKEND=cloudflare` and `PUBLIC_MINES_BACKEND_URL` as GitHub Actions
-repository variables. Worker deployment requires `CLOUDFLARE_API_TOKEN` and
-`CLOUDFLARE_ACCOUNT_ID` as secrets. Deploy the Worker, then rebuild GitHub Pages
-to apply the public URL. The default backend limit is five rooms with a one-hour
-lifetime.
-
-For local online play, use two terminals:
-
-```sh
-cd multiplayer
-npm ci
-npm run dev:mines -- --port 8787 --var ALLOWED_ORIGINS:http://localhost:4321
-```
-
-```sh
-PUBLIC_MINES_BACKEND_URL=http://localhost:8787 npm run dev
-```
+Each game's source lives in `src/games/<name>/`; thin Astro routes live in
+`src/pages/games/`. Shared hosting and transport utilities live under
+`src/games/shared/`. Each game owns its protocol, game rules and private state
+projection. Never broadcast raw card-game state, private hands or deck order.
 
 ## Checks
 
-From the repository root:
-
-```sh
-make install
-make verify
-```
-
-For multiplayer checks, install dependencies under `multiplayer/` and run the
-relevant scripts:
-
-```sh
-cd multiplayer
-npm ci
-npm run check:number
-npm run check:mines
-npm run check:unfold
-```
-
-For a source-only release archive, run from the repository root:
-
-```sh
-git archive --format=tar.gz --output=site-source.tar.gz HEAD
-```
+Run `make install` and `make verify` in the root. From `multiplayer/`, run
+`npm ci`, `npm run check:number`, `npm run check:six` and `npm run check:rummy`.
 
 ## Deployment compatibility
 

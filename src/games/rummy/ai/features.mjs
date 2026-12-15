@@ -1,0 +1,5 @@
+import {DECK,rank,suit,valid} from '../core/engine.mjs';
+// All pairs that can form a three-card meld with a given third card.
+export const PAIRS=DECK.map(c=>{const a=[];for(let i=0;i<52;i++)for(let j=i+1;j<52;j++)if(valid([c,i,j]))a.push([i,j]);return a;});
+export function completionCount(hand,available){const owned=new Set(hand);let count=0;for(const c of available)if(PAIRS[c].some(([a,b])=>owned.has(a)&&owned.has(b)))count++;return count;}
+export function riskModel(o){const next=(o.me+1)%o.counts.length,known=new Set(o.known[next]);const blocked=new Set([...o.hand,...o.pile,...o.melds.flatMap(m=>m.cards),...o.known.flat()]);const unseen=52-blocked.size;const slots=Math.max(0,o.counts[next]-known.size),p=unseen?Math.min(1,slots/unseen):0,p2=unseen>1?Math.max(0,slots*(slots-1)/(unseen*(unseen-1))):0;return DECK.map(c=>{let no=1;for(const [a,b] of PAIRS[c]){if((blocked.has(a)&&!known.has(a))||(blocked.has(b)&&!known.has(b)))continue;const k=+known.has(a)+ +known.has(b);no*=1-(k===2?1:k===1?p:p2);}return 1-no;});}

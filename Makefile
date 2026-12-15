@@ -15,7 +15,7 @@ host:
 	$(NPM) run dev -- --host 0.0.0.0 --port 4321
 
 room-server:
-	node src/games/unfold/server/server.mjs
+	cd multiplayer && $(NPM) run dev:rummy -- --port 8787 --var ALLOWED_ORIGINS:http://localhost:4321
 
 check:
 	$(NPM) run check

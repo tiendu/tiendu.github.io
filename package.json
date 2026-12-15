@@ -9,13 +9,13 @@
     "start": "astro dev",
     "check:styles": "node scripts/check-styles.mjs",
     "check:games": "node scripts/check-games.mjs",
-    "test:games": "node --test src/games/shared/tests/*.test.mjs src/games/six/tests/*.test.mjs src/games/number/tests/local-rules.test.mjs src/games/blackjack/tests/tally.test.mjs src/games/mines/tests/mines.test.mjs src/games/mines/tests/mines-defeat.test.mjs src/games/mines/tests/mines-elevator.test.mjs src/games/mines/tests/mines-hats.test.mjs src/games/mines/tests/cardinal-neighbors.test.mjs src/games/tank/tests/*.test.mjs src/games/tangle/tests/*.test.mjs",
-    "test:tank": "node --test src/games/tank/tests/*.test.mjs",
+    "test:games": "node --test src/games/shared/tests/*.test.mjs src/games/six/tests/*.test.mjs src/games/number/tests/local-rules.test.mjs src/games/tangle/tests/*.test.mjs src/games/rummy/tests/*.test.mjs",
     "test:jellyfish": "node --test src/home/jellyfish/tests/*.test.mjs",
     "check:astro": "astro check",
     "check": "npm run check:styles && npm run check:games && npm run test:games && npm run test:jellyfish && npm run check:astro",
     "build": "astro build && node scripts/fix-html-routes.mjs",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "test:rummy": "node --test src/games/rummy/tests/*.test.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.3",

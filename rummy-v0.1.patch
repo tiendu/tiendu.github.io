@@ -1,0 +1,1307 @@
+diff --git a/.github/workflows/deploy.yml b/.github/workflows/deploy.yml
+index cf13c328e1585bec0bd3f8ab051621723cb3eeae..f556616aaa2921290fb17d1d085d06a1917388f6 100644
+--- a/.github/workflows/deploy.yml
++++ b/.github/workflows/deploy.yml
+@@ -24,10 +24,9 @@ jobs:
+       - name: Install, build, and upload site
+         uses: withastro/action@v6
+         env:
+-          PUBLIC_MINES_BACKEND_URL: ${{ vars.PUBLIC_MINES_BACKEND_URL }}
+           PUBLIC_NUMBER_BACKEND_URL: ${{ vars.PUBLIC_NUMBER_BACKEND_URL }}
+           PUBLIC_SIX_BACKEND_URL: ${{ vars.PUBLIC_SIX_BACKEND_URL }}
+-          PUBLIC_TANK_BACKEND_URL: ${{ vars.PUBLIC_TANK_BACKEND_URL }}
++          PUBLIC_RUMMY_BACKEND_URL: ${{ vars.PUBLIC_RUMMY_BACKEND_URL }}
+ 
+   deploy:
+     needs: build
+diff --git a/.github/workflows/rummy-worker.yml b/.github/workflows/rummy-worker.yml
+new file mode 100644
+index 0000000000000000000000000000000000000000..ec742e6eeac14b639982b9debd8211b1b0586925
+--- /dev/null
++++ b/.github/workflows/rummy-worker.yml
+@@ -0,0 +1,46 @@
++name: RUMMY multiplayer backend
++on:
++  workflow_dispatch:
++  push:
++    branches: [main]
++    paths: ['multiplayer/wrangler.rummy.jsonc', 'multiplayer/src/rummy-worker.mjs', 'multiplayer/package.json', 'multiplayer/package-lock.json', 'src/games/rummy/**', 'src/games/shared/server/**', '.github/workflows/rummy-worker.yml']
++  pull_request:
++    paths: ['multiplayer/wrangler.rummy.jsonc', 'multiplayer/src/rummy-worker.mjs', 'multiplayer/package.json', 'multiplayer/package-lock.json', 'src/games/rummy/**', 'src/games/shared/server/**', '.github/workflows/rummy-worker.yml']
++permissions:
++  contents: read
++concurrency:
++  group: rummy-worker-${{ github.ref }}
++  cancel-in-progress: false
++jobs:
++  check:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v6
++      - uses: actions/setup-node@v6
++        with:
++          node-version: '24'
++          cache: npm
++          cache-dependency-path: multiplayer/package-lock.json
++      - run: npm ci
++        working-directory: multiplayer
++      - run: npm run check:rummy
++        working-directory: multiplayer
++  deploy:
++    needs: check
++    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.RUMMY_BACKEND == 'cloudflare'
++    runs-on: ubuntu-latest
++    environment: cloudflare-rummy
++    env:
++      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
++      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
++    steps:
++      - uses: actions/checkout@v6
++      - uses: actions/setup-node@v6
++        with:
++          node-version: '24'
++          cache: npm
++          cache-dependency-path: multiplayer/package-lock.json
++      - run: npm ci
++        working-directory: multiplayer
++      - run: npm run deploy:rummy
++        working-directory: multiplayer
+diff --git a/Makefile b/Makefile
+index 4c6c4ba0ffd8d746cd2524c4997fab0e080bca0c..5bcf993012d5387c74a91573752ee179083d7904 100644
+--- a/Makefile
++++ b/Makefile
+@@ -15,7 +15,7 @@ host:
+ 	$(NPM) run dev -- --host 0.0.0.0 --port 4321
+ 
+ room-server:
+-	node src/games/unfold/server/server.mjs
++	cd multiplayer && $(NPM) run dev:rummy -- --port 8787 --var ALLOWED_ORIGINS:http://localhost:4321
+ 
+ check:
+ 	$(NPM) run check
+diff --git a/README.md b/README.md
+index 62052fd75cb295c604c54e53e46000476ba25bed..b5f66b4673760bc60683de3c5a0d0df993e966d2 100644
+--- a/README.md
++++ b/README.md
+@@ -2,10 +2,13 @@
+ 
+ Astro source for <https://tiendu.github.io>.
+ 
+-The homepage (`/`) runs a browser Blackjack game. Posts, projects, topics,
++The homepage (`/`) shows an interactive ASCII jellyfish. Posts, projects, topics,
+ and the about page use a minimal dark interface; individual posts use a paper
+ reading surface.
+ 
++Games: Rummy, SIX, Tangle and Number. See [`docs/GAMES.md`](docs/GAMES.md)
++and [`docs/RUMMY.md`](docs/RUMMY.md).
++
+ ## Number
+ 
+ `/games/number/` is a standalone pass-and-play game. Players enter an
+diff --git a/.github/workflows/mines-worker.yml b/archived/games/.github/workflows/mines-worker.yml
+similarity index 100%
+rename from .github/workflows/mines-worker.yml
+rename to archived/games/.github/workflows/mines-worker.yml
+diff --git a/.github/workflows/tank-worker.yml b/archived/games/.github/workflows/tank-worker.yml
+similarity index 100%
+rename from .github/workflows/tank-worker.yml
+rename to archived/games/.github/workflows/tank-worker.yml
+diff --git a/.github/workflows/unfold-worker.yml b/archived/games/.github/workflows/unfold-worker.yml
+similarity index 100%
+rename from .github/workflows/unfold-worker.yml
+rename to archived/games/.github/workflows/unfold-worker.yml
+diff --git a/archived/games/README.md b/archived/games/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..742751309417ada88a60d504b6618b1af54d0800
+--- /dev/null
++++ b/archived/games/README.md
+@@ -0,0 +1,8 @@
++# Retired game snapshots
++
++Blackjack, Mines, Tank and the obsolete Unfold deployment remnants are retained
++with their original relative paths below this directory. Card artwork lives in
++`public/cards/` here, not the production public directory. These are source
++snapshots, not standalone builds. Restore from the pre-archive commit for a
++fully runnable historical checkout. Existing deployed Workers are not removed
++by this archive.
+diff --git a/docs/TANK.md b/archived/games/docs/TANK.md
+similarity index 100%
+rename from docs/TANK.md
+rename to archived/games/docs/TANK.md
+diff --git a/multiplayer/UNFOLD.md b/archived/games/multiplayer/UNFOLD.md
+similarity index 100%
+rename from multiplayer/UNFOLD.md
+rename to archived/games/multiplayer/UNFOLD.md
+diff --git a/multiplayer/scripts/tank-smoke.mjs b/archived/games/multiplayer/scripts/tank-smoke.mjs
+similarity index 100%
+rename from multiplayer/scripts/tank-smoke.mjs
+rename to archived/games/multiplayer/scripts/tank-smoke.mjs
+diff --git a/multiplayer/src/mines-worker.mjs b/archived/games/multiplayer/src/mines-worker.mjs
+similarity index 100%
+rename from multiplayer/src/mines-worker.mjs
+rename to archived/games/multiplayer/src/mines-worker.mjs
+diff --git a/multiplayer/src/tank-worker.mjs b/archived/games/multiplayer/src/tank-worker.mjs
+similarity index 100%
+rename from multiplayer/src/tank-worker.mjs
+rename to archived/games/multiplayer/src/tank-worker.mjs
+diff --git a/multiplayer/src/unfold-worker.mjs b/archived/games/multiplayer/src/unfold-worker.mjs
+similarity index 100%
+rename from multiplayer/src/unfold-worker.mjs
+rename to archived/games/multiplayer/src/unfold-worker.mjs
+diff --git a/multiplayer/wrangler.mines.jsonc b/archived/games/multiplayer/wrangler.mines.jsonc
+similarity index 100%
+rename from multiplayer/wrangler.mines.jsonc
+rename to archived/games/multiplayer/wrangler.mines.jsonc
+diff --git a/multiplayer/wrangler.tank.jsonc b/archived/games/multiplayer/wrangler.tank.jsonc
+similarity index 100%
+rename from multiplayer/wrangler.tank.jsonc
+rename to archived/games/multiplayer/wrangler.tank.jsonc
+diff --git a/multiplayer/wrangler.unfold.jsonc b/archived/games/multiplayer/wrangler.unfold.jsonc
+similarity index 100%
+rename from multiplayer/wrangler.unfold.jsonc
+rename to archived/games/multiplayer/wrangler.unfold.jsonc
+diff --git a/public/cards/pixel-card-back.png b/archived/games/public/cards/pixel-card-back.png
+similarity index 100%
+rename from public/cards/pixel-card-back.png
+rename to archived/games/public/cards/pixel-card-back.png
+diff --git a/public/cards/pixel-fronts-spritesheet.png b/archived/games/public/cards/pixel-fronts-spritesheet.png
+similarity index 100%
+rename from public/cards/pixel-fronts-spritesheet.png
+rename to archived/games/public/cards/pixel-fronts-spritesheet.png
+diff --git a/public/cards/stained-glass/10-clubs.svg b/archived/games/public/cards/stained-glass/10-clubs.svg
+similarity index 100%
+rename from public/cards/stained-glass/10-clubs.svg
+rename to archived/games/public/cards/stained-glass/10-clubs.svg
+diff --git a/public/cards/stained-glass/10-diamonds.svg b/archived/games/public/cards/stained-glass/10-diamonds.svg
+similarity index 100%
+rename from public/cards/stained-glass/10-diamonds.svg
+rename to archived/games/public/cards/stained-glass/10-diamonds.svg
+diff --git a/public/cards/stained-glass/10-hearts.svg b/archived/games/public/cards/stained-glass/10-hearts.svg
+similarity index 100%
+rename from public/cards/stained-glass/10-hearts.svg
+rename to archived/games/public/cards/stained-glass/10-hearts.svg
+diff --git a/public/cards/stained-glass/10-spades.svg b/archived/games/public/cards/stained-glass/10-spades.svg
+similarity index 100%
+rename from public/cards/stained-glass/10-spades.svg
+rename to archived/games/public/cards/stained-glass/10-spades.svg
+diff --git a/public/cards/stained-glass/2-clubs.svg b/archived/games/public/cards/stained-glass/2-clubs.svg
+similarity index 100%
+rename from public/cards/stained-glass/2-clubs.svg
+rename to archived/games/public/cards/stained-glass/2-clubs.svg
+diff --git a/public/cards/stained-glass/2-diamonds.svg b/archived/games/public/cards/stained-glass/2-diamonds.svg
+similarity index 100%
+rename from public/cards/stained-glass/2-diamonds.svg
+rename to archived/games/public/cards/stained-glass/2-diamonds.svg
+diff --git a/public/cards/stained-glass/2-hearts.svg b/archived/games/public/cards/stained-glass/2-hearts.svg
+similarity index 100%
+rename from public/cards/stained-glass/2-hearts.svg
+rename to archived/games/public/cards/stained-glass/2-hearts.svg
+diff --git a/public/cards/stained-glass/2-spades.svg b/archived/games/public/cards/stained-glass/2-spades.svg
+similarity index 100%
+rename from public/cards/stained-glass/2-spades.svg
+rename to archived/games/public/cards/stained-glass/2-spades.svg
+diff --git a/public/cards/stained-glass/3-clubs.svg b/archived/games/public/cards/stained-glass/3-clubs.svg
+similarity index 100%
+rename from public/cards/stained-glass/3-clubs.svg
+rename to archived/games/public/cards/stained-glass/3-clubs.svg
+diff --git a/public/cards/stained-glass/3-diamonds.svg b/archived/games/public/cards/stained-glass/3-diamonds.svg
+similarity index 100%
+rename from public/cards/stained-glass/3-diamonds.svg
+rename to archived/games/public/cards/stained-glass/3-diamonds.svg
+diff --git a/public/cards/stained-glass/3-hearts.svg b/archived/games/public/cards/stained-glass/3-hearts.svg
+similarity index 100%
+rename from public/cards/stained-glass/3-hearts.svg
+rename to archived/games/public/cards/stained-glass/3-hearts.svg
+diff --git a/public/cards/stained-glass/3-spades.svg b/archived/games/public/cards/stained-glass/3-spades.svg
+similarity index 100%
+rename from public/cards/stained-glass/3-spades.svg
+rename to archived/games/public/cards/stained-glass/3-spades.svg
+diff --git a/public/cards/stained-glass/4-clubs.svg b/archived/games/public/cards/stained-glass/4-clubs.svg
+similarity index 100%
+rename from public/cards/stained-glass/4-clubs.svg
+rename to archived/games/public/cards/stained-glass/4-clubs.svg
+diff --git a/public/cards/stained-glass/4-diamonds.svg b/archived/games/public/cards/stained-glass/4-diamonds.svg
+similarity index 100%
+rename from public/cards/stained-glass/4-diamonds.svg
+rename to archived/games/public/cards/stained-glass/4-diamonds.svg
+diff --git a/public/cards/stained-glass/4-hearts.svg b/archived/games/public/cards/stained-glass/4-hearts.svg
+similarity index 100%
+rename from public/cards/stained-glass/4-hearts.svg
+rename to archived/games/public/cards/stained-glass/4-hearts.svg
+diff --git a/public/cards/stained-glass/4-spades.svg b/archived/games/public/cards/stained-glass/4-spades.svg
+similarity index 100%
+rename from public/cards/stained-glass/4-spades.svg
+rename to archived/games/public/cards/stained-glass/4-spades.svg
+diff --git a/public/cards/stained-glass/5-clubs.svg b/archived/games/public/cards/stained-glass/5-clubs.svg
+similarity index 100%
+rename from public/cards/stained-glass/5-clubs.svg
+rename to archived/games/public/cards/stained-glass/5-clubs.svg
+diff --git a/public/cards/stained-glass/5-diamonds.svg b/archived/games/public/cards/stained-glass/5-diamonds.svg
+similarity index 100%
+rename from public/cards/stained-glass/5-diamonds.svg
+rename to archived/games/public/cards/stained-glass/5-diamonds.svg
+diff --git a/public/cards/stained-glass/5-hearts.svg b/archived/games/public/cards/stained-glass/5-hearts.svg
+similarity index 100%
+rename from public/cards/stained-glass/5-hearts.svg
+rename to archived/games/public/cards/stained-glass/5-hearts.svg
+diff --git a/public/cards/stained-glass/5-spades.svg b/archived/games/public/cards/stained-glass/5-spades.svg
+similarity index 100%
+rename from public/cards/stained-glass/5-spades.svg
+rename to archived/games/public/cards/stained-glass/5-spades.svg
+diff --git a/public/cards/stained-glass/6-clubs.svg b/archived/games/public/cards/stained-glass/6-clubs.svg
+similarity index 100%
+rename from public/cards/stained-glass/6-clubs.svg
+rename to archived/games/public/cards/stained-glass/6-clubs.svg
+diff --git a/public/cards/stained-glass/6-diamonds.svg b/archived/games/public/cards/stained-glass/6-diamonds.svg
+similarity index 100%
+rename from public/cards/stained-glass/6-diamonds.svg
+rename to archived/games/public/cards/stained-glass/6-diamonds.svg
+diff --git a/public/cards/stained-glass/6-hearts.svg b/archived/games/public/cards/stained-glass/6-hearts.svg
+similarity index 100%
+rename from public/cards/stained-glass/6-hearts.svg
+rename to archived/games/public/cards/stained-glass/6-hearts.svg
+diff --git a/public/cards/stained-glass/6-spades.svg b/archived/games/public/cards/stained-glass/6-spades.svg
+similarity index 100%
+rename from public/cards/stained-glass/6-spades.svg
+rename to archived/games/public/cards/stained-glass/6-spades.svg
+diff --git a/public/cards/stained-glass/7-clubs.svg b/archived/games/public/cards/stained-glass/7-clubs.svg
+similarity index 100%
+rename from public/cards/stained-glass/7-clubs.svg
+rename to archived/games/public/cards/stained-glass/7-clubs.svg
+diff --git a/public/cards/stained-glass/7-diamonds.svg b/archived/games/public/cards/stained-glass/7-diamonds.svg
+similarity index 100%
+rename from public/cards/stained-glass/7-diamonds.svg
+rename to archived/games/public/cards/stained-glass/7-diamonds.svg
+diff --git a/public/cards/stained-glass/7-hearts.svg b/archived/games/public/cards/stained-glass/7-hearts.svg
+similarity index 100%
+rename from public/cards/stained-glass/7-hearts.svg
+rename to archived/games/public/cards/stained-glass/7-hearts.svg
+diff --git a/public/cards/stained-glass/7-spades.svg b/archived/games/public/cards/stained-glass/7-spades.svg
+similarity index 100%
+rename from public/cards/stained-glass/7-spades.svg
+rename to archived/games/public/cards/stained-glass/7-spades.svg
+diff --git a/public/cards/stained-glass/8-clubs.svg b/archived/games/public/cards/stained-glass/8-clubs.svg
+similarity index 100%
+rename from public/cards/stained-glass/8-clubs.svg
+rename to archived/games/public/cards/stained-glass/8-clubs.svg
+diff --git a/public/cards/stained-glass/8-diamonds.svg b/archived/games/public/cards/stained-glass/8-diamonds.svg
+similarity index 100%
+rename from public/cards/stained-glass/8-diamonds.svg
+rename to archived/games/public/cards/stained-glass/8-diamonds.svg
+diff --git a/public/cards/stained-glass/8-hearts.svg b/archived/games/public/cards/stained-glass/8-hearts.svg
+similarity index 100%
+rename from public/cards/stained-glass/8-hearts.svg
+rename to archived/games/public/cards/stained-glass/8-hearts.svg
+diff --git a/public/cards/stained-glass/8-spades.svg b/archived/games/public/cards/stained-glass/8-spades.svg
+similarity index 100%
+rename from public/cards/stained-glass/8-spades.svg
+rename to archived/games/public/cards/stained-glass/8-spades.svg
+diff --git a/public/cards/stained-glass/9-clubs.svg b/archived/games/public/cards/stained-glass/9-clubs.svg
+similarity index 100%
+rename from public/cards/stained-glass/9-clubs.svg
+rename to archived/games/public/cards/stained-glass/9-clubs.svg
+diff --git a/public/cards/stained-glass/9-diamonds.svg b/archived/games/public/cards/stained-glass/9-diamonds.svg
+similarity index 100%
+rename from public/cards/stained-glass/9-diamonds.svg
+rename to archived/games/public/cards/stained-glass/9-diamonds.svg
+diff --git a/public/cards/stained-glass/9-hearts.svg b/archived/games/public/cards/stained-glass/9-hearts.svg
+similarity index 100%
+rename from public/cards/stained-glass/9-hearts.svg
+rename to archived/games/public/cards/stained-glass/9-hearts.svg
+diff --git a/public/cards/stained-glass/9-spades.svg b/archived/games/public/cards/stained-glass/9-spades.svg
+similarity index 100%
+rename from public/cards/stained-glass/9-spades.svg
+rename to archived/games/public/cards/stained-glass/9-spades.svg
+diff --git a/public/cards/stained-glass/A-clubs.svg b/archived/games/public/cards/stained-glass/A-clubs.svg
+similarity index 100%
+rename from public/cards/stained-glass/A-clubs.svg
+rename to archived/games/public/cards/stained-glass/A-clubs.svg
+diff --git a/public/cards/stained-glass/A-diamonds.svg b/archived/games/public/cards/stained-glass/A-diamonds.svg
+similarity index 100%
+rename from public/cards/stained-glass/A-diamonds.svg
+rename to archived/games/public/cards/stained-glass/A-diamonds.svg
+diff --git a/public/cards/stained-glass/A-hearts.svg b/archived/games/public/cards/stained-glass/A-hearts.svg
+similarity index 100%
+rename from public/cards/stained-glass/A-hearts.svg
+rename to archived/games/public/cards/stained-glass/A-hearts.svg
+diff --git a/public/cards/stained-glass/A-spades.svg b/archived/games/public/cards/stained-glass/A-spades.svg
+similarity index 100%
+rename from public/cards/stained-glass/A-spades.svg
+rename to archived/games/public/cards/stained-glass/A-spades.svg
+diff --git a/public/cards/stained-glass/J-clubs.svg b/archived/games/public/cards/stained-glass/J-clubs.svg
+similarity index 100%
+rename from public/cards/stained-glass/J-clubs.svg
+rename to archived/games/public/cards/stained-glass/J-clubs.svg
+diff --git a/public/cards/stained-glass/J-diamonds.svg b/archived/games/public/cards/stained-glass/J-diamonds.svg
+similarity index 100%
+rename from public/cards/stained-glass/J-diamonds.svg
+rename to archived/games/public/cards/stained-glass/J-diamonds.svg
+diff --git a/public/cards/stained-glass/J-hearts.svg b/archived/games/public/cards/stained-glass/J-hearts.svg
+similarity index 100%
+rename from public/cards/stained-glass/J-hearts.svg
+rename to archived/games/public/cards/stained-glass/J-hearts.svg
+diff --git a/public/cards/stained-glass/J-spades.svg b/archived/games/public/cards/stained-glass/J-spades.svg
+similarity index 100%
+rename from public/cards/stained-glass/J-spades.svg
+rename to archived/games/public/cards/stained-glass/J-spades.svg
+diff --git a/public/cards/stained-glass/K-clubs.svg b/archived/games/public/cards/stained-glass/K-clubs.svg
+similarity index 100%
+rename from public/cards/stained-glass/K-clubs.svg
+rename to archived/games/public/cards/stained-glass/K-clubs.svg
+diff --git a/public/cards/stained-glass/K-diamonds.svg b/archived/games/public/cards/stained-glass/K-diamonds.svg
+similarity index 100%
+rename from public/cards/stained-glass/K-diamonds.svg
+rename to archived/games/public/cards/stained-glass/K-diamonds.svg
+diff --git a/public/cards/stained-glass/K-hearts.svg b/archived/games/public/cards/stained-glass/K-hearts.svg
+similarity index 100%
+rename from public/cards/stained-glass/K-hearts.svg
+rename to archived/games/public/cards/stained-glass/K-hearts.svg
+diff --git a/public/cards/stained-glass/K-spades.svg b/archived/games/public/cards/stained-glass/K-spades.svg
+similarity index 100%
+rename from public/cards/stained-glass/K-spades.svg
+rename to archived/games/public/cards/stained-glass/K-spades.svg
+diff --git a/public/cards/stained-glass/Q-clubs.svg b/archived/games/public/cards/stained-glass/Q-clubs.svg
+similarity index 100%
+rename from public/cards/stained-glass/Q-clubs.svg
+rename to archived/games/public/cards/stained-glass/Q-clubs.svg
+diff --git a/public/cards/stained-glass/Q-diamonds.svg b/archived/games/public/cards/stained-glass/Q-diamonds.svg
+similarity index 100%
+rename from public/cards/stained-glass/Q-diamonds.svg
+rename to archived/games/public/cards/stained-glass/Q-diamonds.svg
+diff --git a/public/cards/stained-glass/Q-hearts.svg b/archived/games/public/cards/stained-glass/Q-hearts.svg
+similarity index 100%
+rename from public/cards/stained-glass/Q-hearts.svg
+rename to archived/games/public/cards/stained-glass/Q-hearts.svg
+diff --git a/public/cards/stained-glass/Q-spades.svg b/archived/games/public/cards/stained-glass/Q-spades.svg
+similarity index 100%
+rename from public/cards/stained-glass/Q-spades.svg
+rename to archived/games/public/cards/stained-glass/Q-spades.svg
+diff --git a/public/cards/stained-glass/back.svg b/archived/games/public/cards/stained-glass/back.svg
+similarity index 100%
+rename from public/cards/stained-glass/back.svg
+rename to archived/games/public/cards/stained-glass/back.svg
+diff --git a/scripts/check-unfold-deployment.py b/archived/games/scripts/check-unfold-deployment.py
+similarity index 100%
+rename from scripts/check-unfold-deployment.py
+rename to archived/games/scripts/check-unfold-deployment.py
+diff --git a/scripts/test-game-boundaries.mjs b/archived/games/scripts/test-game-boundaries.mjs
+similarity index 100%
+rename from scripts/test-game-boundaries.mjs
+rename to archived/games/scripts/test-game-boundaries.mjs
+diff --git a/src/games/blackjack/Game.astro b/archived/games/src/games/blackjack/Game.astro
+similarity index 100%
+rename from src/games/blackjack/Game.astro
+rename to archived/games/src/games/blackjack/Game.astro
+diff --git a/src/games/blackjack/blackjack.css b/archived/games/src/games/blackjack/blackjack.css
+similarity index 100%
+rename from src/games/blackjack/blackjack.css
+rename to archived/games/src/games/blackjack/blackjack.css
+diff --git a/src/games/blackjack/rules.mjs b/archived/games/src/games/blackjack/rules.mjs
+similarity index 100%
+rename from src/games/blackjack/rules.mjs
+rename to archived/games/src/games/blackjack/rules.mjs
+diff --git a/src/games/blackjack/tally.mjs b/archived/games/src/games/blackjack/tally.mjs
+similarity index 100%
+rename from src/games/blackjack/tally.mjs
+rename to archived/games/src/games/blackjack/tally.mjs
+diff --git a/src/games/blackjack/tests/blackjack.test.mjs b/archived/games/src/games/blackjack/tests/blackjack.test.mjs
+similarity index 100%
+rename from src/games/blackjack/tests/blackjack.test.mjs
+rename to archived/games/src/games/blackjack/tests/blackjack.test.mjs
+diff --git a/src/games/blackjack/tests/tally.test.mjs b/archived/games/src/games/blackjack/tests/tally.test.mjs
+similarity index 100%
+rename from src/games/blackjack/tests/tally.test.mjs
+rename to archived/games/src/games/blackjack/tests/tally.test.mjs
+diff --git a/src/games/blackjack/ui.mjs b/archived/games/src/games/blackjack/ui.mjs
+similarity index 100%
+rename from src/games/blackjack/ui.mjs
+rename to archived/games/src/games/blackjack/ui.mjs
+diff --git a/src/games/mines/Game.astro b/archived/games/src/games/mines/Game.astro
+similarity index 100%
+rename from src/games/mines/Game.astro
+rename to archived/games/src/games/mines/Game.astro
+diff --git a/src/games/mines/client/cardinal-neighbors.mjs b/archived/games/src/games/mines/client/cardinal-neighbors.mjs
+similarity index 100%
+rename from src/games/mines/client/cardinal-neighbors.mjs
+rename to archived/games/src/games/mines/client/cardinal-neighbors.mjs
+diff --git a/src/games/mines/client/main.mjs b/archived/games/src/games/mines/client/main.mjs
+similarity index 100%
+rename from src/games/mines/client/main.mjs
+rename to archived/games/src/games/mines/client/main.mjs
+diff --git a/src/games/mines/client/mines-elevator.mjs b/archived/games/src/games/mines/client/mines-elevator.mjs
+similarity index 100%
+rename from src/games/mines/client/mines-elevator.mjs
+rename to archived/games/src/games/mines/client/mines-elevator.mjs
+diff --git a/src/games/mines/client/mines-hats.mjs b/archived/games/src/games/mines/client/mines-hats.mjs
+similarity index 100%
+rename from src/games/mines/client/mines-hats.mjs
+rename to archived/games/src/games/mines/client/mines-hats.mjs
+diff --git a/src/games/mines/core/board.mjs b/archived/games/src/games/mines/core/board.mjs
+similarity index 100%
+rename from src/games/mines/core/board.mjs
+rename to archived/games/src/games/mines/core/board.mjs
+diff --git a/src/games/mines/server/worker.mjs b/archived/games/src/games/mines/server/worker.mjs
+similarity index 100%
+rename from src/games/mines/server/worker.mjs
+rename to archived/games/src/games/mines/server/worker.mjs
+diff --git a/src/games/mines/styles/mines-layout.css b/archived/games/src/games/mines/styles/mines-layout.css
+similarity index 100%
+rename from src/games/mines/styles/mines-layout.css
+rename to archived/games/src/games/mines/styles/mines-layout.css
+diff --git a/src/games/mines/styles/mines-markers-detail.css b/archived/games/src/games/mines/styles/mines-markers-detail.css
+similarity index 100%
+rename from src/games/mines/styles/mines-markers-detail.css
+rename to archived/games/src/games/mines/styles/mines-markers-detail.css
+diff --git a/src/games/mines/styles/mines-markers.css b/archived/games/src/games/mines/styles/mines-markers.css
+similarity index 100%
+rename from src/games/mines/styles/mines-markers.css
+rename to archived/games/src/games/mines/styles/mines-markers.css
+diff --git a/src/games/mines/styles/mines.css b/archived/games/src/games/mines/styles/mines.css
+similarity index 100%
+rename from src/games/mines/styles/mines.css
+rename to archived/games/src/games/mines/styles/mines.css
+diff --git a/src/games/mines/tests/cardinal-neighbors.test.mjs b/archived/games/src/games/mines/tests/cardinal-neighbors.test.mjs
+similarity index 100%
+rename from src/games/mines/tests/cardinal-neighbors.test.mjs
+rename to archived/games/src/games/mines/tests/cardinal-neighbors.test.mjs
+diff --git a/src/games/mines/tests/mines-defeat.test.mjs b/archived/games/src/games/mines/tests/mines-defeat.test.mjs
+similarity index 100%
+rename from src/games/mines/tests/mines-defeat.test.mjs
+rename to archived/games/src/games/mines/tests/mines-defeat.test.mjs
+diff --git a/src/games/mines/tests/mines-elevator.test.mjs b/archived/games/src/games/mines/tests/mines-elevator.test.mjs
+similarity index 100%
+rename from src/games/mines/tests/mines-elevator.test.mjs
+rename to archived/games/src/games/mines/tests/mines-elevator.test.mjs
+diff --git a/src/games/mines/tests/mines-hats.test.mjs b/archived/games/src/games/mines/tests/mines-hats.test.mjs
+similarity index 100%
+rename from src/games/mines/tests/mines-hats.test.mjs
+rename to archived/games/src/games/mines/tests/mines-hats.test.mjs
+diff --git a/src/games/mines/tests/mines-worker.test.mjs b/archived/games/src/games/mines/tests/mines-worker.test.mjs
+similarity index 100%
+rename from src/games/mines/tests/mines-worker.test.mjs
+rename to archived/games/src/games/mines/tests/mines-worker.test.mjs
+diff --git a/src/games/mines/tests/mines.test.mjs b/archived/games/src/games/mines/tests/mines.test.mjs
+similarity index 100%
+rename from src/games/mines/tests/mines.test.mjs
+rename to archived/games/src/games/mines/tests/mines.test.mjs
+diff --git a/src/games/tank/Game.astro b/archived/games/src/games/tank/Game.astro
+similarity index 100%
+rename from src/games/tank/Game.astro
+rename to archived/games/src/games/tank/Game.astro
+diff --git a/src/games/tank/client/art.mjs b/archived/games/src/games/tank/client/art.mjs
+similarity index 100%
+rename from src/games/tank/client/art.mjs
+rename to archived/games/src/games/tank/client/art.mjs
+diff --git a/src/games/tank/client/input.mjs b/archived/games/src/games/tank/client/input.mjs
+similarity index 100%
+rename from src/games/tank/client/input.mjs
+rename to archived/games/src/games/tank/client/input.mjs
+diff --git a/src/games/tank/client/main.mjs b/archived/games/src/games/tank/client/main.mjs
+similarity index 100%
+rename from src/games/tank/client/main.mjs
+rename to archived/games/src/games/tank/client/main.mjs
+diff --git a/src/games/tank/client/netplay.mjs b/archived/games/src/games/tank/client/netplay.mjs
+similarity index 100%
+rename from src/games/tank/client/netplay.mjs
+rename to archived/games/src/games/tank/client/netplay.mjs
+diff --git a/src/games/tank/client/presentation.mjs b/archived/games/src/games/tank/client/presentation.mjs
+similarity index 100%
+rename from src/games/tank/client/presentation.mjs
+rename to archived/games/src/games/tank/client/presentation.mjs
+diff --git a/src/games/tank/client/render.mjs b/archived/games/src/games/tank/client/render.mjs
+similarity index 100%
+rename from src/games/tank/client/render.mjs
+rename to archived/games/src/games/tank/client/render.mjs
+diff --git a/src/games/tank/client/sprites.mjs b/archived/games/src/games/tank/client/sprites.mjs
+similarity index 100%
+rename from src/games/tank/client/sprites.mjs
+rename to archived/games/src/games/tank/client/sprites.mjs
+diff --git a/src/games/tank/client/transport.mjs b/archived/games/src/games/tank/client/transport.mjs
+similarity index 100%
+rename from src/games/tank/client/transport.mjs
+rename to archived/games/src/games/tank/client/transport.mjs
+diff --git a/src/games/tank/core/combat.mjs b/archived/games/src/games/tank/core/combat.mjs
+similarity index 100%
+rename from src/games/tank/core/combat.mjs
+rename to archived/games/src/games/tank/core/combat.mjs
+diff --git a/src/games/tank/core/difficulty.mjs b/archived/games/src/games/tank/core/difficulty.mjs
+similarity index 100%
+rename from src/games/tank/core/difficulty.mjs
+rename to archived/games/src/games/tank/core/difficulty.mjs
+diff --git a/src/games/tank/core/effects.mjs b/archived/games/src/games/tank/core/effects.mjs
+similarity index 100%
+rename from src/games/tank/core/effects.mjs
+rename to archived/games/src/games/tank/core/effects.mjs
+diff --git a/src/games/tank/core/enemies.mjs b/archived/games/src/games/tank/core/enemies.mjs
+similarity index 100%
+rename from src/games/tank/core/enemies.mjs
+rename to archived/games/src/games/tank/core/enemies.mjs
+diff --git a/src/games/tank/core/maps.mjs b/archived/games/src/games/tank/core/maps.mjs
+similarity index 100%
+rename from src/games/tank/core/maps.mjs
+rename to archived/games/src/games/tank/core/maps.mjs
+diff --git a/src/games/tank/core/movement.mjs b/archived/games/src/games/tank/core/movement.mjs
+similarity index 100%
+rename from src/games/tank/core/movement.mjs
+rename to archived/games/src/games/tank/core/movement.mjs
+diff --git a/src/games/tank/core/network.mjs b/archived/games/src/games/tank/core/network.mjs
+similarity index 100%
+rename from src/games/tank/core/network.mjs
+rename to archived/games/src/games/tank/core/network.mjs
+diff --git a/src/games/tank/core/tactics.mjs b/archived/games/src/games/tank/core/tactics.mjs
+similarity index 100%
+rename from src/games/tank/core/tactics.mjs
+rename to archived/games/src/games/tank/core/tactics.mjs
+diff --git a/src/games/tank/core/terrain.mjs b/archived/games/src/games/tank/core/terrain.mjs
+similarity index 100%
+rename from src/games/tank/core/terrain.mjs
+rename to archived/games/src/games/tank/core/terrain.mjs
+diff --git a/src/games/tank/core/world.mjs b/archived/games/src/games/tank/core/world.mjs
+similarity index 100%
+rename from src/games/tank/core/world.mjs
+rename to archived/games/src/games/tank/core/world.mjs
+diff --git a/src/games/tank/server/session.mjs b/archived/games/src/games/tank/server/session.mjs
+similarity index 100%
+rename from src/games/tank/server/session.mjs
+rename to archived/games/src/games/tank/server/session.mjs
+diff --git a/src/games/tank/server/worker.mjs b/archived/games/src/games/tank/server/worker.mjs
+similarity index 100%
+rename from src/games/tank/server/worker.mjs
+rename to archived/games/src/games/tank/server/worker.mjs
+diff --git a/src/games/tank/tank.css b/archived/games/src/games/tank/tank.css
+similarity index 100%
+rename from src/games/tank/tank.css
+rename to archived/games/src/games/tank/tank.css
+diff --git a/src/games/tank/tests/difficulty.test.mjs b/archived/games/src/games/tank/tests/difficulty.test.mjs
+similarity index 100%
+rename from src/games/tank/tests/difficulty.test.mjs
+rename to archived/games/src/games/tank/tests/difficulty.test.mjs
+diff --git a/src/games/tank/tests/input.test.mjs b/archived/games/src/games/tank/tests/input.test.mjs
+similarity index 100%
+rename from src/games/tank/tests/input.test.mjs
+rename to archived/games/src/games/tank/tests/input.test.mjs
+diff --git a/src/games/tank/tests/movement.test.mjs b/archived/games/src/games/tank/tests/movement.test.mjs
+similarity index 100%
+rename from src/games/tank/tests/movement.test.mjs
+rename to archived/games/src/games/tank/tests/movement.test.mjs
+diff --git a/src/games/tank/tests/navigation.test.mjs b/archived/games/src/games/tank/tests/navigation.test.mjs
+similarity index 100%
+rename from src/games/tank/tests/navigation.test.mjs
+rename to archived/games/src/games/tank/tests/navigation.test.mjs
+diff --git a/src/games/tank/tests/network.test.mjs b/archived/games/src/games/tank/tests/network.test.mjs
+similarity index 100%
+rename from src/games/tank/tests/network.test.mjs
+rename to archived/games/src/games/tank/tests/network.test.mjs
+diff --git a/src/games/tank/tests/polish.test.mjs b/archived/games/src/games/tank/tests/polish.test.mjs
+similarity index 100%
+rename from src/games/tank/tests/polish.test.mjs
+rename to archived/games/src/games/tank/tests/polish.test.mjs
+diff --git a/src/games/tank/tests/session.test.mjs b/archived/games/src/games/tank/tests/session.test.mjs
+similarity index 100%
+rename from src/games/tank/tests/session.test.mjs
+rename to archived/games/src/games/tank/tests/session.test.mjs
+diff --git a/src/games/tank/tests/tactics.test.mjs b/archived/games/src/games/tank/tests/tactics.test.mjs
+similarity index 100%
+rename from src/games/tank/tests/tactics.test.mjs
+rename to archived/games/src/games/tank/tests/tactics.test.mjs
+diff --git a/src/games/tank/tests/terrain.test.mjs b/archived/games/src/games/tank/tests/terrain.test.mjs
+similarity index 100%
+rename from src/games/tank/tests/terrain.test.mjs
+rename to archived/games/src/games/tank/tests/terrain.test.mjs
+diff --git a/src/games/tank/tests/upgrades.test.mjs b/archived/games/src/games/tank/tests/upgrades.test.mjs
+similarity index 100%
+rename from src/games/tank/tests/upgrades.test.mjs
+rename to archived/games/src/games/tank/tests/upgrades.test.mjs
+diff --git a/src/games/tank/tests/world.test.mjs b/archived/games/src/games/tank/tests/world.test.mjs
+similarity index 100%
+rename from src/games/tank/tests/world.test.mjs
+rename to archived/games/src/games/tank/tests/world.test.mjs
+diff --git a/src/pages/games/blackjack.astro b/archived/games/src/pages/games/blackjack.astro
+similarity index 100%
+rename from src/pages/games/blackjack.astro
+rename to archived/games/src/pages/games/blackjack.astro
+diff --git a/src/pages/games/mines.astro b/archived/games/src/pages/games/mines.astro
+similarity index 100%
+rename from src/pages/games/mines.astro
+rename to archived/games/src/pages/games/mines.astro
+diff --git a/src/pages/games/tank.astro b/archived/games/src/pages/games/tank.astro
+similarity index 100%
+rename from src/pages/games/tank.astro
+rename to archived/games/src/pages/games/tank.astro
+diff --git a/docs/GAMES.md b/docs/GAMES.md
+index cb30d496d972e7c77ee5a52fb85a24a090992679..ac3a3c82fead588ded8b2e64cdb28148e7386209 100644
+--- a/docs/GAMES.md
++++ b/docs/GAMES.md
+@@ -1,91 +1,23 @@
+ # Browser games
+ 
+-The homepage (`/`) runs Blackjack locally in the browser. Its UI, rules, tally
+-storage, and tests live under `src/games/blackjack/`.
++- **RUMMY** — draw, meld, discard; local AI and online rooms for 2–6 seats.
++- **SIX** — dice survival; local and online.
++- **TANGLE** — circular single-player puzzle.
++- **NUMBER** — pass-and-play number game with optional online rooms.
+ 
+-`/games/` lists three standalone games:
++See [Rummy](RUMMY.md) for the card game rules and deployment. Retired games
++Blackjack, Mines and Tank, their artwork and deployment files, and stale
++Unfold infrastructure are preserved under `archived/games/` outside production.
+ 
+-- **UNFOLD** — road-building strategy; local game and online rooms
+-- **MINES** — puzzle; local game and cooperative online rooms
+-- **NUMBER** — pass-and-play number game, with optional online rooms
+-
+-Each standalone game's UI and logic live under `src/games/<name>/`. The Astro
+-routes under `src/pages/games/` are intentionally thin. Shared logic belongs
+-under `src/games/shared/` only when several games use it.
+-
+-## Multiplayer boundaries
+-
+-Share hosting and transport utilities, not game engines. The shared server
+-modules own room admission, lease duration, display-name normalization,
+-Cloudflare socket presence, duplicate connection replacement, message budgets,
+-and public roster projection. The shared client room URL helper handles the
+-existing root and game-prefixed WebSocket routes.
+-
+-Each game owns its wire protocol, authentication policy, host and seat rules,
+-reconnect timing, persistence, private state projection, and game rules.
+-Number retains its portable room service for Node and Cloudflare. Tank retains
+-its real-time loop and delta snapshots. Do not unify these with event-driven
+-turn-based games merely to reduce file counts. New card games must project
+-private hands and deck state on the server; never broadcast the raw room state.
+-
+-## Mines
+-
+-Dig and flag along the shared sides of the revealed area. Clues count all eight
+-neighbors, including diagonals.
+-
+-In solo play, the field is 12×12 with 32 mines. Reach the opposite edge from
+-your pennant. You start without protection; finding the copper fuse lets you
+-survive one explosion.
+-
+-Co-op has 2–5 players acting in join order. Players dig or pass on their turn,
+-while frontier flags and open-clue pings are available between turns. The crew
+-shares a collectible fuse and must connect every pennant to the exit. A
+-currently active player has 15 seconds to reconnect; play pauses if fewer than
+-two participants remain connected.
+-
+-Set `MINES_BACKEND=cloudflare` and `PUBLIC_MINES_BACKEND_URL` as GitHub Actions
+-repository variables. Worker deployment requires `CLOUDFLARE_API_TOKEN` and
+-`CLOUDFLARE_ACCOUNT_ID` as secrets. Deploy the Worker, then rebuild GitHub Pages
+-to apply the public URL. The default backend limit is five rooms with a one-hour
+-lifetime.
+-
+-For local online play, use two terminals:
+-
+-```sh
+-cd multiplayer
+-npm ci
+-npm run dev:mines -- --port 8787 --var ALLOWED_ORIGINS:http://localhost:4321
+-```
+-
+-```sh
+-PUBLIC_MINES_BACKEND_URL=http://localhost:8787 npm run dev
+-```
++Each game's source lives in `src/games/<name>/`; thin Astro routes live in
++`src/pages/games/`. Shared hosting and transport utilities live under
++`src/games/shared/`. Each game owns its protocol, game rules and private state
++projection. Never broadcast raw card-game state, private hands or deck order.
+ 
+ ## Checks
+ 
+-From the repository root:
+-
+-```sh
+-make install
+-make verify
+-```
+-
+-For multiplayer checks, install dependencies under `multiplayer/` and run the
+-relevant scripts:
+-
+-```sh
+-cd multiplayer
+-npm ci
+-npm run check:number
+-npm run check:mines
+-npm run check:unfold
+-```
+-
+-For a source-only release archive, run from the repository root:
+-
+-```sh
+-git archive --format=tar.gz --output=site-source.tar.gz HEAD
+-```
++Run `make install` and `make verify` in the root. From `multiplayer/`, run
++`npm ci`, `npm run check:number`, `npm run check:six` and `npm run check:rummy`.
+ 
+ ## Deployment compatibility
+ 
+diff --git a/docs/RUMMY.md b/docs/RUMMY.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..87a44b8423f48db18b5c9634b231b42c66a1ecbd
+--- /dev/null
++++ b/docs/RUMMY.md
+@@ -0,0 +1,57 @@
++# Rummy
++
++2–6 seats. One 52-card deck, Ace low, no jokers. 7 cards at 2–4 seats;
++6 at 5–6 seats. Draw from stock or the top discard, stage any number of
++valid sets/runs and layoffs, then discard (or finish with an empty hand).
++The just-taken discard cannot be discarded immediately. Recycle the discard
++pile except its top card when stock runs out. First empty hand wins;
++240 completed turns without a winner is a draw.
++
++Local play needs no backend; bots fill all empty seats. In online rooms the
++host chooses the total seat count and all connected humans are seated, then
++bots fill vacant seats. Each bot gets a random Aggressor, Defender or Balanced
++profile with ±10% weight jitter. The tested v0.2 direct-probability policy is
++used, not the experimental rollout. Bots never receive opponent private hands.
++The UI shows the last eight completed turns, including public card exchanges.
++
++## Run locally
++
++From the root: `npm run test:rummy`, then `npm run dev` for local play.
++For online rooms, use Node 24 and two terminals:
++
++```sh
++cd multiplayer
++npm ci
++npm run dev:rummy -- --port 8787 --var ALLOWED_ORIGINS:http://localhost:4321
++```
++
++```sh
++PUBLIC_RUMMY_BACKEND_URL=http://localhost:8787 npm run dev
++```
++
++Open `/games/rummy/` on separate browser sessions. Create a room, join with
++its six-digit code, choose the seat count and start. Reload to test reconnect.
++The server completes a turn via AI after 30 seconds; bot turns have a 1.25s
++presentation delay. Rooms expire after one hour. New human joins during an
++active match are rejected; existing seat keys can reconnect. No spectators in v1.
++
++## Deploy
++
++Run `npm run check:rummy` in `multiplayer` for unit tests and Wrangler dry run.
++Use the existing `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets (or
++`cloudflare-rummy` environment secrets). Set the GitHub repository variable
++`RUMMY_BACKEND=cloudflare`, run the RUMMY multiplayer backend workflow, copy its
++HTTPS Worker origin into `PUBLIC_RUMMY_BACKEND_URL`, and rerun Pages deployment.
++The frontend has no deployment credentials. Missing backend URL disables online
++creation/join; local play remains available. Worker cap: 20 rooms, fixed one-hour
++lease, 10 creates / 120 connections per IP per minute. Use the dashboard to
++verify CPU, request and alarm usage; this patch does not change billing plans.
++
++## Archive
++
++The archived sources are snapshots, not separately runnable distributions.
++`archived/games/` preserves original relative paths, artwork, route source,
++worker config and deployment files. Move files back and restore active scripts
++and imports from the pre-archive commit to revive a game. Removing workflows
++does not delete already deployed Cloudflare Workers; retire Mines/Tank manually
++only after active users are finished and any needed state is retained.
+diff --git a/docs/STYLES.md b/docs/STYLES.md
+index 71eb2935b40d8eff945cdb7889a4e882a6978244..7855414bc94972a79f20a34b412435f2e7cf4aa4 100644
+--- a/docs/STYLES.md
++++ b/docs/STYLES.md
+@@ -13,8 +13,8 @@ src/styles/
+ ├── system/                    Header, frame, archives, projects, topics, and their breakpoints
+ ├── article.css                Import manifest for article pages
+ ├── article/                   Reader, discovery, desktop, and article UX rules
+-├── pages/home.css             Import manifest for the Blackjack homepage
+-├── pages/home/                Homepage Blackjack styles
++├── pages/home.css             Import manifest for the homepage
++├── pages/home/                Homepage styles
+ └── components/                Styles owned by individual reusable components
+ ```
+ 
+diff --git a/multiplayer/README.md b/multiplayer/README.md
+index 0a0600c8e20c5e7ae1e05721dae163d13d2b6bcf..58147df10e20274644bf99070b8baf79fefc3c88 100644
+--- a/multiplayer/README.md
++++ b/multiplayer/README.md
+@@ -1,5 +1,8 @@
+ # Number: 2–20 players online
+ 
++Rummy uses a separate Worker with shared admission and transport helpers.
++See [`docs/RUMMY.md`](../docs/RUMMY.md) for its rules, local setup and deployment.
++
+ The frontend stays on GitHub Pages. Choose either backend:
+ 
+ | Backend | Hosting | Persistence |
+diff --git a/multiplayer/package.json b/multiplayer/package.json
+index 0a44931799d5637f44be6fccf029b1319318e6e7..560543f183ddf0cfeb55df16af9805773bdaa4cd 100644
+--- a/multiplayer/package.json
++++ b/multiplayer/package.json
+@@ -5,16 +5,9 @@
+   "scripts": {
+     "dev": "npm run dev:number --",
+     "dev:number": "wrangler dev --config wrangler.number.jsonc",
+-    "dev:mines": "wrangler dev --config wrangler.mines.jsonc",
+-    "deploy:mines": "wrangler deploy --config wrangler.mines.jsonc",
+-    "check:mines": "node --test ../src/games/mines/tests/mines*.test.mjs && wrangler deploy --config wrangler.mines.jsonc --dry-run",
+     "dev:six": "wrangler dev --config wrangler.six.jsonc",
+     "deploy:six": "wrangler deploy --config wrangler.six.jsonc",
+     "check:six": "node --test ../src/games/six/tests/*.test.mjs && wrangler deploy --config wrangler.six.jsonc --dry-run",
+-    "smoke:tank": "node scripts/tank-smoke.mjs",
+-    "dev:tank": "wrangler dev --config wrangler.tank.jsonc",
+-    "deploy:tank": "wrangler deploy --config wrangler.tank.jsonc",
+-    "check:tank": "node --test ../src/games/tank/tests/*.test.mjs && wrangler deploy --config wrangler.tank.jsonc --dry-run",
+     "deploy": "npm run deploy:number --",
+     "deploy:number": "wrangler deploy --config wrangler.number.jsonc",
+     "check": "npm run check:number",
+@@ -23,9 +16,9 @@
+     "test:integration": "node --test ../src/games/number/tests/integration.test.mjs",
+     "start": "node src/node-server.mjs",
+     "test:node": "NUMBER_TEST_BACKEND=node node --test ../src/games/number/tests/integration.test.mjs ../src/games/number/tests/node.test.mjs",
+-    "check:unfold": "node --test ../src/games/unfold/tests/*.mjs",
+-    "deploy:unfold": "wrangler deploy --config wrangler.unfold.jsonc",
+-    "dev:unfold": "wrangler dev --config wrangler.unfold.jsonc"
++    "dev:rummy": "wrangler dev --config wrangler.rummy.jsonc",
++    "deploy:rummy": "wrangler deploy --config wrangler.rummy.jsonc",
++    "check:rummy": "node --test ../src/games/rummy/tests/*.test.mjs && wrangler deploy --config wrangler.rummy.jsonc --dry-run"
+   },
+   "devDependencies": {
+     "wrangler": "^4.156.0"
+diff --git a/multiplayer/src/rummy-worker.mjs b/multiplayer/src/rummy-worker.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..fd862d32194bdd76720d1ad3448aa4ebb3d8ecc0
+--- /dev/null
++++ b/multiplayer/src/rummy-worker.mjs
+@@ -0,0 +1 @@
++export {default,RummyLobby,RummyRoom} from '../../src/games/rummy/server/worker.mjs';
+diff --git a/multiplayer/wrangler.rummy.jsonc b/multiplayer/wrangler.rummy.jsonc
+new file mode 100644
+index 0000000000000000000000000000000000000000..f6757a007cd3c512a23bdd900e0ca184c83e0b83
+--- /dev/null
++++ b/multiplayer/wrangler.rummy.jsonc
+@@ -0,0 +1,9 @@
++{
++  "name":"rummy-multiplayer", "main":"src/rummy-worker.mjs",
++  "compatibility_date":"2026-10-01", "workers_dev":true,
++  "vars":{"ALLOWED_ORIGINS":"https://tiendu.github.io","MAX_ROOMS":"20"},
++  "durable_objects":{"bindings":[{"name":"ROOMS","class_name":"RummyRoom"},{"name":"LOBBY","class_name":"RummyLobby"}]},
++  "migrations":[{"tag":"v1","new_sqlite_classes":["RummyRoom","RummyLobby"]}],
++  "observability":{"enabled":false},
++  "ratelimits":[{"name":"CREATE_LIMIT","namespace_id":"8101","simple":{"limit":10,"period":60}},{"name":"CONNECT_LIMIT","namespace_id":"8102","simple":{"limit":120,"period":60}}]
++}
+diff --git a/package.json b/package.json
+index 9908454bb917c5ec9dada0cb50255364ed8e9b98..030bb81a3360ef76b2725440c656b7210bb0aa63 100644
+--- a/package.json
++++ b/package.json
+@@ -9,13 +9,13 @@
+     "start": "astro dev",
+     "check:styles": "node scripts/check-styles.mjs",
+     "check:games": "node scripts/check-games.mjs",
+-    "test:games": "node --test src/games/shared/tests/*.test.mjs src/games/six/tests/*.test.mjs src/games/number/tests/local-rules.test.mjs src/games/blackjack/tests/tally.test.mjs src/games/mines/tests/mines.test.mjs src/games/mines/tests/mines-defeat.test.mjs src/games/mines/tests/mines-elevator.test.mjs src/games/mines/tests/mines-hats.test.mjs src/games/mines/tests/cardinal-neighbors.test.mjs src/games/tank/tests/*.test.mjs src/games/tangle/tests/*.test.mjs",
+-    "test:tank": "node --test src/games/tank/tests/*.test.mjs",
++    "test:games": "node --test src/games/shared/tests/*.test.mjs src/games/six/tests/*.test.mjs src/games/number/tests/local-rules.test.mjs src/games/tangle/tests/*.test.mjs src/games/rummy/tests/*.test.mjs",
+     "test:jellyfish": "node --test src/home/jellyfish/tests/*.test.mjs",
+     "check:astro": "astro check",
+     "check": "npm run check:styles && npm run check:games && npm run test:games && npm run test:jellyfish && npm run check:astro",
+     "build": "astro build && node scripts/fix-html-routes.mjs",
+-    "preview": "astro preview"
++    "preview": "astro preview",
++    "test:rummy": "node --test src/games/rummy/tests/*.test.mjs"
+   },
+   "dependencies": {
+     "@astrojs/sitemap": "^3.7.3",
+diff --git a/scripts/check-games.mjs b/scripts/check-games.mjs
+index 7c29c3f479837dbfe806b272d25ec6cc959a7d64..b270d7d124d1ae0bced807e111cc45323647e4b8 100644
+--- a/scripts/check-games.mjs
++++ b/scripts/check-games.mjs
+@@ -1,10 +1,8 @@
+ import { access, readFile } from "node:fs/promises";
+ const expected = {
+-  blackjack: "../../games/blackjack/Game.astro",
+-  mines: "../../games/mines/Game.astro",
+   number: "../../games/number/Game.astro",
+   six: "../../games/six/Game.astro",
+-  tank: "../../games/tank/Game.astro",
++  rummy: "../../games/rummy/Game.astro",
+   tangle: "../../games/tangle/Game.astro",
+ };
+ for (const [name, importPath] of Object.entries(expected)) {
+@@ -13,4 +11,4 @@ for (const [name, importPath] of Object.entries(expected)) {
+   if (!source.includes(importPath)) throw new Error(`Missing ${name} game module in ${route}`);
+   await access(new URL(importPath, new URL(route, import.meta.url)));
+ }
+-console.log("Game architecture OK: Blackjack, Mines, Number, SIX, TANK, Tangle.");
++console.log("Game architecture OK: Number, SIX, Rummy, Tangle.");
+diff --git a/src/games/rummy/Game.astro b/src/games/rummy/Game.astro
+new file mode 100644
+index 0000000000000000000000000000000000000000..a3bda147665245e5d001bdbfd6a5d806e126b94f
+--- /dev/null
++++ b/src/games/rummy/Game.astro
+@@ -0,0 +1,25 @@
++---
++import '../shared/cards/cards.css';
++import './rummy.css';
++---
++<main class="rummy" data-rummy data-backend={import.meta.env.PUBLIC_RUMMY_BACKEND_URL || ''}>
++  <header class="ru-head"><a href="/games/">← GAMES</a><h1>RUMMY<span>.</span></h1><span>2–6 PLAYERS</span></header>
++  <section class="ru-menu" data-menu>
++    <p>Draw a card. Make sets or runs. Get rid of every card to win.</p>
++    <label>YOUR NAME <input data-name maxlength="16" value="Player" autocomplete="nickname" /></label>
++    <label>TABLE SIZE <select data-seats><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
++    <p>Empty seats are filled with computer players automatically.</p>
++    <button type="button" data-solo>PLAY LOCAL</button>
++    <div class="ru-actions"><button type="button" data-create>CREATE ROOM</button><input data-code maxlength="6" inputmode="numeric" aria-label="Room code" placeholder="6-digit code" /><button type="button" data-join>JOIN</button></div>
++  </section>
++  <section class="ru-lobby" data-lobby hidden><div class="ru-actions"><strong data-room></strong><button type="button" data-invite>COPY INVITE</button><button type="button" data-back>LEAVE</button></div><p data-roster></p><label data-room-settings>TABLE SIZE <select data-room-seats><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label><button type="button" data-start>START GAME</button></section>
++  <p class="ru-status" data-status role="status" aria-live="polite"></p>
++  <section class="ru-board" data-board hidden>
++    <div class="ru-roster" data-players></div>
++    <div class="ru-turn"><strong data-turn></strong><span data-clock></span><span data-round-state></span></div>
++    <div class="ru-table"><div class="ru-center"><div class="ru-piles"><div><span>DRAW PILE</span><div data-stock></div><small data-stock-count></small></div><div><span>DISCARD</span><div data-discard></div><small>Top card</small></div></div><h2>PUBLIC MELDS</h2><div class="ru-melds" data-melds></div></div><aside class="ru-history"><h2>LAST MOVE</h2><div data-last></div><details open><summary>RECENT MOVES</summary><ol data-history></ol></details></aside></div>
++    <section class="ru-hand"><div class="ru-turn"><h2>YOUR HAND</h2><button type="button" data-sort>SORT: RANK</button></div><div class="ru-cards" data-hand></div><p data-hint></p><div class="ru-actions"><button type="button" data-meld>MELD</button><button type="button" data-discard-action>DISCARD</button><button type="button" data-undo>UNDO</button><button type="button" data-finish hidden>FINISH</button></div></section>
++    <div class="ru-actions"><button type="button" data-replay hidden>PLAY AGAIN</button><button type="button" data-exit>LEAVE TABLE</button></div>
++  </section>
++  <details class="ru-rules"><summary>HOW TO PLAY</summary><p>Draw from the stock or take the top discard. Select 3 or 4 cards of the same rank, or 3+ consecutive cards of the same suit (Ace low), then press Meld. To add a card to an existing meld, select it and tap the target meld. You can stage several melds; Undo reverses the last one. Discard one card to commit the turn. If your hand is empty, press Finish instead. You cannot immediately discard the same card taken from the discard pile. First to empty their hand wins. At 240 turns the match is a draw. Online turns have 30 seconds; the computer completes a timed-out turn.</p></details>
++</main>
+diff --git a/src/games/rummy/ai/ai.mjs b/src/games/rummy/ai/ai.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..e321395b3c4e6caa028c229bea907fce91c0e036
+--- /dev/null
++++ b/src/games/rummy/ai/ai.mjs
+@@ -0,0 +1,34 @@
++import {DECK,rank,suit,valid,shuffle,draw,apply,observation} from '../core/engine.mjs';
++import {plans,exact,sample,baseline} from './legacy.mjs';
++import {completionCount,riskModel,PAIRS} from './features.mjs';
++export {plans,exact,sample,baseline};
++export const PROFILES={aggressor:{progress:1.25,safety:.45,flex:.7,denial:.35},defender:{progress:.95,safety:1.3,flex:1,denial:1.3},balanced:{progress:1.1,safety:.8,flex:.85,denial:.75}};
++export function personality(random,style=Object.keys(PROFILES)[Math.floor(random()*3)]){if(!PROFILES[style])throw Error('profile');return {style,...Object.fromEntries(Object.entries(PROFILES[style]).map(([k,v])=>[k,v*(.9+.2*random())]))};}
++function profile(o,p){const q=typeof p==='string'?{style:p,...PROFILES[p]}:p;const min=Math.min(...o.counts.filter((_,i)=>i!==o.me));const crowded=(o.counts.length-2)/4;const adaptive=q.style==='balanced';return {...q,progress:q.progress*(1+.25*crowded+(min<=2?.25:0))*(adaptive&&min>=4?1.15:1),safety:q.safety*(min<=2?(adaptive?2:1.6):1),denial:q.denial*(min<=2?(adaptive?2:1.5):1),flex:q.flex*(min<=2?.7:1)};}
++const add=(m,c)=>{const a=m.cards;if(a.includes(c))return false;const r=rank(a[0]);if(a.every(x=>rank(x)===r))return a.length<4&&rank(c)===r;if(suit(c)!==suit(a[0]))return false;let lo=13,hi=1;for(const x of a){const v=rank(x);if(v<lo)lo=v;if(v>hi)hi=v;}return rank(c)===lo-1||rank(c)===hi+1;};
++function extensions(t){const out=new Set();for(const m of t){const a=m.cards,r=rank(a[0]);if(a.every(x=>rank(x)===r)){if(a.length<4)for(let s=0;s<4;s++){const c=s*13+r-1;if(!a.includes(c))out.add(c);}}else{let lo=51,hi=0;for(const c of a){lo=Math.min(lo,c);hi=Math.max(hi,c);}if(rank(lo)>1)out.add(lo-1);if(rank(hi)<13)out.add(hi+1);}}return out;}
++const complement=completionCount;
++function available(o){const blocked=new Set([...o.hand,...o.pile,...o.melds.flatMap(m=>m.cards),...o.known.flat()]);return DECK.filter(c=>!blocked.has(c));}
++function heuristic(o,p,q,worlds,unknown,cache){if(!p.left.length)return 100;const key=p.left.slice().sort((a,b)=>a-b).join(',');let v=cache.get(key);if(!v){v=[exact(p.left),complement(p.left,unknown)];cache.set(key,v);}let danger=0,opened=0;const next=(o.me+1)%o.counts.length;const old=extensions(o.melds);const newly=new Set([...extensions(p.table)].filter(c=>!old.has(c)));for(const w of worlds){const h=w.hands[next];if(p.discard!==null&&(p.table.some(m=>add(m,p.discard))||PAIRS[p.discard].some(([a,b])=>h.includes(a)&&h.includes(b))))danger+=o.counts[next]<=2?2:1;for(let i=0;i<w.hands.length;i++)if(i!==o.me)opened+=w.hands[i].filter(c=>newly.has(c)).length*(o.counts[i]<=2?2:1);}
++return -q.progress*p.left.length+q.flex*(.55*v[0]+.14*v[1])-q.safety*danger/Math.max(1,worlds.length)-q.denial*opened/Math.max(1,worlds.length*(o.counts.length-1));}
++// Fast policy used in simulated future turns, deliberately sees only its observation.
++export function fastPlay(o,p='balanced'){
++ const q=profile(o,p),u=available(o),cache=new Map(),next=(o.me+1)%o.counts.length,risk=riskModel(o),old=extensions(o.melds);let best=null,score=-Infinity;
++ for(const a of plans(o.hand,o.melds,o.taken)){
++  if(!a.left.length)return a;const key=a.left.slice().sort((x,y)=>x-y).join(',');let val=cache.get(key);if(!val){val=[exact(a.left),complement(a.left,u)];cache.set(key,val);}
++  const d=a.discard===null?0:(a.table.some(m=>add(m,a.discard))?1:risk[a.discard]);
++  const newly=[...extensions(a.table)].filter(c=>!old.has(c));let open=0;
++  for(let i=0;i<o.counts.length;i++)if(i!==o.me)for(const c of newly){if(o.known[i].includes(c))open+=1;else if(u.includes(c))open+=Math.max(0,o.counts[i]-o.known[i].length)/Math.max(1,u.length)*(o.counts[i]<=2?2:1);}
++  const s=-q.progress*a.left.length+q.flex*(.5*val[0]+.17*val[1])-q.safety*d*(o.counts[next]<=2?2:1)-q.denial*open;
++  if(s>score){best=a;score=s;}
++ }return best;
++}
++export function fastDraw(o,profile='balanced'){const c=o.pile.at(-1);if(c===undefined)return 'stock';if(!o.stock&&o.pile.length<2)return 'pile';const p=fastPlay({...o,hand:[...o.hand,c],taken:c},profile);return p.left.length<o.hand.length||exact([...o.hand,c])>exact(o.hand)?'pile':'stock';}
++function restore(o,w){return {hands:w.hands.map((h,i)=>i===o.me?[...o.hand]:[...h]),stock:[...w.stock],pile:[...o.pile],melds:o.melds.map(m=>({owner:m.owner,cards:[...m.cards]})),known:o.known.map(h=>[...h]),turn:o.turn,phase:o.phase,taken:o.taken,moves:o.moves,recycles:0,winner:null,stalled:false};}
++function terminal(g,me){if(g.winner===me)return 1;if(g.winner!==null)return -1;if(g.stalled)return 0;return null;}
++function rollout(o,w,a,seed,cycles){const g=restore(o,w),r=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};apply(g,o.me,a);for(let i=0;i<cycles*o.counts.length;i++){const t=terminal(g,o.me);if(t!==null)return t;const p=g.turn;const d=fastDraw(observation(g,p));draw(g,p,d,r);apply(g,p,fastPlay(observation(g,p)));}const t=terminal(g,o.me);if(t!==null)return t;const me=g.hands[o.me].length,other=Math.min(...g.hands.filter((_,i)=>i!==o.me).map(h=>h.length));return Math.max(-.8,Math.min(.8,(other-me)/8));}
++function ranked(o,q,worlds){const u=available(o),cache=new Map();return plans(o.hand,o.melds,o.taken).map(a=>({a,s:heuristic(o,a,q,worlds,u,cache)})).sort((a,b)=>b.s-a.s);}
++export function choose(o,p,random,{samples=4,drawSamples=3,beam=3,cycles=1,rolloutWeight=6}={}){const q=profile(o,p),worlds=sample(o,random,Math.max(samples,drawSamples));if(o.phase==='draw'){const c=o.pile.at(-1);if(c===undefined)return 'stock';if(!o.stock&&o.pile.length<2)return 'pile';const pileO={...o,hand:[...o.hand,c],taken:c,pile:o.pile.slice(0,-1)};const pv=ranked(pileO,q,worlds)[0].s;if(pv>=100)return 'pile';let total=0;for(let i=0;i<drawSamples;i++){const w=worlds[i];const d=o.stock?w.stock.at(-1):o.pile[Math.floor(random()*(o.pile.length-1))];const x={...o,hand:[...o.hand,d],taken:null,pile:o.stock?o.pile:o.pile.slice(-1)};total+=Math.min(12,ranked(x,q,[w])[0].s);}return pv>=total/drawSamples?'pile':'stock';}
++const top=ranked(o,q,worlds);if(top[0].s>=100||!cycles||beam===1)return top[0].a;const seeds=worlds.slice(0,samples).map(()=>Math.floor(random()*4294967296));let best=top[0].a,score=-Infinity;for(const {a,s} of top.slice(0,beam)){let v=0;for(let i=0;i<seeds.length;i++)v+=rollout(o,worlds[i],a,seeds[i],cycles);const total=s+rolloutWeight*v/seeds.length;if(total>score){score=total;best=a;}}return best;}
++// Recommended runtime policy based on held-out head-to-head results.
++export function decide(o,personalityProfile){return o.phase==='draw'?fastDraw(o,personalityProfile):fastPlay(o,personalityProfile);}
+diff --git a/src/games/rummy/ai/features.mjs b/src/games/rummy/ai/features.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..29d1d24ac8b0b241ed45d8ba87f6a606aa154058
+--- /dev/null
++++ b/src/games/rummy/ai/features.mjs
+@@ -0,0 +1,5 @@
++import {DECK,rank,suit,valid} from '../core/engine.mjs';
++// All pairs that can form a three-card meld with a given third card.
++export const PAIRS=DECK.map(c=>{const a=[];for(let i=0;i<52;i++)for(let j=i+1;j<52;j++)if(valid([c,i,j]))a.push([i,j]);return a;});
++export function completionCount(hand,available){const owned=new Set(hand);let count=0;for(const c of available)if(PAIRS[c].some(([a,b])=>owned.has(a)&&owned.has(b)))count++;return count;}
++export function riskModel(o){const next=(o.me+1)%o.counts.length,known=new Set(o.known[next]);const blocked=new Set([...o.hand,...o.pile,...o.melds.flatMap(m=>m.cards),...o.known.flat()]);const unseen=52-blocked.size;const slots=Math.max(0,o.counts[next]-known.size),p=unseen?Math.min(1,slots/unseen):0,p2=unseen>1?Math.max(0,slots*(slots-1)/(unseen*(unseen-1))):0;return DECK.map(c=>{let no=1;for(const [a,b] of PAIRS[c]){if((blocked.has(a)&&!known.has(a))||(blocked.has(b)&&!known.has(b)))continue;const k=+known.has(a)+ +known.has(b);no*=1-(k===2?1:k===1?p:p2);}return 1-no;});}
+diff --git a/src/games/rummy/ai/legacy.mjs b/src/games/rummy/ai/legacy.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..76b2e83cb916a685e4e922432dd44f87075daaad
+--- /dev/null
++++ b/src/games/rummy/ai/legacy.mjs
+@@ -0,0 +1,22 @@
++import {DECK,rank,suit,valid,shuffle} from '../core/engine.mjs';
++export const PROFILES={aggressor:{progress:2.1,safety:.55,flex:.8,denial:.55},defender:{progress:1.1,safety:2.4,flex:1.1,denial:2.6},balanced:{progress:1.6,safety:1.25,flex:1,denial:1.25}};
++export function allMelds(h){
++ const out=[],groups=Array.from({length:14},()=>[]),suits=Array.from({length:4},()=>[]);
++ for(let i=0;i<h.length;i++){groups[rank(h[i])].push(i);suits[suit(h[i])].push(i);}
++ const push=ids=>out.push({mask:ids.reduce((m,i)=>m|(1<<i),0),cards:ids.map(i=>h[i])});
++ for(const g of groups){if(g.length===3)push(g);if(g.length===4){push(g);for(let i=0;i<4;i++)push(g.filter((_,j)=>i!==j));}}
++ for(const g of suits){g.sort((a,b)=>rank(h[a])-rank(h[b]));for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++){if(rank(h[g[j]])!==rank(h[g[j-1]])+1)break;if(j-i>=2)push(g.slice(i,j+1));}}
++ return out.sort((a,b)=>a.mask-b.mask);
++}
++export function exact(h){const melds=allMelds(h),memo=new Map();function dp(mask){if(memo.has(mask))return memo.get(mask);let best=0;for(const m of melds)if((mask&m.mask)===m.mask)best=Math.max(best,m.cards.length+dp(mask^m.mask));memo.set(mask,best);return best;}return dp((1<<h.length)-1);}
++const adds=(cards,c)=>valid([...cards,c]);
++// Enumerate all reachable meld/layoff combinations (including intentionally holding sets).
++export function plans(h,table,taken=null){const out=[],seen=new Set(),melds=allMelds(h);function walk(mask,t,ops){const key=mask+'|'+t.map(m=>[...m.cards].sort((a,b)=>a-b).join(',')).join(';');if(seen.has(key))return;seen.add(key);const left=h.filter((_,i)=>mask&(1<<i));if(!left.length)out.push({ops,discard:null,left:[],table:t});for(const c of left)if(c!==taken)out.push({ops,discard:c,left:left.filter(x=>x!==c),table:t});for(const m of melds)if((mask&m.mask)===m.mask)walk(mask^m.mask,[...t,{cards:m.cards}], [...ops,{type:'meld',cards:m.cards}]);for(let i=0;i<h.length;i++)if(mask&(1<<i))for(let j=0;j<t.length;j++)if(adds(t[j].cards,h[i])){const nt=t.map((m,k)=>k===j?{cards:[...m.cards,h[i]]}:m);walk(mask^(1<<i),nt,[...ops,{type:'lay',index:j,card:h[i]}]);}}walk((1<<h.length)-1,table,[]);return out;}
++export function sample(o,random,n){const unavailable=new Set([...o.hand,...o.pile,...o.melds.flatMap(m=>m.cards),...o.known.flat()]);const unknown=DECK.filter(c=>!unavailable.has(c));return Array.from({length:n},()=>{const deck=shuffle(unknown,random);const hands=o.counts.map((count,i)=>i===o.me?[]:[...o.known[i],...deck.splice(0,count-o.known[i].length)]);return {hands,stock:deck};});}
++function potential(h,unknown){let hits=0;for(let i=0;i<h.length;i++)for(let j=i+1;j<h.length;j++){const a=h[i],b=h[j];if(rank(a)===rank(b)){hits+=unknown.filter(c=>rank(c)===rank(a)).length;}else if(suit(a)===suit(b)&&Math.abs(rank(a)-rank(b))<=2){hits+=unknown.filter(c=>suit(c)===suit(a)&&valid([a,b,c])).length;}}return hits;}
++function helps(h,c,table){if(c==null)return false;if(table.some(m=>adds(m.cards,c)))return true;for(let i=0;i<h.length;i++)for(let j=i+1;j<h.length;j++)if(valid([h[i],h[j],c]))return true;return false;}
++function evaluate(o,p,profile,worlds,unknown,cache){if(!p.left.length)return 1e6;const key=p.left.slice().sort((a,b)=>a-b).join(',');if(!cache.has(key))cache.set(key,{melded:exact(p.left),pot:potential(p.left,unknown)});const {melded,pot}=cache.get(key);const next=(o.me+1)%o.counts.length;const newTable=p.table;let danger=0,opened=0;for(const w of worlds){if(helps(w.hands[next],p.discard,newTable))danger+=o.counts[next]<=2?2:1;for(let i=0;i<w.hands.length;i++){if(i===o.me)continue;for(const c of w.hands[i])if(newTable.some(m=>adds(m.cards,c))&&!o.melds.some(m=>adds(m.cards,c)))opened+=(o.counts[i]<=2?2:1)/Math.max(1,o.counts.length-1);}}const n=Math.max(1,worlds.length);return -profile.progress*p.left.length + profile.flex*(.55*melded+.13*pot) -profile.safety*danger/n-profile.denial*opened/n;}
++function best(o,profile,worlds,unknown){let top=null,val=-Infinity;const cache=new Map();for(const p of plans(o.hand,o.melds,o.taken)){const s=evaluate(o,p,profile,worlds,unknown,cache);if(s>val){top=p;val=s;}}return {plan:top,score:val};}
++export function choose(o,style,random,{samples=8,drawSamples=3}={}){const profile=PROFILES[style];if(!profile)throw Error('profile');const worlds=sample(o,random,samples);const blocked=new Set([...o.hand,...o.pile,...o.melds.flatMap(m=>m.cards),...o.known.flat()]);const unknown=DECK.filter(c=>!blocked.has(c));if(o.phase==='play')return best(o,profile,worlds,unknown).plan;const c=o.pile.at(-1);if(c===undefined)return 'stock';if(!o.stock&&o.pile.length<2)return 'pile';// Expected stock draw vs visible discard, using only sampled worlds.
++const pileScore=best({...o,hand:[...o.hand,c],taken:c,pile:o.pile.slice(0,-1)},profile,worlds,unknown).score;let score=0,count=0;for(let i=0;i<drawSamples;i++){const w=worlds[i%worlds.length];const stock=o.stock?w.stock:o.pile.slice(0,-1);if(!stock.length)continue;const d=stock[Math.floor(random()*stock.length)];const conditional=worlds.filter(x=>o.stock?x.stock.includes(d):true);const usable=conditional.length?conditional:worlds;const v=best({...o,hand:[...o.hand,d],taken:null,pile:o.stock?o.pile:o.pile.slice(-1)},profile,usable,unknown.filter(x=>x!==d)).score;score+=v>=1e6?20:v;count++;}return pileScore>=1e6||!count||pileScore>score/count?'pile':'stock';}
++export function baseline(o,random){if(o.phase==='draw'){const c=o.pile.at(-1);if(c===undefined)return 'stock';if(!o.stock&&o.pile.length<2)return 'pile';return exact([...o.hand,c])>exact(o.hand)||o.melds.some(m=>adds(m.cards,c))?'pile':'stock';}return plans(o.hand,o.melds,o.taken).sort((a,b)=>a.left.length-b.left.length||rank(b.discard??0)-rank(a.discard??0))[0];}
+diff --git a/src/games/rummy/client/main.mjs b/src/games/rummy/client/main.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..b295eb20c47d90f496e4658e9fd55bb35f8106de
+--- /dev/null
++++ b/src/games/rummy/client/main.mjs
+@@ -0,0 +1,33 @@
++import {startTable,view,act,auto,done,preview} from '../core/table.mjs';
++import {valid,rank,suit} from '../core/engine.mjs';
++import {card,label,RANKS,SUITS} from '../../shared/cards/render.mjs';
++import {roomSocketURL} from '../../shared/client/rooms.mjs';
++const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
++const short=c=>c==null?'—':`${RANKS[c%13]}${SUITS[Math.floor(c/13)]}`;
++export function mountRummy(root=document.querySelector('[data-rummy]')){
++ if(!root||root.dataset.mounted)return;root.dataset.mounted='1';if(window.matchMedia('(max-width: 760px)').matches)root.querySelector('.ru-history details').open=false;const $=s=>root.querySelector(`[data-${s}]`),backend=root.dataset.backend.replace(/\/$/,'');
++ let local=null,state=null,room=null,identity=null,socket=null,session=null,mode=null,timer=null,retry=null,attempt=0,waiting=false,connecting=false,selected=new Set(),ops=[],sort='rank';
++ const setStatus=s=>{$('status').textContent=s;};const btn=(s,fn)=>$(s).addEventListener('click',fn);const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;};
++ function saveSession(){try{if(session)sessionStorage.setItem('rummy-session',JSON.stringify(session));else sessionStorage.removeItem('rummy-session');}catch{}}
++ function resetDraft(){selected.clear();ops=[];}
++ function playerName(i){return state?.players[i]?.name??'Player';}
++ function stop(){clearTimeout(timer);clearTimeout(retry);timer=retry=null;const old=socket;socket=null;if(old)old.close();mode=null;local=null;state=null;room=null;identity=null;session=null;waiting=connecting=false;attempt=0;resetDraft();saveSession();render();}
++ function receive(s){if(!state||!s||state.rev!==s.rev||state.phase!==s.phase||state.turn!==s.turn||state.winner!==s.winner||state.stalled!==s.stalled){resetDraft();}state=s;waiting=false;render();}
++ function localUpdate(){receive(view(local,'local'));clearTimeout(timer);if(!done(local)&&local.players[local.g.turn].bot)timer=setTimeout(()=>{try{auto(local,random);localUpdate();}catch(e){setStatus(e.message);}},1250);}
++ function startLocal(){stop();mode='local';local=startTable([{id:'local',name:$('name').value.trim().slice(0,16)||'You'}],Number($('seats').value),random);localUpdate();setStatus('');}
++ function send(msg){if(!socket||socket.readyState!==1){setStatus('Reconnecting…');return false;}socket.send(JSON.stringify(msg));return true;}
++ function submit(msg){if(!state||waiting)return;try{if(mode==='local'){act(local,'local',{...msg,rev:state.rev},random);localUpdate();}else if(send({...msg,rev:state.rev})){waiting=true;render();}setStatus('');}catch(e){setStatus(e.message);}}
++ function connect(){if(mode!=='online'||!session)return;clearTimeout(retry);connecting=true;render();const ws=new WebSocket(roomSocketURL(backend,session.room,'rummy'));socket=ws;ws.onopen=()=>{if(socket!==ws)return;send({type:'join',name:session.name,key:session.key,token:session.token});};ws.onmessage=e=>{if(socket!==ws)return;let m;try{m=JSON.parse(e.data);}catch{return;}if(m.type==='identity'){identity=m.you;session.key=m.key;delete session.token;saveSession();attempt=0;connecting=false;setStatus('');}else if(m.type==='state'){room=m;connecting=false;receive(m.table);}else if(m.type==='error'){waiting=false;setStatus(m.error);if(!identity){stop();setStatus(m.error);}else render();}};ws.onclose=e=>{if(socket!==ws)return;socket=null;waiting=false;connecting=true;render();if(e.code===1000||e.code===1008||attempt>=7){stop();setStatus('Room disconnected. Join again.');return;}setStatus('Reconnecting…');retry=setTimeout(connect,Math.min(8000,500*2**attempt++));};ws.onerror=()=>{};}
++ async function createRoom(){if(!backend||connecting)return;connecting=true;render();try{const r=await fetch(`${backend}/rummy/rooms`,{method:'POST'});if(!r.ok)throw Error(await r.text());const x=await r.json();session={room:x.room,token:x.token,name:$('name').value.trim()||'Player'};mode='online';saveSession();connect();}catch(e){connecting=false;render();setStatus(e.message);}}
++ function joinRoom(){if(!backend||connecting)return;const code=$('code').value.trim();if(!/^\d{6}$/.test(code)){setStatus('Enter a six-digit room code.');return;}session={room:code,name:$('name').value.trim()||'Player'};mode='online';saveSession();connect();}
++ function staged(){return preview(state.hand,state.melds,ops,state.you);}
++ function stage(op){try{const p=preview(state.hand,state.melds,[...ops,op],state.you);ops.push(op);selected.clear();render();if(!p.hand.length)setStatus('Your hand is empty. Press Finish to win.');else setStatus('');}catch(e){setStatus(e.message);}}
++ function render(){const online=mode==='online',over=state&&(state.stalled||state.winner!==null),active=state&&state.you===state.turn&&!over&&!waiting&&!connecting;const play=active&&state.phase==='play',draw=active&&state.phase==='draw';$('menu').hidden=!!mode;$('lobby').hidden=!online||!!state;$('board').hidden=!state;$('create').disabled=!backend||connecting;$('join').disabled=!backend||connecting;$('solo').disabled=connecting;
++ if(online){$('room').textContent=`ROOM ${session?.room??''}`;$('roster').textContent=room?room.players.map(p=>`${p.name}${p.online?'':' (offline)'}`).join(' · '):'Connecting…';const host=identity&&room?.host===identity;$('start').hidden=!host;$('start').disabled=connecting||!host;$('room-settings').hidden=!host;if(room&&$('room-seats').value<room.players.filter(p=>p.online).length)$('room-seats').value=String(room.players.filter(p=>p.online).length);}
++ if(!state)return;const p=staged(),selection=[...selected];$('players').replaceChildren(...state.players.map((x,i)=>{const e=node('div','ru-player'+(i===state.turn&&!over?' is-turn':''));e.append(node('strong','',i===state.you?'YOU':x.name),node('small','',`${x.count} card${x.count===1?'':'s'}${x.bot?' · AI':online&&!room?.players.find(y=>y.id===x.id)?.online?' · OFF':''}`));return e;}));$('turn').textContent=state.stalled?'DRAW — TURN LIMIT':state.winner!==null?`${playerName(state.winner)} WINS`:state.you===state.turn?'YOUR TURN':`${playerName(state.turn)} IS PLAYING`;$('round-state').textContent=over?'MATCH COMPLETE':state.phase==='draw'?'DRAW A CARD':'MELD / DISCARD';$('stock-count').textContent=state.stock?`${state.stock} cards`:state.canDrawStock?'Recycle discard':'Empty';$('stock').replaceChildren(card(null,{button:true,disabled:!draw||!state.canDrawStock,onClick:()=>submit({type:'draw',source:'stock'})}));$('discard').replaceChildren(state.discard===null?node('span','','Empty'):card(state.discard,{button:true,disabled:!draw,onClick:()=>submit({type:'draw',source:'pile'})}));
++ $('melds').replaceChildren(...p.melds.map((m,i)=>{const e=node('div','ru-meld'+(i>=state.melds.length||m.cards.length!==state.melds[i]?.cards.length?' is-staged':'')),row=node('div','ru-meld-cards');e.append(node('small','',playerName(m.owner)));for(const c of [...m.cards].sort((a,b)=>rank(a)-rank(b)||suit(a)-suit(b)))row.append(card(c));e.append(row);if(play&&selection.length===1&&valid([...m.cards,selection[0]])){const add=node('button','','ADD '+short(selection[0]));add.type='button';add.onclick=()=>stage({type:'lay',index:i,card:selection[0]});e.append(add);}return e;}));if(!p.melds.length)$('melds').append(node('p','','No melds yet.'));
++ $('hand').replaceChildren(...[...p.hand].sort((a,b)=>sort==='rank'?rank(a)-rank(b)||suit(a)-suit(b):a-b).map(c=>card(c,{button:true,selected:selected.has(c),disabled:!play,onClick:()=>{if(selected.has(c))selected.delete(c);else selected.add(c);render();}})));$('sort').textContent=`SORT: ${sort.toUpperCase()}`;$('meld').disabled=!play||!valid(selection);$('discard-action').disabled=!play||selection.length!==1||selection[0]===state.taken;$('undo').disabled=!play||!ops.length;$('finish').hidden=!play||p.hand.length>0;$('replay').hidden=!over||(online&&room?.host!==identity);$('hint').textContent=over?'Match finished.':!active?'Watch the other players.':draw?'Tap the deck or discard to draw.':!p.hand.length?'Press Finish to win.':selection.length===0?'Select cards to make a set/run, or select one to discard.':valid(selection)?'Valid meld. Press Meld.':selection.length===1?'Discard this card or add it to a compatible meld.':'Select at least three matching or consecutive cards.';
++ const last=state.history[0],info=$('last');info.replaceChildren();if(state.source&&!over){info.append(node('strong','',`${playerName(state.source.player)} drew ${state.source.source==='stock'?'from stock':short(state.source.card)}`));}else if(last){info.append(node('strong','',playerName(last.player)),node('p','',last.draw==='pile'?`Took ${short(last.took)}`:'Drew from stock'));const cards=node('div','ru-last-cards');for(const op of last.ops){for(const c of op.type==='meld'?op.cards:[op.card])cards.append(card(c));}if(cards.children.length){info.append(node('small','','Melded / added'),cards);}if(last.discard!==null){info.append(node('small','','Discarded'),card(last.discard));}else info.append(node('p','','Went out.'));}else info.append(node('p','','Waiting for first move.'));$('history').replaceChildren(...state.history.map(h=>node('li','',`${playerName(h.player)} · ${h.draw==='pile'?'took '+short(h.took):'drew'} · ${h.ops.map(o=>o.type==='meld'?o.cards.map(short).join(' '):'added '+short(o.card)).join(' / ')||'no meld'} · ${h.discard===null?'out':'discarded '+short(h.discard)}`)));}
++ btn('solo',startLocal);btn('create',createRoom);btn('join',joinRoom);btn('start',()=>send({type:'start',seats:Number($('room-seats').value)}));btn('replay',()=>{if(mode==='local')startLocal();else send({type:'start',seats:room.seats});});btn('back',()=>{send({type:'leave'});stop();});btn('exit',()=>{send({type:'leave'});stop();});btn('invite',async()=>{try{const u=new URL(location.href);u.searchParams.set('room',session.room);await navigator.clipboard.writeText(u.href);setStatus('Invite copied.');}catch{setStatus(`Room code: ${session.room}`);}});btn('sort',()=>{sort=sort==='rank'?'suit':'rank';render();});btn('meld',()=>stage({type:'meld',cards:[...selected]}));btn('undo',()=>{ops.pop();selected.clear();render();});btn('discard-action',()=>submit({type:'play',ops,discard:[...selected][0]}));btn('finish',()=>submit({type:'play',ops,discard:null}));
++ setInterval(()=>{const remaining=state?.deadline?Math.max(0,Math.ceil((state.deadline-Date.now())/1000)):0;$('clock').textContent=state&&mode==='online'&&!state.stalled&&state.winner===null?`${remaining}s`:'';},250);const invite=new URL(location.href).searchParams.get('room');if(invite&&/^\d{6}$/.test(invite))$('code').value=invite;try{const saved=JSON.parse(sessionStorage.getItem('rummy-session')||'null');if(backend&&saved?.key&&(!invite||invite===saved.room)){session=saved;mode='online';connect();}}catch{}render();if(!backend)setStatus('Online backend not configured. Local play is available.');
++}
+diff --git a/src/games/rummy/core/engine.mjs b/src/games/rummy/core/engine.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..5545c0d0ff60ff6e3a74e26ed9eb30ee75243cec
+--- /dev/null
++++ b/src/games/rummy/core/engine.mjs
+@@ -0,0 +1,11 @@
++export const DECK = Array.from({length:52},(_,i)=>i);
++export const rank = c => c%13+1;
++export const suit = c => Math.floor(c/13);
++export function rng(seed){let s=seed>>>0;return ()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
++export function shuffle(a,random){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
++export function valid(cards){if(cards.length<3||new Set(cards).size!==cards.length||cards.some(c=>!Number.isInteger(c)||c<0||c>=52))return false;const r=cards.map(rank).sort((a,b)=>a-b);return (cards.length<=4&&r.every(x=>x===r[0]))||(cards.every(c=>suit(c)===suit(cards[0]))&&r.every((x,i)=>x===r[0]+i));}
++export function create(n,random){if(!Number.isInteger(n)||n<2||n>6)throw Error('seats');const stock=shuffle(DECK,random),hands=Array.from({length:n},()=>stock.splice(0,n<=4?7:6));return {hands,stock,pile:[stock.pop()],melds:[],known:hands.map(()=>[]),turn:0,phase:'draw',taken:null,winner:null,moves:0,recycles:0,stalled:false};}
++export function observation(g,p){return {me:p,hand:[...g.hands[p]],counts:g.hands.map(h=>h.length),stock:g.stock.length,pile:[...g.pile],melds:g.melds.map(m=>({owner:m.owner,cards:[...m.cards]})),known:g.known.map(a=>[...a]),turn:g.turn,phase:g.phase,taken:g.taken,moves:g.moves};}
++export function draw(g,p,source,random){if(g.winner!==null||g.stalled||g.turn!==p||g.phase!=='draw')throw Error('draw phase');let c;if(source==='pile'&&g.pile.length){c=g.pile.pop();g.known[p].push(c);g.taken=c;}else if(source==='stock'){if(!g.stock.length){if(g.pile.length<2)throw Error('empty stock');g.stock=shuffle(g.pile.splice(0,g.pile.length-1),random);g.recycles++;}c=g.stock.pop();g.taken=null;}else throw Error('draw source');g.hands[p].push(c);g.phase='play';return c;}
++export function apply(g,p,plan){if(g.winner!==null||g.stalled||g.turn!==p||g.phase!=='play')throw Error('play phase');const h=[...g.hands[p]],melds=g.melds.map(m=>({owner:m.owner,cards:[...m.cards]})),known=[...g.known[p]];const remove=c=>{const i=h.indexOf(c);if(i<0)throw Error('card not owned');h.splice(i,1);const k=known.indexOf(c);if(k>=0)known.splice(k,1);};for(const op of plan.ops){if(op.type==='meld'){if(!valid(op.cards))throw Error('invalid meld');op.cards.forEach(remove);melds.push({owner:p,cards:[...op.cards]});}else if(op.type==='lay'){const m=melds[op.index];if(!m||!valid([...m.cards,op.card]))throw Error('invalid layoff');remove(op.card);m.cards.push(op.card);}else throw Error('invalid operation');}if(plan.discard!==null){if(plan.discard===g.taken)throw Error('cannot return picked discard');remove(plan.discard);}else if(h.length)throw Error('discard required');g.hands[p]=h;g.melds=melds;g.known[p]=known;if(plan.discard!==null)g.pile.push(plan.discard);g.moves++;g.taken=null;if(!h.length)g.winner=p;else {g.turn=(p+1)%g.hands.length;g.phase='draw';if(g.moves>=240||(!g.stock.length&&g.pile.length===0))g.stalled=true;}}
++export function invariant(g){const all=[...g.stock,...g.pile,...g.hands.flat(),...g.melds.flatMap(m=>m.cards)];if(all.length!==52||new Set(all).size!==52||g.melds.some(m=>!valid(m.cards))||g.known.some((a,i)=>a.some(c=>!g.hands[i].includes(c))))throw Error('invariant');}
+diff --git a/src/games/rummy/core/table.mjs b/src/games/rummy/core/table.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..94c87d06300a54e8b7b2e2381924a2f37e6c6a82
+--- /dev/null
++++ b/src/games/rummy/core/table.mjs
+@@ -0,0 +1,28 @@
++import {create,observation,draw,apply,valid,invariant} from './engine.mjs';
++import {decide,personality} from '../ai/ai.mjs';
++export const TURN_MS=30000, BOT_MS=1250;
++export function startTable(humans,seats,random=Math.random,now=Date.now()){
++ if(!Number.isInteger(seats)||seats<2||seats>6||humans.length<1||humans.length>seats)throw Error('Choose 2–6 seats.');
++ const players=humans.map(({id,name})=>({id,name,bot:false}));
++ while(players.length<seats){const i=players.length;players.push({id:`bot-${i}`,name:`Bot ${i+1}`,bot:true,profile:personality(random)});}
++ // Randomize seats (including who starts), without changing identities.
++ for(let i=players.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[players[i],players[j]]=[players[j],players[i]];}
++ const t={players,g:create(seats,random),rev:0,deadline:0,history:[],source:null};schedule(t,now);return t;
++}
++export const done=t=>t.g.winner!==null||t.g.stalled;
++function schedule(t,now){t.deadline=done(t)?0:now+(t.players[t.g.turn].bot?BOT_MS:TURN_MS);}
++export function view(t,id){const i=t.players.findIndex(p=>p.id===id),g=t.g;return {players:t.players.map(({id,name,bot},j)=>({id,name,bot,count:g.hands[j].length})),you:i,hand:i<0?[]:[...g.hands[i]],stock:g.stock.length,canDrawStock:g.stock.length>0||g.pile.length>1,discard:g.pile.at(-1)??null,melds:g.melds.map(m=>({owner:m.owner,cards:[...m.cards]})),turn:g.turn,phase:g.phase,taken:i===g.turn?g.taken:null,rev:t.rev,deadline:t.deadline,winner:g.winner,stalled:g.stalled,history:structuredClone(t.history),source:t.source};}
++export function act(t,id,msg,random=Math.random,now=Date.now()){
++ const g=t.g,p=g.turn;if(done(t)||t.players[p].id!==id||msg.rev!==t.rev)throw Error('Not your current turn.');
++ if(msg.type==='draw'){const c=draw(g,p,msg.source,random);t.source={player:p,source:msg.source,card:msg.source==='pile'?c:null};t.rev++;return;}
++ if(msg.type!=='play'||!Array.isArray(msg.ops)||msg.ops.length>8||!(msg.discard===null||Number.isInteger(msg.discard)))throw Error('Invalid action.');
++ for(const op of msg.ops){if(!op||!['meld','lay'].includes(op.type)||(op.type==='meld'&&(!Array.isArray(op.cards)||op.cards.length>8||!op.cards.every(Number.isInteger)))||(op.type==='lay'&&(!Number.isInteger(op.index)||!Number.isInteger(op.card))))throw Error('Invalid meld action.');}
++ const ops=msg.ops.map(op=>op.type==='meld'?{type:'meld',cards:[...op.cards]}:{type:'lay',index:op.index,card:op.card});apply(g,p,{ops,discard:msg.discard});invariant(g);t.history.unshift({player:p,draw:t.source?.source??null,took:t.source?.card??null,ops:structuredClone(ops),discard:msg.discard});t.history=t.history.slice(0,8);t.source=null;t.rev++;schedule(t,now);
++}
++export function auto(t,random=Math.random,now=Date.now()){
++ if(done(t))return;const p=t.g.turn,player=t.players[p],profile=player.profile??'balanced';
++ if(t.g.phase==='draw')act(t,player.id,{type:'draw',source:decide(observation(t.g,p),profile),rev:t.rev},random,now);
++ const plan=decide(observation(t.g,p),profile);act(t,player.id,{type:'play',ops:plan.ops,discard:plan.discard,rev:t.rev},random,now);
++}
++// Client-only staging uses the same validation as the engine; no private state required.
++export function preview(hand,melds,ops,owner){const h=[...hand],table=melds.map(m=>({owner:m.owner,cards:[...m.cards]}));const remove=c=>{const i=h.indexOf(c);if(i<0)throw Error('Select cards in your hand.');h.splice(i,1);};for(const op of ops){if(op.type==='meld'){if(!valid(op.cards))throw Error('Select a set or run of at least three cards.');op.cards.forEach(remove);table.push({owner,cards:[...op.cards]});}else if(op.type==='lay'){const m=table[op.index];if(!m||!valid([...m.cards,op.card]))throw Error('That card cannot join this meld.');remove(op.card);m.cards.push(op.card);}else throw Error('Invalid action.');}return {hand:h,melds:table};}
+diff --git a/src/games/rummy/rummy.css b/src/games/rummy/rummy.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..81939732c3d379a267fcf61e350a655bde46c297
+--- /dev/null
++++ b/src/games/rummy/rummy.css
+@@ -0,0 +1,2 @@
++.rummy{max-width:1400px;width:100%;margin:auto;display:grid;gap:14px;color:#eeeae0;font-family:var(--font-mono),monospace;--ru-line:#354540;--ru-accent:#dfbd83;--ru-muted:#a5b6b0}.rummy [hidden]{display:none!important}.ru-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.ru-head h1{font-size:clamp(28px,4vw,48px);line-height:1;margin:0;letter-spacing:.04em}.ru-head h1 span,.ru-head a{color:var(--ru-accent)}.ru-head>span,.ru-piles>div>span,.ru-status,.ru-turn span{color:var(--ru-muted);font-size:.85rem}.ru-menu,.ru-lobby,.ru-hand,.ru-center,.ru-history,.ru-rules{border:1px solid var(--ru-line);background:#121b1a;padding:clamp(12px,2vw,22px);border-radius:10px}.ru-menu{width:min(100%,620px);margin:auto;display:grid;gap:14px}.ru-menu label,.ru-lobby label{display:flex;gap:10px;align-items:center;justify-content:space-between}.ru-menu p,.ru-rules p{margin:0;line-height:1.6}.ru-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.rummy button:not(.playing-card),.rummy input,.rummy select{background:#1c2a27;border:1px solid #62726b;color:#f1eee5;padding:9px 12px;border-radius:5px;font:inherit;min-height:44px}.rummy button:not(.playing-card){cursor:pointer}.rummy button:not(.playing-card):disabled{opacity:.42;cursor:default}.rummy button:not(.playing-card):not(:disabled):hover,.rummy button:focus-visible{outline:2px solid var(--ru-accent);outline-offset:2px}.rummy input[data-code]{width:120px;min-width:0}.rummy input[data-name]{min-width:0;width:60%}.ru-board{display:grid;gap:12px}.ru-roster{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.ru-player{border:1px solid var(--ru-line);border-radius:6px;padding:10px 7px;display:grid;gap:4px;overflow-wrap:anywhere;background:#121b1a}.ru-player.is-turn{border-color:var(--ru-accent);box-shadow:inset 0 0 0 1px var(--ru-accent)}.ru-player small{color:var(--ru-muted);font-size:.75rem}.ru-player strong{font-size:.95rem}.ru-turn{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.ru-turn strong{font-size:1.15rem;color:var(--ru-accent)}.ru-table{display:grid;grid-template-columns:minmax(0,3fr) minmax(215px,1fr);gap:12px}.ru-center{min-width:0;display:grid;gap:12px}.ru-piles{display:flex;gap:24px;justify-content:center;text-align:center}.ru-piles>div{display:grid;gap:6px;justify-items:center}.ru-piles .playing-card{--card-w:clamp(58px,9vw,105px)}.ru-piles small{color:var(--ru-muted)}.rummy h2{font-size:.95rem;margin:0;color:var(--ru-muted);letter-spacing:.05em}.ru-melds{display:flex;flex-wrap:wrap;align-items:start;gap:14px;min-height:110px}.ru-meld{display:grid;gap:5px;max-width:100%;min-width:0}.ru-meld>small{color:var(--ru-muted)}.ru-meld-cards{display:flex;flex-wrap:wrap;gap:3px;align-items:center}.ru-meld .playing-card{--card-w:clamp(38px,4.8vw,66px)}.ru-meld button:not(.playing-card){min-height:32px;padding:4px 7px;font-size:.8rem}.ru-meld.is-staged{outline:1px dashed var(--ru-accent);outline-offset:4px}.ru-history{display:grid;gap:10px;align-content:start;min-width:0}.ru-history .playing-card{--card-w:46px}.ru-history [data-last]{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.ru-history [data-last] p{margin:0}.ru-history [data-last]>strong{flex-basis:100%}.ru-history ol{padding-left:1.4em;margin:.5em 0;display:grid;gap:6px;font-size:.8rem;color:var(--ru-muted)}.ru-last-cards{display:flex;gap:4px;flex-wrap:wrap;margin:5px 0}.ru-hand{display:grid;gap:12px}.ru-cards{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;padding-top:8px;min-height:85px}.ru-cards .playing-card{--card-w:clamp(49px,10vw,105px)}.ru-hand p{margin:0;min-height:1.5em;color:var(--ru-muted);line-height:1.4}.ru-hand .ru-actions{justify-content:center}.ru-status{min-height:1.2em;margin:0}.ru-rules summary,.ru-history summary{cursor:pointer}.ru-rules p{margin-top:.6em}
++@media(max-width:760px){.ru-roster{grid-template-columns:repeat(3,minmax(0,1fr))}.ru-table{grid-template-columns:1fr}.ru-history{order:-1;padding:8px;gap:5px}.ru-history [data-last]>strong{flex-basis:auto}.ru-history [data-last]{font-size:.82rem}.ru-history [data-last] p{font-size:.82rem}.ru-history details:not([open]){display:block}.ru-history .playing-card{--card-w:37px}.ru-melds{min-height:75px;gap:12px}.ru-cards{gap:4px}.ru-cards .playing-card{--card-w:clamp(44px,12vw,70px)}.ru-hand{padding:12px 8px}.ru-piles{gap:16px}}
+diff --git a/src/games/rummy/server/room.mjs b/src/games/rummy/server/room.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..70ba1ed920d37fce0d25d1b6b12f47fb371a68cf
+--- /dev/null
++++ b/src/games/rummy/server/room.mjs
+@@ -0,0 +1,7 @@
++import {startTable,view,act,auto,done} from '../core/table.mjs';
++export function initRoom({room,id,token,expires}){return {room,id,token,expires,players:[],host:null,table:null,seats:4};}
++export function joinRoom(r,msg,online,uuid){if(msg.key){const p=r.players.find(p=>p.key===msg.key);if(!p)throw Error('Invalid reconnect key.');return p;}if(r.table&&!done(r.table))throw Error('Match already running.');if(r.players.length>=6)throw Error('Room full.');if(!r.host&&msg.token!==r.token)throw Error('Host must join first.');if(typeof msg.name!=='string'||!msg.name.trim())throw Error('Enter your name.');const p={id:uuid(),key:uuid(),name:msg.name};r.players.push(p);if(!r.host)r.host=p.id;return p;}
++export function transferHost(r,online){if(r.host&&!online.has(r.host)){const next=r.players.find(p=>online.has(p.id));if(next)r.host=next.id;}}
++export function command(r,id,msg,online,random,now){if(!r.players.some(p=>p.id===id))throw Error('Join first.');if(msg.type==='start'){if(id!==r.host)throw Error('Only host can start.');if(r.table&&!done(r.table))throw Error('Match running.');const humans=r.players.filter(p=>online.has(p.id));const seats=msg.seats;if(!Number.isInteger(seats)||seats<2||seats>6||seats<humans.length)throw Error('Choose enough seats (2–6).');r.seats=seats;const rev=r.table?.rev??-1;r.table=startTable(humans,seats,random,now);r.table.rev=rev+1;return;}if(!r.table)throw Error('Start first.');if(now>=r.table.deadline&&!done(r.table))throw Error('Turn expired.');act(r.table,id,msg,random,now);}
++export function roomView(r,id,online){return {type:'state',room:r.room,host:r.host,seats:r.seats,players:r.players.map(p=>({id:p.id,name:p.name,online:online.has(p.id)})),table:r.table?view(r.table,id):null};}
++export function tick(r,now,random){if(r.table&&!done(r.table)&&now>=r.table.deadline){auto(r.table,random,now);return true;}return false;}
+diff --git a/src/games/rummy/server/worker.mjs b/src/games/rummy/server/worker.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..598b09b9bd0bc29fd549db82599447ce28dff0fe
+--- /dev/null
++++ b/src/games/rummy/server/worker.mjs
+@@ -0,0 +1,19 @@
++import {DurableObject} from 'cloudflare:workers';
++import {roomRouter,roomLobbyClass} from '../../shared/server/cloudflare-rooms.mjs';
++import {cleanName} from '../../shared/server/name.mjs';
++import {onlineSockets,replacePlayerSocket,countMessage} from '../../shared/server/connections.mjs';
++import {initRoom,joinRoom,transferHost,command,roomView,tick} from './room.mjs';
++export default roomRouter('/rummy');
++export class RummyLobby extends roomLobbyClass(DurableObject,'rummy'){}
++const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
++export class RummyRoom extends DurableObject{
++ online(){return onlineSockets(this.ctx.getWebSockets());}
++ ids(){return new Set(this.online().map(ws=>ws.deserializeAttachment().id));}
++ async save(r){await this.ctx.storage.put('room',r);await this.ctx.storage.setAlarm(Math.min(r.expires,r.table?.deadline||r.expires));}
++ broadcast(r){const online=this.ids();for(const ws of this.online()){try{ws.send(JSON.stringify(roomView(r,ws.deserializeAttachment().id,online)));}catch{ /* socket closed */ }}}
++ async fetch(req){const path=new URL(req.url).pathname;if(path==='/init'&&req.method==='POST')return this.ctx.blockConcurrencyWhile(async()=>{if(await this.ctx.storage.get('room'))return new Response('Already initialized',{status:409});await this.save(initRoom(await req.json()));return new Response(null,{status:204});});const r=await this.ctx.storage.get('room');if(!r||r.expires<=Date.now())return new Response('Room expired',{status:410});if(path!=='/socket'||req.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Not found',{status:404});if(this.ctx.getWebSockets().filter(s=>s.readyState===1).length>=12)return new Response('Room full',{status:429});const [client,server]=Object.values(new WebSocketPair());this.ctx.acceptWebSocket(server);server.serializeAttachment({at:Date.now(),count:0});return new Response(null,{status:101,webSocket:client});}
++ async webSocketMessage(ws,raw){return this.ctx.blockConcurrencyWhile(async()=>{try{const now=Date.now(),peer=countMessage(ws,raw,16,now);if(!peer)return ws.close(1008,'Input limit');const msg=JSON.parse(raw),r=await this.ctx.storage.get('room');if(!r||r.expires<=now)return ws.close(1001,'Room expired');if(!peer.id){if(msg.type!=='join')throw Error('Join first.');const p=joinRoom(r,{...msg,name:cleanName(msg.name)},this.ids(),()=>crypto.randomUUID());replacePlayerSocket(this.online(),ws,p.id);peer.id=p.id;ws.serializeAttachment(peer);transferHost(r,this.ids());await this.save(r);ws.send(JSON.stringify({type:'identity',you:p.id,key:p.key}));}else if(msg.type==='leave'){if(r.table&&!r.table.g.stalled&&r.table.g.winner===null)throw Error('Match running; disconnect to leave, AI handles timeouts.');r.players=r.players.filter(p=>p.id!==peer.id);if(r.host===peer.id){r.host=r.players[0]?.id??null;if(!r.host)r.token=crypto.randomUUID();}ws.close(1000,'Left room');await this.save(r);}else{command(r,peer.id,msg,this.ids(),random,now);await this.save(r);}this.broadcast(r);}catch(e){if(ws.readyState===1)ws.send(JSON.stringify({type:'error',error:e.message}));}});}
++ async webSocketClose(ws){try{ws.close();}catch{}await this.ctx.blockConcurrencyWhile(async()=>{const r=await this.ctx.storage.get('room');if(!r)return;transferHost(r,this.ids());await this.save(r);this.broadcast(r);});}
++ async webSocketError(ws){try{ws.close(1011,'Socket error');}catch{}}
++ async alarm(){return this.ctx.blockConcurrencyWhile(async()=>{const r=await this.ctx.storage.get('room');if(!r)return;const now=Date.now();if(now>=r.expires){for(const ws of this.ctx.getWebSockets())try{ws.close(1001,'Room expired');}catch{}await this.ctx.storage.deleteAll();return;}try{tick(r,now,random);}catch(e){console.error('Rummy timeout:',e);if(r.table){r.table.g.stalled=true;r.table.deadline=0;}}await this.save(r);this.broadcast(r);});}
++}
+diff --git a/src/games/rummy/tests/ai.test.mjs b/src/games/rummy/tests/ai.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..58ed0b3c12ed850ce1cc8a6cc3d5543999ebc3e6
+--- /dev/null
++++ b/src/games/rummy/tests/ai.test.mjs
+@@ -0,0 +1,22 @@
++import test from 'node:test';import assert from 'node:assert/strict';
++import {create,observation,draw,apply,invariant,rng,valid,DECK} from '../core/engine.mjs';import {exact,plans,sample,choose,baseline} from '../ai/legacy.mjs';
++test('sets/runs, ace low, invalid wrap and duplicate',()=>{assert(valid([0,1,2]));assert(valid([6,19,32,45]));assert(!valid([11,12,0]));assert(!valid([1,1,1]));assert(!valid([0,14,28]));});
++test('overlapping melds require exact disjoint packing',()=>{assert.equal(exact([4,5,6,19,32,7,38]),4);assert.equal(exact([0,1,2,19,32,45,50]),6);});
++test('all supported seats deal correct number of cards',()=>{for(let n=2;n<=6;n++){const g=create(n,rng(n));assert(g.hands.every(h=>h.length===(n<=4?7:6)));invariant(g);}});
++test('a legal plan can extend a public run from either end',()=>{const p=plans([2,6,50],[{cards:[3,4,5]}]);assert(p.some(x=>x.ops.length===2&&x.discard===50&&!x.left.length));});
++test('cannot return picked discard; invalid action does not mutate state',()=>{const g=create(4,rng(14));const c=draw(g,0,'pile',rng(2));const before=JSON.stringify(g);assert.throws(()=>apply(g,0,{ops:[],discard:c}));assert.equal(JSON.stringify(g),before);assert(plans(g.hands[0],g.melds,c).every(p=>p.discard!==c));});
++test('observer has no hidden hands or actual stock order; samples preserve known cards and counts',()=>{const g=create(6,rng(4));const picked=draw(g,0,'pile',rng(9));apply(g,0,{ops:[],discard:g.hands[0].find(c=>c!==picked)});const o=observation(g,1);assert(!('hands' in o));assert.equal(typeof o.stock,'number');for(const w of sample(o,rng(8),20)){assert(w.hands[0].includes(picked));assert.equal(w.hands[0].length,o.counts[0]);const cards=[...o.hand,...o.pile,...o.melds.flatMap(m=>m.cards),...w.hands.flat(),...w.stock];assert.equal(cards.length,52);assert.equal(new Set(cards).size,52);}});
++test('all personalities take certain immediate victory',()=>{const o={me:0,hand:[0,1,2],counts:[3,1],stock:44,pile:[40],melds:[],known:[[],[]],turn:0,phase:'play',taken:null,moves:0};for(const s of ['aggressor','defender','balanced']){const p=choose(o,s,rng(3));assert.equal(p.left.length,0);assert.equal(p.discard,null);}});
++test('stock recycle preserves top discard and card conservation',()=>{const g={hands:[[0,1],[2]],stock:[],pile:DECK.slice(3),melds:[],known:[[],[]],turn:0,phase:'draw',taken:null,winner:null,moves:0,recycles:0,stalled:false};draw(g,0,'stock',rng(7));assert.deepEqual(g.pile,[51]);assert.equal(g.recycles,1);invariant(g);});
++test('deterministic seed and decisions',()=>{const a=create(4,rng(99)),b=create(4,rng(99));assert.deepEqual(a,b);assert.deepEqual(choose(observation(a,0),'balanced',rng(3)),choose(observation(b,0),'balanced',rng(3)));});
++import {choose as improved,personality,fastPlay} from '../ai/ai.mjs';
++import {allMelds} from '../ai/legacy.mjs';
++test('optimized meld enumeration equals exhaustive oracle',()=>{for(let n=0;n<300;n++){const g=create(4,rng(n));const h=[...g.hands[0],g.stock[0]];const expected=[];for(let m=1;m<(1<<h.length);m++)if(valid(h.filter((_,i)=>m&(1<<i))))expected.push(m);assert.deepEqual(allMelds(h).map(m=>m.mask),expected);}});
++test('new personalities are reproducible and jitter bounded',()=>{for(const style of ['aggressor','defender','balanced'])assert.deepEqual(personality(rng(42),style),personality(rng(42),style));});
++test('new search always takes a guaranteed win and leaves observation unchanged',()=>{const o={me:0,hand:[0,1,2],counts:[3,1],stock:47,pile:[40],melds:[],known:[[],[]],turn:0,phase:'play',taken:null,moves:0};const before=JSON.stringify(o);for(const s of ['aggressor','defender','balanced']){const p=improved(o,s,rng(3));assert.equal(p.left.length,0);}assert.equal(JSON.stringify(o),before);});
++test('sampled rollout is deterministic, legal and non-mutating on 2–6 seats',()=>{for(let n=2;n<=6;n++){const g=create(n,rng(399+n)),r=rng(2);draw(g,0,'stock',r);const o=observation(g,0),before=JSON.stringify(o);const opts={samples:2,beam:2,cycles:1};const p=improved(o,'balanced',rng(7),opts);assert.deepEqual(p,improved(o,'balanced',rng(7),opts));assert.equal(JSON.stringify(o),before);apply(g,0,p);invariant(g);}});
++import {decide,PROFILES} from '../ai/ai.mjs';
++import {riskModel,completionCount} from '../ai/features.mjs';
++test('all personality weights lie within ten percent of base',()=>{for(const style of Object.keys(PROFILES))for(let i=0;i<30;i++){const p=personality(rng(i),style);for(const [k,v] of Object.entries(PROFILES[style]))assert(p[k]>=.9*v&&p[k]<=1.1*v);}});
++test('risk recognizes publicly known pair and impossible pair',()=>{const o={me:0,hand:[3,6,20],counts:[3,2],stock:45,pile:[51],melds:[],known:[[],[4,5]],turn:0,phase:'play',taken:null,moves:0};assert.equal(riskModel(o)[3],1);assert.equal(riskModel(o)[6],1);assert.equal(completionCount([4,5],[3,6,20]),2);});
++test('runtime bot plays complete legal games on every supported table size',()=>{for(let n=2;n<=6;n++){for(let seed=0;seed<5;seed++){const r=rng(55000+seed+n*100),g=create(n,r),profiles=Array.from({length:n},(_,i)=>personality(rng(seed*19+i)));while(g.winner===null&&!g.stalled){const i=g.turn,o=observation(g,i);draw(g,i,decide(o,profiles[i]),r);const before=JSON.stringify(g),obs=observation(g,i),p=decide(obs,profiles[i]);assert.equal(JSON.stringify(g),before);apply(g,i,p);invariant(g);}assert(g.winner!==null||g.stalled);}}});
+diff --git a/src/games/rummy/tests/room.test.mjs b/src/games/rummy/tests/room.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..f2016397255b92cd57d16e8b866010eb41933f97
+--- /dev/null
++++ b/src/games/rummy/tests/room.test.mjs
+@@ -0,0 +1,13 @@
++import test from 'node:test';import assert from 'node:assert/strict';
++import {rng,invariant,observation} from '../core/engine.mjs';
++import {startTable,view,act,auto,done,preview,TURN_MS} from '../core/table.mjs';
++import {initRoom,joinRoom,transferHost,command,roomView,tick} from '../server/room.mjs';
++import {decide} from '../ai/ai.mjs';
++const setup=()=>{let n=0;const uuid=()=>`id-${++n}`,r=initRoom({room:'123456',id:'r',token:'secret',expires:3600000});const a=joinRoom(r,{name:'Alice',token:'secret'},new Set(),uuid),b=joinRoom(r,{name:'Bob'},new Set([a.id]),uuid);return {r,a,b,uuid,online:new Set([a.id,b.id])};};
++test('host capability, reconnect key, start only host, fill seats randomly',()=>{const {r,a,b,uuid,online}=setup();assert.throws(()=>joinRoom(r,{name:'x',key:'wrong'},online,uuid));assert.equal(joinRoom(r,{key:a.key},online,uuid),a);assert.throws(()=>command(r,b.id,{type:'start',seats:6},online,rng(1),0));command(r,a.id,{type:'start',seats:6},online,rng(1),0);assert.equal(r.table.players.filter(p=>p.bot).length,4);assert.throws(()=>joinRoom(r,{name:'late'},online,uuid));assert(r.table.players.filter(p=>p.bot).every(p=>p.profile.style));});
++test('projection contains only viewer hand; no deck, keys, profiles or tokens',()=>{const {r,a,b,online}=setup();command(r,a.id,{type:'start',seats:6},online,rng(2),0);const av=roomView(r,a.id,online),bv=roomView(r,b.id,online);assert.deepEqual(av.table.hand,r.table.g.hands[av.table.you]);assert.deepEqual(bv.table.hand,r.table.g.hands[bv.table.you]);assert(!av.table.hand.some(c=>bv.table.hand.includes(c)));for(const k of ['hands','g','profile','token','key'])assert(!JSON.stringify(av).includes('"'+k+'"'));assert.equal(typeof av.table.stock,'number');assert.deepEqual(view(r.table,'spectator').hand,[]);});
++test('stale draw, forged actor, invalid discard rejected without state change',()=>{const t=startTable([{id:'a',name:'A'},{id:'b',name:'B'}],2,rng(3),0),id=t.players[t.g.turn].id,other=t.players.find(p=>p.id!==id).id;assert.throws(()=>act(t,other,{type:'draw',source:'stock',rev:0},rng(1),0));act(t,id,{type:'draw',source:'stock',rev:0},rng(2),0);const s=JSON.stringify(t);assert.throws(()=>act(t,id,{type:'draw',source:'stock',rev:0},rng(2),0));assert.throws(()=>act(t,id,{type:'play',rev:1,ops:[],discard:99},rng(2),0));assert.equal(JSON.stringify(t),s);});
++test('public history reports taken/discarded cards but never stock draw',()=>{const t=startTable([{id:'a',name:'A'}],2,rng(4),0),id=t.players[t.g.turn].id;act(t,id,{type:'draw',source:'stock',rev:0},rng(3),0);assert.equal(view(t,'a').source.card,null);const plan=decide(observation(t.g,t.g.turn),'balanced');act(t,id,{type:'play',rev:1,ops:plan.ops,discard:plan.discard},rng(3),0);assert.equal(t.history[0].took,null);assert.equal(t.history[0].discard,plan.discard);invariant(t.g);});
++test('timeout after draw completes turn without drawing twice; host transfer',()=>{const {r,a,b,online}=setup();command(r,a.id,{type:'start',seats:2},online,rng(5),100);const t=r.table,id=t.players[t.g.turn].id;command(r,id,{type:'draw',source:'stock',rev:0},online,rng(5),101);const stock=t.g.stock.length;assert(!tick(r,1000,rng(5)));assert(tick(r,100+TURN_MS,rng(5)));assert.equal(t.g.stock.length,stock);assert.equal(t.rev,2);transferHost(r,new Set([b.id]));assert.equal(r.host,b.id);invariant(t.g);});
++test('staged meld preview is immutable, invalid layoff rejected',()=>{const h=[0,1,2,3,45],table=[],ops=[{type:'meld',cards:[0,1,2]},{type:'lay',index:0,card:3}];assert.deepEqual(preview(h,table,ops,0),{hand:[45],melds:[{owner:0,cards:[0,1,2,3]}]});assert.equal(h.length,5);assert.throws(()=>preview(h,table,[...ops,{type:'lay',index:0,card:45}],0));});
++test('full six-seat hybrid simulation through room deadline path',()=>{for(let seed=0;seed<12;seed++){const {r,a,online}=setup(),random=rng(seed+100);command(r,a.id,{type:'start',seats:6},online,random,0);while(!done(r.table)){assert(tick(r,r.table.deadline,random));invariant(r.table.g);}const rev=r.table.rev;command(r,a.id,{type:'start',seats:6},online,random,0);assert.equal(r.table.rev,rev+1);}});
+diff --git a/src/games/shared/cards/cards.css b/src/games/shared/cards/cards.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..a56ddab375662a064749a4b5d1b94237cb175777
+--- /dev/null
++++ b/src/games/shared/cards/cards.css
+@@ -0,0 +1,4 @@
++.playing-card{--card-w:clamp(44px,7.5vw,100px);width:var(--card-w);aspect-ratio:5/7;display:inline-flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:0;background:#f4f2eb;color:#1f2423;border:2px solid transparent;border-radius:6px;font-family:system-ui,sans-serif;line-height:1;box-shadow:0 3px 8px #0005;padding:0;box-sizing:border-box;vertical-align:middle;}
++.playing-card-red{color:#a52d35}.playing-card-rank{font-size:calc(var(--card-w)*.43);font-weight:650;font-variant-numeric:tabular-nums}.playing-card-suit{font-size:calc(var(--card-w)*.48)}.playing-card-back{color:#b6c6bf;background:#243532;border-color:#61736c;font-size:calc(var(--card-w)*.5)}
++button.playing-card{cursor:pointer;transition:transform .15s,border-color .15s}button.playing-card:disabled{cursor:default}button.playing-card:not(:disabled):hover,button.playing-card:focus-visible{border-color:#6da78a}button.playing-card[aria-pressed=true]{transform:translateY(-7px);border-color:#deb96f;box-shadow:0 0 0 2px #deb96f}
++@media(prefers-reduced-motion:reduce){button.playing-card{transition:none}}
+diff --git a/src/games/shared/cards/render.mjs b/src/games/shared/cards/render.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..00532c33d148d911550ee012fbcbb53a98550e6a
+--- /dev/null
++++ b/src/games/shared/cards/render.mjs
+@@ -0,0 +1,5 @@
++export const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
++export const SUITS=['♠','♥','♣','♦'];
++const NAMES=['spades','hearts','clubs','diamonds'];
++export function label(c){return c==null?'Face-down card':`${RANKS[c%13]} of ${NAMES[Math.floor(c/13)]}`;}
++export function card(c,{button=false,selected=false,disabled=false,onClick}={}){const e=document.createElement(button?'button':'span');e.className='playing-card';e.setAttribute('aria-label',label(c));if(button){e.type='button';e.disabled=disabled;e.setAttribute('aria-pressed',String(selected));if(onClick)e.addEventListener('click',onClick);}else e.setAttribute('role','img');if(c==null){e.classList.add('playing-card-back');const s=document.createElement('span');s.textContent='◇';s.setAttribute('aria-hidden','true');e.append(s);return e;}const suit=Math.floor(c/13);if(suit%2)e.classList.add('playing-card-red');for(const [cls,text] of [['rank',RANKS[c%13]],['suit',SUITS[suit]]]){const s=document.createElement('span');s.className=`playing-card-${cls}`;s.textContent=text;s.setAttribute('aria-hidden','true');e.append(s);}return e;}
+diff --git a/src/games/shared/tests/multiplayer.test.mjs b/src/games/shared/tests/multiplayer.test.mjs
+index d797b32fffee156b73a00f4f1800b2c5ebf4f14a..29cebd4458d77bbf67c109ee324f68be4fd5fa4d 100644
+--- a/src/games/shared/tests/multiplayer.test.mjs
++++ b/src/games/shared/tests/multiplayer.test.mjs
+@@ -66,7 +66,7 @@ test('public roster does not expose private fields or mutate players', () => {
+ 
+ test('room URLs preserve game routes and local development', () => {
+   assert.equal(roomSocketURL('https://example.com', '001234').href, 'wss://example.com/rooms/001234');
+-  for (const game of ['mines', 'six', 'tank', 'blackjack']) {
++  for (const game of ['six', 'rummy']) {
+     assert.equal(roomSocketURL('http://localhost:8787/', '001234', game).href, `ws://localhost:8787/${game}/rooms/001234`);
+     assert.equal(roomSocketURL('https://example.com/api', '001234', game).href, `wss://example.com/api/${game}/rooms/001234`);
+   }
+diff --git a/src/pages/games/index.astro b/src/pages/games/index.astro
+index e74e9d178761513f65aa0998c410b526a5f3928b..4ba6c24951fce10b3d777a3df7a95e0f129157f3 100644
+--- a/src/pages/games/index.astro
++++ b/src/pages/games/index.astro
+@@ -1,14 +1,12 @@
+ ---
+ import SystemPageLayout from "../../layouts/SystemPageLayout.astro";
+ 
+-const games = ([
+-  { title: "BLACKJACK", href: "/games/blackjack/", type: "CARD GAME", draft: true },
++const games = [
++  { title: "RUMMY", href: "/games/rummy/", type: "CARD GAME" },
+   { title: "SIX", href: "/games/six/", type: "DICE SURVIVAL" },
+-  { title: "MINES", href: "/games/mines/", type: "PUZZLE" },
+   { title: "TANGLE", href: "/games/tangle/", type: "PUZZLE" },
+   { title: "NUMBER", href: "/games/number/", type: "PARTY" },
+-  { title: "TANK", href: "/games/tank/", type: "ARCADE CO-OP" },
+-] as const).filter((game) => import.meta.env.DEV || !("draft" in game && game.draft));
++] as const;
+ ---
+ <SystemPageLayout
+   title="Games"
+diff --git a/src/pages/games/rummy.astro b/src/pages/games/rummy.astro
+new file mode 100644
+index 0000000000000000000000000000000000000000..86bf0c84f013b4a716078ff4a3f6445d9093357c
+--- /dev/null
++++ b/src/pages/games/rummy.astro
+@@ -0,0 +1,9 @@
++---
++import GameLayout from '../../layouts/GameLayout.astro';
++import RummyGame from '../../games/rummy/Game.astro';
++---
++<GameLayout title="Rummy" description="Draw, meld and discard. Play with friends and intelligent computer opponents at a table of up to six."><RummyGame /></GameLayout>
++<script>
++  import {mountRummy} from '../../games/rummy/client/main.mjs';
++  mountRummy();
++</script>
+diff --git a/tsconfig.json b/tsconfig.json
+index bcbf8b50906a72a17cb6578418123daad8ad375d..30486a0cf659a617e2939019c18f23d97d104603 100644
+--- a/tsconfig.json
++++ b/tsconfig.json
+@@ -1,3 +1,8 @@
+ {
+-  "extends": "astro/tsconfigs/strict"
++  "extends": "astro/tsconfigs/strict",
++  "exclude": [
++    "node_modules",
++    "dist",
++    "archived"
++  ]
+ }

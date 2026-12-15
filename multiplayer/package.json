@@ -5,16 +5,9 @@
   "scripts": {
     "dev": "npm run dev:number --",
     "dev:number": "wrangler dev --config wrangler.number.jsonc",
-    "dev:mines": "wrangler dev --config wrangler.mines.jsonc",
-    "deploy:mines": "wrangler deploy --config wrangler.mines.jsonc",
-    "check:mines": "node --test ../src/games/mines/tests/mines*.test.mjs && wrangler deploy --config wrangler.mines.jsonc --dry-run",
     "dev:six": "wrangler dev --config wrangler.six.jsonc",
     "deploy:six": "wrangler deploy --config wrangler.six.jsonc",
     "check:six": "node --test ../src/games/six/tests/*.test.mjs && wrangler deploy --config wrangler.six.jsonc --dry-run",
-    "smoke:tank": "node scripts/tank-smoke.mjs",
-    "dev:tank": "wrangler dev --config wrangler.tank.jsonc",
-    "deploy:tank": "wrangler deploy --config wrangler.tank.jsonc",
-    "check:tank": "node --test ../src/games/tank/tests/*.test.mjs && wrangler deploy --config wrangler.tank.jsonc --dry-run",
     "deploy": "npm run deploy:number --",
     "deploy:number": "wrangler deploy --config wrangler.number.jsonc",
     "check": "npm run check:number",
@@ -23,9 +16,9 @@
     "test:integration": "node --test ../src/games/number/tests/integration.test.mjs",
     "start": "node src/node-server.mjs",
     "test:node": "NUMBER_TEST_BACKEND=node node --test ../src/games/number/tests/integration.test.mjs ../src/games/number/tests/node.test.mjs",
-    "check:unfold": "node --test ../src/games/unfold/tests/*.mjs",
-    "deploy:unfold": "wrangler deploy --config wrangler.unfold.jsonc",
-    "dev:unfold": "wrangler dev --config wrangler.unfold.jsonc"
+    "dev:rummy": "wrangler dev --config wrangler.rummy.jsonc",
+    "deploy:rummy": "wrangler deploy --config wrangler.rummy.jsonc",
+    "check:rummy": "node --test ../src/games/rummy/tests/*.test.mjs && wrangler deploy --config wrangler.rummy.jsonc --dry-run"
   },
   "devDependencies": {
     "wrangler": "^4.156.0"

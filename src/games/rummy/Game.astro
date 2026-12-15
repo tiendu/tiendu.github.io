@@ -1,0 +1,25 @@
+---
+import '../shared/cards/cards.css';
+import './rummy.css';
+---
+<main class="rummy" data-rummy data-backend={import.meta.env.PUBLIC_RUMMY_BACKEND_URL || ''}>
+  <header class="ru-head"><a href="/games/">← GAMES</a><h1>RUMMY<span>.</span></h1><span>2–6 PLAYERS</span></header>
+  <section class="ru-menu" data-menu>
+    <p>Draw a card. Make sets or runs. Get rid of every card to win.</p>
+    <label>YOUR NAME <input data-name maxlength="16" value="Player" autocomplete="nickname" /></label>
+    <label>TABLE SIZE <select data-seats><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
+    <p>Empty seats are filled with computer players automatically.</p>
+    <button type="button" data-solo>PLAY LOCAL</button>
+    <div class="ru-actions"><button type="button" data-create>CREATE ROOM</button><input data-code maxlength="6" inputmode="numeric" aria-label="Room code" placeholder="6-digit code" /><button type="button" data-join>JOIN</button></div>
+  </section>
+  <section class="ru-lobby" data-lobby hidden><div class="ru-actions"><strong data-room></strong><button type="button" data-invite>COPY INVITE</button><button type="button" data-back>LEAVE</button></div><p data-roster></p><label data-room-settings>TABLE SIZE <select data-room-seats><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label><button type="button" data-start>START GAME</button></section>
+  <p class="ru-status" data-status role="status" aria-live="polite"></p>
+  <section class="ru-board" data-board hidden>
+    <div class="ru-roster" data-players></div>
+    <div class="ru-turn"><strong data-turn></strong><span data-clock></span><span data-round-state></span></div>
+    <div class="ru-table"><div class="ru-center"><div class="ru-piles"><div><span>DRAW PILE</span><div data-stock></div><small data-stock-count></small></div><div><span>DISCARD</span><div data-discard></div><small>Top card</small></div></div><h2>PUBLIC MELDS</h2><div class="ru-melds" data-melds></div></div><aside class="ru-history"><h2>LAST MOVE</h2><div data-last></div><details open><summary>RECENT MOVES</summary><ol data-history></ol></details></aside></div>
+    <section class="ru-hand"><div class="ru-turn"><h2>YOUR HAND</h2><button type="button" data-sort>SORT: RANK</button></div><div class="ru-cards" data-hand></div><p data-hint></p><div class="ru-actions"><button type="button" data-meld>MELD</button><button type="button" data-discard-action>DISCARD</button><button type="button" data-undo>UNDO</button><button type="button" data-finish hidden>FINISH</button></div></section>
+    <div class="ru-actions"><button type="button" data-replay hidden>PLAY AGAIN</button><button type="button" data-exit>LEAVE TABLE</button></div>
+  </section>
+  <details class="ru-rules"><summary>HOW TO PLAY</summary><p>Draw from the stock or take the top discard. Select 3 or 4 cards of the same rank, or 3+ consecutive cards of the same suit (Ace low), then press Meld. To add a card to an existing meld, select it and tap the target meld. You can stage several melds; Undo reverses the last one. Discard one card to commit the turn. If your hand is empty, press Finish instead. You cannot immediately discard the same card taken from the discard pile. First to empty their hand wins. At 240 turns the match is a draw. Online turns have 30 seconds; the computer completes a timed-out turn.</p></details>
+</main>

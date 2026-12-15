@@ -1,0 +1,46 @@
+name: RUMMY multiplayer backend
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['multiplayer/wrangler.rummy.jsonc', 'multiplayer/src/rummy-worker.mjs', 'multiplayer/package.json', 'multiplayer/package-lock.json', 'src/games/rummy/**', 'src/games/shared/server/**', '.github/workflows/rummy-worker.yml']
+  pull_request:
+    paths: ['multiplayer/wrangler.rummy.jsonc', 'multiplayer/src/rummy-worker.mjs', 'multiplayer/package.json', 'multiplayer/package-lock.json', 'src/games/rummy/**', 'src/games/shared/server/**', '.github/workflows/rummy-worker.yml']
+permissions:
+  contents: read
+concurrency:
+  group: rummy-worker-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: multiplayer/package-lock.json
+      - run: npm ci
+        working-directory: multiplayer
+      - run: npm run check:rummy
+        working-directory: multiplayer
+  deploy:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.RUMMY_BACKEND == 'cloudflare'
+    runs-on: ubuntu-latest
+    environment: cloudflare-rummy
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: multiplayer/package-lock.json
+      - run: npm ci
+        working-directory: multiplayer
+      - run: npm run deploy:rummy
+        working-directory: multiplayer

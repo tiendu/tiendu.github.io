@@ -66,7 +66,7 @@ test('public roster does not expose private fields or mutate players', () => {
 
 test('room URLs preserve game routes and local development', () => {
   assert.equal(roomSocketURL('https://example.com', '001234').href, 'wss://example.com/rooms/001234');
-  for (const game of ['mines', 'six', 'tank', 'blackjack']) {
+  for (const game of ['six', 'rummy']) {
     assert.equal(roomSocketURL('http://localhost:8787/', '001234', game).href, `ws://localhost:8787/${game}/rooms/001234`);
     assert.equal(roomSocketURL('https://example.com/api', '001234', game).href, `wss://example.com/api/${game}/rooms/001234`);
   }

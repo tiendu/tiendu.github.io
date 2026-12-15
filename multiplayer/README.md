@@ -1,5 +1,8 @@
 # Number: 2–20 players online
 
+Rummy uses a separate Worker with shared admission and transport helpers.
+See [`docs/RUMMY.md`](../docs/RUMMY.md) for its rules, local setup and deployment.
+
 The frontend stays on GitHub Pages. Choose either backend:
 
 | Backend | Hosting | Persistence |
