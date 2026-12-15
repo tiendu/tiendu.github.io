@@ -1,211 +1,227 @@
-/* Rummy is a single viewport table. Only crowded melds and dialogs scroll. */
-.game-page:has(.rummy) {
-  background:#101715;
-  padding:0;
-  min-height:100svh;
-}
+/* Graphite: abstract tiles, one playing surface, no simulated casino furniture. */
+.game-page.ru-game-page { padding: 0; background: #141518; }
+body.ru-table-open, body.ru-table-open > .page-content,
+body.ru-table-open .game-page.ru-game-page { min-height: 0; }
 .rummy {
-  --ru-bg:#101715; --ru-surface:#1a2421; --ru-line:#34443d;
-  --ru-ink:#f2f0e7; --ru-muted:#a4b6ac; --ru-accent:#cbe7a8; --ru-good:#a9d4b4;
-  --ru-gap:clamp(6px,1.2vh,12px);
-  width:min(100%,1080px); margin:0 auto; padding:12px clamp(8px,2vw,24px);
-  padding-bottom:max(10px,env(safe-area-inset-bottom));
-  color:var(--ru-ink); font-family:var(--font-ui,system-ui),sans-serif; line-height:1.3;
-  display:grid; gap:var(--ru-gap); align-content:start; min-width:0;
+  --ru-bg: #141518;
+  --ru-surface: #202126;
+  --ru-tile: #2a2c33;
+  --ru-line: #3b3d46;
+  --ru-ink: #f4f4f6;
+  --ru-muted: #b4b6c2;
+  --ru-accent: #b2b5ff;
+  --ru-good: #a6d8b6;
+  --ru-red: #ffa2ae;
+  --ru-gap: 8px;
+  width: 100%; max-width: 960px; margin: 0 auto;
+  padding: 12px 16px;
+  color: var(--ru-ink); background: var(--ru-bg);
+  font-family: var(--font-ui, system-ui), sans-serif; line-height: 1.3;
+  display: flex; flex-direction: column; gap: var(--ru-gap); min-width: 0;
+  color-scheme: dark;
 }
-.rummy:has([data-board]:not([hidden])) {
-  height:100vh; height:100dvh; min-height:0;
-  grid-template-rows:auto auto minmax(0,1fr);
+.rummy.is-playing { height: 100vh; height: var(--ru-viewport-height, 100vh); min-height: 0; }
+.rummy.is-playing > .ru-head, .rummy.is-playing > .ru-status { flex: none; }
+.rummy.is-playing > .ru-board { flex: 1 1 0; min-height: 0; }
+.rummy [hidden] { display: none !important; }
+.rummy h1, .rummy h2, .rummy h3, .rummy p { margin: 0; }
+.rummy h2 { font-size: 13px; font-weight: 650; color: var(--ru-muted); }
+.ru-muted, .ru-eyebrow { font-size: 13px; color: var(--ru-muted); }
+.ru-head, .ru-brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ru-head { justify-content: space-between; min-height: 44px; }
+.ru-brand { flex: 1; }
+.ru-brand a { color: var(--ru-muted); text-decoration: none; width: 32px; height: 44px; display: grid; place-items: center; font-size: 21px; flex: none; }
+.ru-brand h1 { font-size: 27px; font-weight: 750; letter-spacing: -.065em; line-height: 1; }
+.ru-brand h1 span { color: var(--ru-accent); }
+.ru-brand [data-mode-label] { font-size: 12px; color: var(--ru-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ru-tools { position: relative; z-index: 5; flex: none; }
+.ru-tools > summary { list-style: none; cursor: pointer; width: 44px; height: 44px; display: grid; place-items: center; color: var(--ru-ink); font-size: 17px; letter-spacing: 2px; border-radius: 10px; background: var(--ru-surface); }
+.ru-tools > summary::-webkit-details-marker { display: none; }
+.ru-tools:not([open]) .ru-nav { display: none; }
+.ru-nav { position: absolute; right: 0; top: 48px; width: 156px; padding: 5px; background: var(--ru-surface); border: 1px solid var(--ru-line); border-radius: 12px; display: grid; gap: 2px; }
+.ru-nav button { text-align: left; width: 100%; }
+.rummy button:not(.playing-card), .rummy input, .rummy select {
+  min-width: 0; min-height: 44px; padding: 8px 12px;
+  border: 1px solid var(--ru-line); border-radius: 10px;
+  background: var(--ru-tile); color: var(--ru-ink); font: inherit; font-size: 14px; font-weight: 600;
 }
-/* Keep menu/lobby naturally scrollable when the keyboard is open. */
-.rummy [hidden]{display:none!important}
-.rummy h1,.rummy h2,.rummy h3,.rummy p{margin:0}
-.rummy h2{font-size:.82rem;font-weight:650;color:var(--ru-muted)}
-.ru-muted,.ru-eyebrow{color:var(--ru-muted);font-size:.8rem}
-.ru-head,.ru-brand,.ru-nav{display:flex;align-items:center;gap:8px;min-width:0}
-.ru-head{justify-content:space-between;min-height:44px}
-.ru-brand{flex:1;overflow:hidden}
-.ru-brand a{display:grid;place-items:center;flex:none;width:32px;height:44px;text-decoration:none;color:var(--ru-muted);font-size:1.35rem}
-.ru-head h1{font-size:clamp(22px,2.5vw,30px);letter-spacing:-.065em;line-height:1;white-space:nowrap}
-.ru-head h1 span{color:var(--ru-accent)}
-.ru-head [data-mode-label]{color:var(--ru-muted);font-size:.72rem;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-transform:capitalize}
-.ru-nav{gap:2px;flex:none}
-.rummy button:not(.playing-card),.rummy input,.rummy select{
-  min-width:0;min-height:44px;border:1px solid var(--ru-line);border-radius:9px;
-  background:#25332d;color:var(--ru-ink);padding:7px 12px;font:inherit;font-size:.88rem;font-weight:600;
+.rummy button { cursor: pointer; touch-action: manipulation; }
+.rummy button:disabled { cursor: default; }
+.rummy button:not(.playing-card):disabled { opacity: .5; }
+.rummy button.ru-primary { background: var(--ru-accent); border-color: var(--ru-accent); color: #171824; font-weight: 750; }
+.rummy button.ru-quiet { background: transparent; border-color: transparent; color: var(--ru-muted); }
+.rummy :focus-visible { outline: 2px solid var(--ru-accent); outline-offset: 2px; }
+.ru-menu, .ru-lobby { width: 100%; max-width: 420px; margin: 24px auto; display: grid; gap: 12px; padding: 20px; background: var(--ru-surface); border-radius: 18px; }
+.ru-welcome { display: grid; gap: 6px; margin-bottom: 8px; }
+.ru-welcome h2 { font-size: 28px; letter-spacing: -.045em; color: var(--ru-ink); }
+.ru-welcome p { color: var(--ru-muted); font-size: 14px; }
+.ru-fields, .ru-join { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+.ru-menu label, .ru-lobby label { display: grid; gap: 5px; font-size: 13px; color: var(--ru-muted); }
+.ru-menu input, .ru-menu select, .ru-lobby select { font-size: 16px; }
+.ru-divider { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--ru-muted); }
+.ru-divider:before, .ru-divider:after { content: ''; height: 1px; background: var(--ru-line); flex: 1; }
+.ru-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.ru-room-code { font-size: 26px; color: var(--ru-accent); }
+.ru-lobby-roster { display: grid; gap: 4px; }
+.ru-lobby-seat { display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid var(--ru-line); }
+.ru-lobby-seat small { color: var(--ru-muted); }
+.ru-status { font-size: 12px; color: var(--ru-accent); overflow-wrap: anywhere; max-height: 3em; overflow: auto; }
+.ru-status:empty { display: none; }
+.ru-board { display: grid; grid-template-rows: auto auto auto minmax(0,1fr) auto; gap: var(--ru-gap); min-width: 0; min-height: 0; }
+.ru-roster { display: grid; grid-template-columns: repeat(var(--ru-seats,3),minmax(0,1fr)); gap: 5px; }
+.ru-player { display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-rows: auto auto 2px; gap: 1px 5px; align-items: center; padding: 6px 9px; min-width: 0; background: var(--ru-surface); border: 1px solid transparent; border-radius: 9px; }
+.ru-player strong { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ru-player small { font-size: 10px; color: var(--ru-muted); grid-column: 1; }
+.ru-player .ru-count { grid-column: 2; grid-row: 1/3; font-size: 20px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.ru-player.is-turn { background: #303149; border-color: var(--ru-accent); }
+.ru-player.is-turn strong { color: var(--ru-accent); }
+.ru-player.is-danger .ru-count { color: var(--ru-red); }
+.ru-seat-timer { grid-column: 1/-1; height: 2px; overflow: hidden; }
+.ru-seat-progress { display: block; width: 0; height: 100%; background: var(--ru-accent); }
+.ru-turnbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ru-turn-copy { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.ru-turn-copy strong { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ru-turnbar.is-own strong { color: var(--ru-accent); }
+.ru-turn-copy [data-round-state] { color: var(--ru-muted); font-size: 12px; white-space: nowrap; }
+.ru-clock { color: var(--ru-accent); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ru-clock.is-urgent { color: var(--ru-red); }
+.ru-recent { color: var(--ru-muted); font-size: 12px; line-height: 1.35; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ru-recent strong { color: var(--ru-ink); }
+/* Shared melds get the flexible center; draw controls stay near the hand. */
+.ru-center { display: grid; grid-template-rows: minmax(0,1fr) auto; gap: 8px; min-height: 0; min-width: 0; border-top: 1px solid var(--ru-line); padding-top: 8px; }
+.ru-meld-area { grid-row: 1; display: grid; grid-template-rows: auto minmax(0,1fr); gap: 6px; min-height: 0; min-width: 0; }
+.ru-meld-head, .ru-hand-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.ru-meld-head small, .ru-hand-head [data-draft] { color: var(--ru-accent); font-size: 11px; }
+.ru-melds { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: 7px; overflow: auto; min-height: 0; min-width: 0; padding: 2px; overscroll-behavior: contain; }
+.ru-meld { position: relative; display: grid; gap: 5px; padding: 5px 7px 7px; max-width: 100%; min-width: 0; border: 1px solid transparent; border-radius: 10px; background: var(--ru-surface); }
+.ru-meld > small { color: var(--ru-muted); font-size: 11px; overflow-wrap: anywhere; }
+.ru-meld-cards, .ru-last-cards, .ru-reveal { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.ru-meld.is-staged { border-color: var(--ru-accent); border-style: dashed; }
+.ru-meld.is-target { border-color: var(--ru-good); background: #26362f; padding-bottom: 24px; }
+.rummy button.ru-meld-hit:not(.playing-card) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; display: flex; align-items: flex-end; justify-content: center; color: var(--ru-good); padding: 3px 5px; font-size: 11px; }
+.ru-empty { color: var(--ru-muted); font-size: 13px; padding: 8px 2px; }
+/* Use the entire stock/discard surface as a button. Captions are visual only. */
+.ru-piles { grid-row: 2; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; width: 100%; max-width: 660px; margin: 0 auto; }
+.ru-pile { position: relative; height: 56px; min-width: 0; border-radius: 11px; background: var(--ru-surface); }
+.ru-pile-caption { position: absolute; z-index: 1; top: 50%; left: 12px; transform: translateY(-50%); display: grid; gap: 2px; pointer-events: none; font-size: 13px; font-weight: 650; }
+.ru-pile-caption small { font-size: 11px; font-weight: 400; color: var(--ru-muted); }
+.ru-pile > div:last-child { width: 100%; height: 100%; display: flex; justify-content: flex-end; align-items: center; }
+.rummy .ru-pile .playing-card { width: 100%; height: 100%; padding: 0 12px; flex-direction: row; justify-content: flex-end; gap: 3px; border-radius: 11px; background: transparent; border: 1px solid var(--ru-line); }
+.ru-pile .playing-card:disabled { opacity: 1; }
+.ru-pile.can-draw .playing-card { border-color: var(--ru-accent); background: #292a3e; }
+.ru-pile [data-stock] .playing-card > span { display: none; }
+.ru-pile [data-stock] .playing-card::after { content: '↙'; color: var(--ru-accent); font-size: 24px; }
+.ru-pile [data-discard] > .ru-muted { padding-right: 10px; }
+/* Rank + suit tokens: no white card face, no shadows, no fixed card ratio. */
+.rummy .playing-card { width: 56px; height: 56px; aspect-ratio: auto; background: var(--ru-tile); color: var(--ru-ink); border: 1px solid var(--ru-line); border-radius: 9px; box-shadow: none; gap: 2px; }
+.rummy .playing-card-rank { font-size: 23px; font-weight: 750; line-height: 1; }
+.rummy .playing-card-suit { font-size: 23px; color: #e4e5ed; line-height: 1; }
+.rummy .playing-card-red .playing-card-suit { color: var(--ru-red); }
+.rummy .ru-pile .playing-card-rank, .rummy .ru-pile .playing-card-suit { font-size: 23px; }
+.rummy .ru-meld .playing-card, .rummy .ru-history .playing-card, .rummy .ru-reveal .playing-card { flex-direction: row; gap: 2px; width: auto; min-width: 41px; height: 32px; padding: 0 5px; border-radius: 6px; }
+.rummy .ru-meld .playing-card-rank, .rummy .ru-meld .playing-card-suit,
+.rummy .ru-history .playing-card-rank, .rummy .ru-history .playing-card-suit,
+.rummy .ru-reveal .playing-card-rank, .rummy .ru-reveal .playing-card-suit { font-size: 17px; }
+.ru-hand { display: grid; gap: 4px; min-width: 0; }
+.ru-hand-head h2 { color: var(--ru-ink); white-space: nowrap; }
+.ru-hand-head [data-draft] { flex: 1; text-align: center; }
+.ru-hand-head button { min-height: 36px !important; padding: 4px 6px !important; font-size: 12px !important; white-space: nowrap; }
+.ru-cards { display: flex; justify-content: center; align-items: center; gap: 4px; padding: 8px 2px 4px; overflow-x: auto; min-width: 0; overscroll-behavior-x: contain; }
+.rummy .ru-cards .playing-card { width: 76px; height: 78px; flex: 0 0 76px; transition: transform .15s, background .15s, border-color .15s; }
+.rummy .ru-cards .playing-card-rank { font-size: 30px; }
+.rummy .ru-cards .playing-card-suit { font-size: 28px; }
+.rummy .ru-cards .playing-card.is-new { border-color: var(--ru-good); }
+.rummy .ru-cards .playing-card[aria-pressed=true] { transform: translateY(-5px); background: #383b59; border-color: var(--ru-accent); box-shadow: inset 0 0 0 1px var(--ru-accent); }
+.rummy .ru-cards .ru-group-meld { border-bottom: 3px solid var(--ru-good); }
+.rummy .ru-cards .ru-group-pair { border-bottom: 3px solid #d1b78a; }
+.rummy .ru-cards .ru-group-start:not(:first-child) { margin-left: 3px; }
+.ru-guidance { min-height: 17px; color: var(--ru-muted); font-size: 12px; line-height: 1.25; text-align: center; }
+.ru-board.is-draw .ru-guidance, .ru-board.is-waiting .ru-guidance { visibility: hidden; }
+.ru-play-actions { display: flex; gap: 5px; min-height: 44px; width: 100%; max-width: 660px; margin: auto; }
+.ru-play-actions button { flex: 1 1 auto; padding: 6px 7px !important; font-size: 13px !important; }
+.ru-play-actions button.ru-primary { flex: 3 1 0; }
+.ru-play-actions [data-undo], .ru-play-actions [data-clear] { flex: 0 0 auto; }
+.ru-action-message { flex: 1; display: grid; place-items: center; font-size: 13px; color: var(--ru-muted); }
+.ru-dialog { width: calc(100% - 24px); max-width: 480px; max-height: calc(100vh - 24px); max-height: calc(var(--ru-viewport-height,100vh) - 24px); overflow: auto; overscroll-behavior: contain; background: var(--ru-surface); color: var(--ru-ink); border: 1px solid var(--ru-line); border-radius: 16px; padding: 16px; font: inherit; }
+.ru-dialog::backdrop { background: #08090bbb; }
+.ru-dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ru-dialog-head h2 { color: var(--ru-ink); font-size: 20px; }
+.ru-dialog h3 { font-size: 13px; color: var(--ru-muted); margin: 12px 0 6px; }
+.ru-dialog p { margin: 8px 0; font-size: 14px; line-height: 1.45; }
+.ru-history [data-last] { display: grid; gap: 4px; font-size: 14px; }
+.ru-history ol { padding-left: 18px; color: var(--ru-muted); font-size: 13px; }
+.ru-history li + li { margin-top: 6px; }
+.ru-result-hero { display: grid; gap: 4px; text-align: center; padding: 4px 0 12px; }
+.ru-result-hero > span, .ru-result-hero > small { color: var(--ru-muted); font-size: 12px; }
+.ru-result-hero > strong { font-size: 30px; letter-spacing: -.04em; color: var(--ru-accent); }
+.ru-result-columns, .ru-result-summary { display: grid; grid-template-columns: minmax(0,1fr) 42px 46px; gap: 6px; align-items: center; }
+.ru-result-columns { color: var(--ru-muted); font-size: 11px; padding: 4px 8px; }
+.ru-result-columns > :not(:first-child), .ru-result-summary > :not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.ru-result-row { margin: 4px 0; background: var(--ru-tile); border-radius: 8px; overflow: hidden; }
+.ru-result-row.is-winner { background: #34364e; }
+.ru-result-summary { cursor: pointer; padding: 8px; min-height: 44px; list-style: none; font-size: 14px; }
+.ru-result-summary::-webkit-details-marker { display: none; }
+.ru-result-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ru-result-name strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ru-result-name small { color: var(--ru-muted); font-size: 10px; }
+.ru-place { color: var(--ru-accent); font-weight: 750; min-width: 17px; }
+.ru-reveal { padding: 0 8px 8px; }
+.ru-session { margin: 8px 0; font-size: 13px; color: var(--ru-muted); }
+.ru-session summary { cursor: pointer; padding: 6px 0; }
+.ru-stats { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ru-stats th, .ru-stats td { text-align: right; padding: 5px 3px; border-bottom: 1px solid var(--ru-line); }
+.ru-stats th:first-child, .ru-stats td:first-child { text-align: left; overflow-wrap: anywhere; }
+.ru-result-actions { display: flex; align-items: center; gap: 6px; position: sticky; bottom: 0; background: var(--ru-surface); padding-top: 6px; }
+.ru-result-actions button { flex: 1; }
+.ru-result-actions .ru-primary { flex: 2; }
+.ru-result-actions span { flex: 2; font-size: 12px; color: var(--ru-muted); }
+@media (min-width: 701px) {
+  .rummy .ru-meld .playing-card { height: 40px; min-width: 50px; }
+  .rummy .ru-meld .playing-card-rank, .rummy .ru-meld .playing-card-suit { font-size: 20px; }
 }
-.rummy button:not(.playing-card){cursor:pointer;transition:background .12s,border-color .12s}
-.rummy button:not(.playing-card):disabled{opacity:.38;cursor:default}
-.rummy button:not(.playing-card):not(:disabled):hover{border-color:var(--ru-accent)}
-.rummy :focus-visible{outline:2px solid var(--ru-accent);outline-offset:2px}
-.rummy button.ru-primary{color:#172218;background:var(--ru-accent);border-color:var(--ru-accent);font-weight:750}
-.rummy button.ru-quiet{background:transparent;border-color:transparent;color:var(--ru-muted);padding:5px 8px;font-size:.8rem}
-.ru-menu,.ru-lobby{
-  width:min(100%,440px);margin:clamp(10px,5vh,48px) auto;display:grid;gap:12px;
-  padding:clamp(16px,4vw,28px);border:1px solid var(--ru-line);border-radius:22px;background:var(--ru-surface);
+@media (max-width: 700px) {
+  .rummy { --ru-gap: 5px; padding: 4px 8px 8px; padding-bottom: max(8px,env(safe-area-inset-bottom)); }
+  .ru-brand { gap: 4px; }
+  .ru-brand h1 { font-size: 24px; }
+  .ru-brand a { width: 26px; }
+  .ru-brand [data-mode-label] { font-size: 11px; }
+  .ru-roster { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; }
+  .ru-player { padding: 3px 6px; gap: 0 4px; }
+  .ru-player strong { font-size: 12px; }
+  .ru-player small { font-size: 10px; }
+  .ru-player .ru-count { font-size: 17px; }
+  .ru-turn-copy strong { font-size: 15px; }
+  .ru-turn-copy [data-round-state] { font-size: 11px; }
+  .ru-center { gap: 5px; padding-top: 5px; }
+  .ru-melds { gap: 4px; }
+  .ru-meld { padding: 4px 5px 5px; gap: 3px; }
+  .ru-meld > small { font-size: 10px; }
+  .ru-pile { height: 50px; }
+  .ru-pile-caption { left: 8px; font-size: 12px; }
+  .ru-pile-caption small { font-size: 10px; }
+  .rummy .ru-pile .playing-card { padding: 0 8px; }
+  .ru-cards { gap: 3px; }
+  .rummy .ru-cards .playing-card { flex: 1 1 0; width: auto; min-width: 32px; max-width: 64px; height: 58px; border-radius: 7px; }
+  .rummy .ru-cards .playing-card-rank { font-size: 23px; }
+  .rummy .ru-cards .playing-card-suit { font-size: 23px; }
+  .rummy .ru-cards .ru-group-start:not(:first-child) { margin-left: 1px; }
+  .ru-dialog { position: fixed; top: auto; bottom: 0; margin: 0 auto; width: 100%; max-width: 520px; border-radius: 18px 18px 0 0; padding-bottom: 16px; padding-bottom: max(16px,env(safe-area-inset-bottom)); }
 }
-.ru-welcome{display:grid;gap:7px;margin-bottom:4px}
-.ru-welcome h2{font-size:2rem;letter-spacing:-.06em;color:var(--ru-ink)}
-.ru-welcome p{color:var(--ru-muted)}
-.ru-fields,.ru-join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
-.ru-menu label,.ru-lobby label{display:grid;gap:5px;font-size:.8rem;color:var(--ru-muted)}
-.ru-menu input,.ru-menu select{font-size:16px}
-.ru-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.ru-divider{display:flex;align-items:center;gap:10px;color:var(--ru-muted);font-size:.75rem}
-.ru-divider:before,.ru-divider:after{content:"";height:1px;background:var(--ru-line);flex:1}
-.ru-room-code{font-size:1.7rem;color:var(--ru-accent);letter-spacing:.04em}
-.ru-lobby-roster{display:grid;gap:6px}
-.ru-lobby-seat{display:flex;justify-content:space-between;gap:8px;padding:6px;border-bottom:1px solid var(--ru-line)}
-.ru-lobby-seat small{color:var(--ru-muted)}
-.ru-status{font-size:.76rem;color:var(--ru-accent);overflow-wrap:anywhere;max-height:3em;overflow:auto}
-/* Keep the empty status grid track at zero, without adding a second gap. */
-.ru-status:empty{display:none}
-.rummy:has([data-board]:not([hidden])):has(.ru-status:empty){grid-template-rows:auto minmax(0,1fr)}
-.ru-board{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:var(--ru-gap);min-width:0;min-height:0}
-.ru-roster{display:grid;grid-template-columns:repeat(var(--ru-seats,4),minmax(0,1fr));gap:5px}
-/* Opponents: compact seats, clear card count, no duplicate self seat. */
-.ru-player{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto 3px;align-items:center;column-gap:7px;row-gap:2px;min-width:0;padding:6px 8px;border-radius:12px;background:transparent}
-.ru-avatar{grid-row:1/3;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#283a32;color:#c2d0c6;font-size:1rem;font-weight:700}
-.ru-player strong{font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:end}
-.ru-player small{grid-column:2;font-size:.65rem;color:var(--ru-muted);align-self:start}
-.ru-player .ru-count{grid-column:3;grid-row:1/3;display:grid;place-items:center;font-size:1.1rem;font-weight:700;font-variant-numeric:tabular-nums;min-width:25px;height:30px;border:1px solid #43554b;border-radius:5px;background:#21302a}
-.ru-seat-timer{grid-column:1/-1;background:#27352e;border-radius:4px;overflow:hidden;height:3px}
-.ru-seat-progress{display:block;height:100%;width:0;background:var(--ru-accent);border-radius:4px;transition:width .1s linear}
-.ru-player.is-turn{background:#233329}
-.ru-player.is-turn .ru-avatar{background:var(--ru-accent);color:#172218}
-.ru-player.is-turn strong{color:var(--ru-accent)}
-.ru-player.is-danger .ru-count{color:#f3b0a7;border-color:#aa6c65}
-.ru-turnbar{display:flex;align-items:center;gap:8px;min-width:0;padding:4px 2px}
-.ru-turn-copy{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.ru-turnbar strong{font-size:1.08rem;letter-spacing:-.025em;overflow-wrap:anywhere}
-.ru-turnbar.is-own strong{color:var(--ru-accent)}
-.ru-turnbar [data-round-state]{font-size:.77rem;color:var(--ru-muted)}
-.ru-clock{font-size:.9rem;color:var(--ru-accent);font-variant-numeric:tabular-nums;white-space:nowrap}
-.ru-clock.is-urgent{color:#ffad9d}
-.ru-steps{display:flex;gap:3px;color:var(--ru-muted);font-size:.68rem;white-space:nowrap}
-.ru-steps span{padding:4px 8px;border-radius:20px;background:var(--ru-surface)}
-.ru-steps .is-current{background:#34482e;color:var(--ru-accent)}
-.ru-steps .is-done{color:var(--ru-good)}
-.ru-recent{min-width:0;min-height:1.2em;font-size:.78rem;color:var(--ru-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
-.ru-recent strong{color:var(--ru-ink)}
-.ru-center{min-width:0;min-height:0;display:grid;grid-template-columns:minmax(146px, .75fr) minmax(0,2.3fr);gap:clamp(8px,2vw,24px);padding:clamp(8px,1.5vw,18px);border:1px solid #34473c;border-radius:18px;background:radial-gradient(ellipse at 30% 30%,#274437,#1b3027 75%);overflow:hidden}
-.ru-piles{display:flex;justify-content:center;align-items:center;gap:clamp(8px,1.5vw,18px);min-width:0}
-.ru-pile{display:grid;gap:6px;justify-items:center;min-width:0}
-.ru-pile-caption{display:grid;gap:2px;text-align:center;white-space:nowrap;font-size:.8rem;font-weight:650}
-.ru-pile small{font-size:.67rem;color:var(--ru-muted);font-weight:400}
-.ru-pile>div:last-child{min-height:calc(var(--ru-pile-w)*1.4);display:grid;place-items:center}
-.ru-pile{--ru-pile-w:clamp(54px,9vh,88px)}
-.ru-pile .playing-card{--card-w:var(--ru-pile-w)}
-.ru-pile.can-draw .playing-card{outline:2px solid var(--ru-good);outline-offset:3px;box-shadow:0 0 16px #a9d4b42a}
-.ru-meld-area{display:grid;grid-template-rows:auto minmax(0,1fr);gap:6px;min-width:0;min-height:0}
-.ru-meld-head,.ru-hand-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
-.ru-meld-head small{color:var(--ru-good);font-size:.72rem}
-.ru-meld-head h2 span,.ru-hand-head h2 span{color:var(--ru-ink);font-variant-numeric:tabular-nums}
-.ru-melds{display:flex;flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:7px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0;min-width:0;padding:2px}
-.ru-meld{display:grid;gap:4px;max-width:100%;min-width:0;padding:4px;border:1px solid transparent;border-radius:7px}
-.ru-meld>small{font-size:.66rem;color:var(--ru-muted);overflow-wrap:anywhere}
-.ru-meld-cards,.ru-last-cards{display:flex;gap:3px;flex-wrap:wrap;align-items:center}
-.ru-meld .playing-card{--card-w:clamp(34px,6vh,52px);box-shadow:none;border-radius:4px}
-.ru-meld.is-staged{border:1px dashed var(--ru-accent)}
-.ru-meld.is-target{background:#354d37;border-color:var(--ru-good)}
-.ru-meld.is-target button{min-height:44px;font-size:.77rem;padding:4px 8px;color:var(--ru-accent)}
-.ru-empty{color:var(--ru-muted);font-size:.8rem;padding:6px 2px;line-height:1.4}
-.ru-hand{display:grid;gap:5px;min-width:0;padding:5px 0 0}
-.ru-hand-head h2{color:var(--ru-ink);white-space:nowrap}
-.ru-hand-head [data-draft]{color:var(--ru-accent);font-size:.72rem;flex:1;text-align:center;overflow-wrap:anywhere}
-.ru-hand-head button{min-height:36px!important;white-space:nowrap}
-.ru-cards{display:flex;flex-wrap:nowrap;justify-content:safe center;align-items:center;gap:clamp(3px,.6vw,8px);padding:9px 3px 5px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;min-width:0;min-height:0}
-.ru-cards .playing-card{--card-w:clamp(52px,13vh,104px);border-radius:7px}
-.ru-cards .playing-card.is-new{box-shadow:0 0 0 2px #83bda0}
-.ru-cards .playing-card[aria-pressed=true]{box-shadow:0 0 0 2px var(--ru-accent);border-color:#6d9660}
-.ru-guidance{font-size:.8rem;color:var(--ru-muted);text-align:center;min-height:2.6em;display:grid;place-items:center;line-height:1.3}
-/* Stable action bar height, one primary action in the play phase. */
-.ru-play-actions{display:flex;align-items:stretch;gap:6px;max-width:650px;width:100%;margin:auto;min-height:48px}
-.ru-play-actions button{white-space:normal;line-height:1.15;padding:6px 10px!important;flex:1;min-height:48px!important}
-.ru-play-actions button.ru-primary{flex:2.1}
-.ru-play-actions [data-undo]{flex:0 0 auto}
-.ru-action-message{display:grid;place-items:center;flex:1;color:var(--ru-muted);font-size:.83rem;background:#18221e;border-radius:9px}
-.ru-group-meld{border-bottom-color:#79b18b!important}
-.ru-group-pair{border-bottom-color:#b6a37c!important}
-.ru-cards .ru-group-start:not(:first-child){margin-left:5px}
-.ru-cards .playing-card{transition:transform .15s,border-color .15s,box-shadow .15s}
-.ru-dialog{width:min(calc(100% - 24px),480px);max-height:calc(100dvh - 28px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--ru-line);border-radius:18px;padding:16px;background:var(--ru-surface);color:var(--ru-ink);font:inherit;line-height:1.5}
-.ru-dialog::backdrop{background:#070b09b8}
-.ru-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
-.ru-dialog-head h2{color:var(--ru-ink);font-size:1.3rem;letter-spacing:-.035em}
-.ru-dialog h3{font-size:.85rem;color:var(--ru-muted);margin:14px 0 6px}
-.ru-dialog p{margin:8px 0;font-size:.9rem}
-.ru-history [data-last]{display:grid;gap:4px;font-size:.85rem}
-.ru-history [data-last]>small{color:var(--ru-muted)}
-.ru-history .playing-card{--card-w:38px;box-shadow:none;border-radius:4px}
-.ru-history ol{padding-left:20px;font-size:.8rem;color:var(--ru-muted)}
-.ru-history li+li{margin-top:7px}
-@media(max-width:700px){
-  .rummy{padding-top:4px;--ru-gap:6px}
-  .ru-brand{gap:4px}.ru-brand a{width:25px}.ru-brand [data-mode-label]{font-size:.63rem}
-  .ru-nav button{min-width:44px;padding-inline:6px!important}
-  .ru-roster{grid-template-columns:repeat(var(--ru-seats,3),minmax(0,1fr));gap:3px}
-  .ru-player{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:34px auto auto 3px;justify-items:center;padding:4px 2px;gap:2px 3px;border-radius:8px}
-  .ru-avatar{grid-column:1/-1;grid-row:1;width:32px;height:32px;font-size:.85rem}
-  .ru-player strong{grid-column:1/-1;grid-row:2;font-size:.73rem;max-width:100%}
-  .ru-player small{grid-column:1;grid-row:3;font-size:.58rem;justify-self:end;align-self:center}
-  .ru-player .ru-count{grid-column:2;grid-row:3;font-size:.76rem;height:20px;min-width:17px;justify-self:start;padding:0 2px}
-  .ru-seat-timer{grid-row:4;width:100%}
-  .ru-turn-copy{display:grid;gap:2px}.ru-turnbar strong{font-size:.98rem}.ru-turnbar [data-round-state]{font-size:.7rem}
-  .ru-steps span{padding:4px 6px}.ru-recent{font-size:.73rem}
-  .ru-center{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:6px;padding:8px;border-radius:14px}
-  .ru-piles{gap:clamp(16px,7vw,32px);justify-content:center}
-  .ru-pile{--ru-pile-w:clamp(43px,7.8vh,64px);grid-template-columns:auto auto;align-items:center;gap:6px}
-  .ru-pile-caption{text-align:left;font-size:.76rem;white-space:normal}.ru-pile small{font-size:.64rem}
-  .ru-meld .playing-card{--card-w:33px}.ru-melds{gap:4px}.ru-meld{padding:3px;gap:3px}
-  .ru-hand{padding-top:1px;gap:3px}.ru-hand-head button{min-height:32px!important}
-  .ru-cards{gap:3px;padding:8px 2px 4px}
-  .ru-cards .playing-card{--card-w:clamp(36px,calc((100vw - 36px - (var(--ru-hand-n,8) - 1)*3px)/var(--ru-hand-n,8)),76px);border-radius:5px}
-  .ru-guidance{font-size:.75rem;min-height:2.6em}
-  .ru-play-actions{gap:4px}.ru-play-actions button{font-size:.75rem}
+@media (max-width: 359px) {
+  .rummy .ru-cards .playing-card-rank, .rummy .ru-cards .playing-card-suit { font-size: 21px; }
+  .ru-play-actions button { padding-inline: 4px !important; font-size: 12px !important; }
+  .ru-brand [data-mode-label] { display: none; }
 }
-@media(max-height:660px){
-  .rummy{--ru-gap:5px;padding-top:3px;padding-bottom:max(5px,env(safe-area-inset-bottom))}
-  .ru-player{padding-block:4px}.ru-turnbar{padding-block:1px}
-  .ru-center{padding:7px}.ru-hand{gap:2px}.ru-hand-head button{min-height:30px!important}
-  .ru-cards .playing-card{--card-w:clamp(52px,12vh,76px)}
+@media (max-height: 600px) {
+  .rummy { --ru-gap: 4px; padding-top: 3px; }
+  .ru-hand { gap: 2px; }
+  .ru-pile { height: 46px; }
+  .ru-cards { padding-top: 6px; }
 }
-@media(max-height:660px) and (max-width:700px){
-  .ru-cards .playing-card{--card-w:clamp(36px,calc((100vw - 36px - (var(--ru-hand-n,8) - 1)*3px)/var(--ru-hand-n,8)),76px)}
+/* Accessibility fallback: allow normal scrolling rather than clip controls. */
+@media (max-height: 480px) {
+  .rummy.is-playing { height: auto; min-height: 100vh; }
+  .rummy.is-playing > .ru-board { flex: auto; grid-template-rows: auto auto auto minmax(180px,1fr) auto; }
+  .ru-melds { max-height: 180px; }
 }
-/* Very short windows / large accessibility text need natural page flow. */
-@media(max-width:355px){.ru-brand [data-mode-label]{display:none}}
-@media(max-height:480px){
-  .rummy:has([data-board]:not([hidden])){height:auto;min-height:100dvh}
-  .ru-board{grid-template-rows:auto auto auto minmax(185px,1fr) auto}
-  .ru-melds{max-height:180px}
-}
-@media(prefers-reduced-motion:reduce){.rummy button,.rummy .playing-card{transition:none}}
-
-/* Endgame overlay: ranks and private cards revealed only after the round. */
-.ru-results{width:min(calc(100% - 20px),480px);padding:14px;max-height:calc(100dvh - 20px)}
-.ru-result-hero{display:grid;gap:3px;text-align:center;padding:8px 0 16px}
-.ru-result-hero>span,.ru-result-hero>small{font-size:.78rem;color:var(--ru-muted)}
-.ru-result-hero>strong{font-size:clamp(1.6rem,6vw,2.2rem);letter-spacing:-.055em;color:var(--ru-accent);line-height:1.1}
-.ru-result-columns,.ru-result-summary{display:grid;grid-template-columns:minmax(0,1fr) 44px 48px;gap:8px;align-items:center}
-.ru-result-columns{font-size:.7rem;color:var(--ru-muted);padding:5px 8px}
-.ru-result-columns>:not(:first-child),.ru-result-summary>:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
-.ru-result-row{margin:4px 0;background:#202e27;border-radius:8px;overflow:hidden}
-.ru-result-row.is-winner{background:#34472e}
-.ru-result-summary{cursor:pointer;padding:8px;min-height:42px;list-style:none;font-size:.86rem}
-.ru-result-summary::-webkit-details-marker{display:none}
-.ru-result-name{display:flex;align-items:center;gap:7px;min-width:0}
-.ru-result-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ru-result-name small{color:var(--ru-muted);font-size:.65rem}
-.ru-place{font-weight:700;color:var(--ru-accent);font-variant-numeric:tabular-nums;min-width:18px}
-.ru-reveal{display:flex;flex-wrap:wrap;gap:4px;padding:0 8px 8px}
-.ru-reveal .playing-card{--card-w:34px;border-radius:4px;box-shadow:none}
-.ru-session{margin:12px 0;color:var(--ru-muted);font-size:.8rem}
-.ru-session summary{cursor:pointer;padding:5px 0}
-.ru-stats{border-collapse:collapse;width:100%;font-size:.75rem;font-variant-numeric:tabular-nums}
-.ru-stats th,.ru-stats td{text-align:right;padding:5px 3px;border-bottom:1px solid var(--ru-line)}
-.ru-stats th:first-child,.ru-stats td:first-child{text-align:left;overflow-wrap:anywhere}
-.ru-result-actions{display:flex;align-items:center;gap:8px;position:sticky;bottom:0;padding-top:7px;background:var(--ru-surface)}
-.ru-result-actions button{flex:1}.ru-result-actions .ru-primary{flex:2}.ru-result-actions span{font-size:.76rem;color:var(--ru-muted);flex:2}
-@media(max-width:700px){.ru-play-actions button{font-size:.82rem}.ru-play-actions [data-undo]{min-width:48px}.ru-cards .ru-group-start:not(:first-child){margin-left:3px}.ru-nav:has([data-open-results]:not([hidden])){gap:0}.ru-nav:has([data-open-results]:not([hidden])) button{padding-inline:4px!important;font-size:.72rem}}
-@media(prefers-reduced-motion:reduce){.ru-seat-progress,.ru-cards .playing-card{transition:none}}
+@media (prefers-reduced-motion: reduce) { .rummy .playing-card { transition: none; } }

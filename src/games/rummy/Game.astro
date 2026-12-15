@@ -1,17 +1,16 @@
 ---
 import '../shared/cards/cards.css';
 import './rummy.css';
-import './mobile.css';
 ---
 <div class="rummy" data-rummy data-backend={import.meta.env.PUBLIC_RUMMY_BACKEND_URL || ''}>
   <header class="ru-head">
-    <div class="ru-brand"><a href="/games/" aria-label="Back to games">←</a><h1>Rummy<span>.</span></h1><span data-mode-label>2–6 players</span></div>
-    <nav class="ru-nav" aria-label="Table tools">
+    <div class="ru-brand"><a href="/games/" aria-label="Back to games">←</a><h1>rummy<span>.</span></h1><span data-mode-label>2–6 players</span></div>
+    <details class="ru-tools" data-tools><summary aria-label="Table tools">•••</summary><nav class="ru-nav" aria-label="Table tools">
       <button type="button" class="ru-quiet" data-open-results hidden>Results</button>
       <button type="button" class="ru-quiet" data-open-history hidden>Log</button>
       <button type="button" class="ru-quiet" data-open-rules>Help</button>
       <button type="button" class="ru-quiet" data-exit hidden>Exit</button>
-    </nav>
+    </nav></details>
   </header>
   <p class="ru-status" data-status role="status" aria-live="polite"></p>
   <section class="ru-menu" data-menu>
@@ -35,7 +34,6 @@ import './mobile.css';
     <div class="ru-turnbar">
       <div class="ru-turn-copy"><strong data-turn aria-live="polite"></strong><span data-round-state></span></div>
       <span class="ru-clock" data-clock></span>
-      <div class="ru-steps" aria-label="Turn progress"><span data-step-draw>Draw</span><span data-step-play>Play</span></div>
     </div>
     <div class="ru-recent" data-recent></div>
     <section class="ru-center" aria-label="Table">
@@ -44,17 +42,16 @@ import './mobile.css';
         <div class="ru-pile" data-discard-zone><div class="ru-pile-caption"><span>Discard</span><small data-discard-note>Top card</small></div><div data-discard></div></div>
       </div>
       <div class="ru-meld-area">
-        <div class="ru-meld-head"><h2>Table <span data-meld-count></span></h2><small data-table-hint></small></div>
+        <div class="ru-meld-head"><h2>Public melds <span data-meld-count></span></h2><small data-table-hint></small></div>
         <div class="ru-melds" data-melds tabindex="0" aria-label="Public melds"></div>
       </div>
     </section>
     <section class="ru-hand" aria-label="Your cards">
-      <div class="ru-hand-head"><h2>Your hand <span data-hand-count></span></h2><small data-draft></small><button class="ru-quiet" type="button" data-sort>Sort: rank</button></div>
+      <div class="ru-hand-head"><h2>Your hand <span data-hand-count></span></h2><small data-draft></small><button class="ru-quiet" type="button" data-sort>Sort: smart</button></div>
       <div class="ru-cards" data-hand></div>
       <p class="ru-guidance" data-hint aria-live="polite"></p>
       <div class="ru-play-actions">
-        <button type="button" data-suggest hidden>Find meld</button><button type="button" data-undo hidden>Undo</button>
-        <button type="button" data-take-pile hidden>Take discard</button><button class="ru-primary" type="button" data-draw-stock hidden>Draw stock</button>
+        <button type="button" data-clear hidden>Clear</button><button type="button" data-suggest hidden>Find meld</button><button type="button" data-undo hidden>Undo</button>
         <button class="ru-primary" type="button" data-meld hidden>Meld</button>
         <button class="ru-primary" type="button" data-discard-action hidden>Discard</button><button class="ru-primary" type="button" data-finish hidden>Finish</button>
         <span class="ru-action-message" data-action-message hidden></span>
