@@ -25,7 +25,7 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
  function resetDraft(){selected.clear();ops=[];suggestionIndex=0;newCard=null;}
  function playerName(i){return i===state?.you?'You':state?.players[i]?.name??'Player';}
  function stop(){$('tools').open=false;for(const d of root.querySelectorAll('dialog[open]'))d.close();resultRev=null;clearTimeout(timer);clearTimeout(retry);timer=retry=null;const old=socket;socket=null;if(old)old.close();mode=null;local=null;state=null;room=null;identity=null;session=null;waiting=connecting=false;attempt=0;resetDraft();saveSession();render();}
- function receive(s){const previous=state,before=capture(root);if(!state||!s||state.rev!==s.rev||state.phase!==s.phase||state.turn!==s.turn||state.winner!==s.winner||state.stalled!==s.stalled){resetDraft();}if(state&&s&&state.you===s.you&&state.turn===s.turn&&s.you===s.turn&&state.phase==='draw'&&s.phase==='play')newCard=s.hand.find(c=>!state.hand.includes(c))??null;state=s;waiting=false;render();animateChange(root,before,previous,s);
+ function receive(s){const previous=state,before=capture(root);if(!state||!s||state.rev!==s.rev||state.phase!==s.phase||state.turn!==s.turn||state.winner!==s.winner||state.stalled!==s.stalled){resetDraft();}if(state&&s&&state.you===s.you&&state.turn===s.turn&&s.you===s.turn&&state.phase==='draw'&&s.phase==='play')newCard=s.hand.find(c=>!state.hand.includes(c))??null;if(s?.source?.forced&&s.you===s.turn&&s.phase==='play'&&s.hand.includes(s.source.card))newCard=s.source.card;state=s;waiting=false;render();animateChange(root,before,previous,s);
   if(s&&(s.stalled||s.winner!==null)&&resultRev!==s.rev){resultRev=s.rev;openResults();}
   else if(s&&!s.stalled&&s.winner===null){resultRev=null;if($('results-dialog').open)$('results-dialog').close();}
  }
@@ -40,7 +40,7 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
  function stage(op){const before=capture(root);try{preview(state.hand,state.melds,[...ops,op],state.you);ops.push(op);selected.clear();render();animateChange(root,before,state,state);setStatus('');}catch(e){setStatus(e.message);}}
  function describeMove(h){
   const plays=h.ops.map(o=>o.type==='meld'?`melded ${o.cards.map(short).join(' ')}`:`added ${short(o.card)}`);
-  return [h.draw==='pile'?`took ${short(h.took)}`:h.recycled?'recycled stock and drew':'drew from stock',...plays,h.discard===null?'went out':`discarded ${short(h.discard)}`,...(h.recycledAfter?['Stock reshuffled']:[])].join(' · ');
+  return [h.draw==='pile'?`${h.forced?'auto-drew':'took'} ${short(h.took)}`:h.recycled?'recycled stock and drew':'drew from stock',...plays,h.discard===null?'went out':`discarded ${short(h.discard)}`,...(h.recycledAfter?['Stock reshuffled']:[])].join(' · ');
  }
  function render(){
   const online=mode==='online',over=!!state&&(state.stalled||state.winner!==null),own=!!state&&state.you===state.turn&&!over;
@@ -87,14 +87,12 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
    e.setAttribute('aria-label',`${x.name}, ${x.count} cards, ${x.bot?'AI':offline?'offline':'human'}${isTurn?', playing':''}`);if(isTurn)e.setAttribute('aria-current','true');return e;
   }));
   $('turn').textContent=state.stalled?'Match drawn':state.winner!==null?(state.winner===state.you?'You win!':`${playerName(state.winner)} wins`):connecting?'Reconnecting…':waiting?'Sending move…':own?'Your turn':`${playerName(state.turn)} is playing`;
-  $('round-state').textContent=over?'Match complete':state.phase==='draw'?'Draw one card':'Meld cards, then discard';
+  $('round-state').textContent=over?'Match complete':state.phase==='draw'?'Draw one card':own&&state.source?.forced?`Auto-drawn ${short(state.source.card)}`:'Meld cards, then discard';
   root.querySelector('.ru-turnbar').classList.toggle('is-own',own);
   root.querySelector('.ru-hand').classList.toggle('is-own',own);
-  const forced=!state.canDrawStock&&state.discard!==null;
-  const forcedNote=state.forcedLimit?`Take discard · ${state.forcedNoProgress??0}/${state.forcedLimit} stalled turns`:'Stock empty · take discard';
   $('stock-count').textContent=state.stock?`${state.stock} left`:state.canDrawStock?'Ready':'Empty';
   $('stock-zone').classList.toggle('can-draw',draw&&state.canDrawStock);$('discard-zone').classList.toggle('can-draw',draw&&state.discard!==null);
-  $('discard-note').textContent=draw&&state.discard!==null?(forced?'Only draw':'Tap to take'):'Top card';
+  $('discard-note').textContent=draw&&state.discard!==null?'Tap to take':'Top card';
   const stock=card(null,{button:true,disabled:!draw||!state.canDrawStock,onClick:()=>submit({type:'draw',source:'stock'})});stock.setAttribute('aria-label',`Draw from stock, ${$('stock-count').textContent}`);$('stock').replaceChildren(stock);
   const discarded=state.discard===null?node('span','ru-muted','Empty'):card(state.discard,{button:true,disabled:!draw,onClick:()=>submit({type:'draw',source:'pile'})});
   if(state.discard!==null)discarded.setAttribute('aria-label',`Take ${label(state.discard)}`);$('discard').replaceChildren(discarded);
@@ -131,23 +129,23 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
   $('discard-action').hidden=!play||empty||meldSelected;$('discard-action').disabled=!one||selection[0]===state.taken;
   $('discard-action').textContent=one?`Discard ${short(selection[0])}`:'Discard';
   $('finish').hidden=!empty;$('finish').disabled=!empty;
-  $('action-message').hidden=(active&&!draw)||over;$('action-message').textContent=connecting?'Reconnecting…':waiting?'Sending move…':draw?(forced?forcedNote:state.history[0]?.recycledAfter?'Stock reshuffled · choose a pile':'Choose stock or discard'):`${playerName(state.turn)} is playing…`;
+  $('action-message').hidden=(active&&!draw)||over;$('action-message').textContent=connecting?'Reconnecting…':waiting?'Sending move…':draw?(state.history[0]?.recycledAfter?'Stock reshuffled · choose a pile':'Choose stock or discard'):`${playerName(state.turn)} is playing…`;
   $('show-results').hidden=!over;
   $('replay').hidden=!over||(online&&room?.host!==identity);$('replay').disabled=connecting||waiting;
   $('rematch-note').hidden=!over||!online||room?.host===identity;
   if(over)renderResults();
-  $('hint').textContent=over?(state.winner===state.you?'You emptied your hand. Nice play!':'Match finished.'):connecting?'Waiting for the connection.':waiting?'Waiting for server confirmation.':!own?'Waiting for your turn.':draw?(forced?'Take discard to continue.':'Choose a pile.'):!p.hand.length?'Press Finish to win.':!selection.length?'Select a tile or a set/run.':valid(selection)?'Valid meld.':selection.length===1?(selection[0]===state.taken?(targets?'Add this card to a highlighted meld, or use it in a set/run.':'You cannot immediately discard the card you took.'):(targets?'Add to a highlighted meld, or discard this card.':'Discard or select more tiles.')):'Choose 3+ matching or consecutive tiles.';
+  $('hint').textContent=over?(state.winner===state.you?'You emptied your hand. Nice play!':'Match finished.'):connecting?'Waiting for the connection.':waiting?'Waiting for server confirmation.':!own?'Waiting for your turn.':draw?'Choose a pile.':!p.hand.length?'Press Finish to win.':!selection.length?'Select a tile or a set/run.':valid(selection)?'Valid meld.':selection.length===1?(selection[0]===state.taken?(targets?'Add this card to a highlighted meld, or use it in a set/run.':'You cannot immediately discard the card you took.'):(targets?'Add to a highlighted meld, or discard this card.':'Discard or select more tiles.')):'Choose 3+ matching or consecutive tiles.';
   $('draft').textContent=ops.length?`${ops.length} pending · ${p.hand.length?'discard':'finish'} to confirm`:'';
   const last=state.history[0],info=$('last'),recent=$('recent');info.replaceChildren();recent.replaceChildren();
   if(last){
    if(last.recycledAfter)recent.append(node('strong','','Stock reshuffled · '));
    recent.append(node('strong','',`${playerName(last.player)}: `),document.createTextNode(describeMove(last)));
-   info.append(node('strong','',playerName(last.player)),node('p','',last.draw==='pile'?`Took ${short(last.took)}`:last.recycled?'Stock recycled · drew a card':'Drew from stock'));
+   info.append(node('strong','',playerName(last.player)),node('p','',last.draw==='pile'?`${last.forced?'Auto-drew':'Took'} ${short(last.took)}`:last.recycled?'Stock recycled · drew a card':'Drew from stock'));
    for(const op of last.ops){const cards=node('div','ru-last-cards');for(const c of op.type==='meld'?op.cards:[op.card])cards.append(card(c));info.append(node('small','',op.type==='meld'?'Melded':'Added'),cards);}
    if(last.discard!==null){const row=node('div','ru-last-cards');row.append(card(last.discard));info.append(node('small','','Discarded'),row);}else info.append(node('p','','Went out.'));
    if(last.recycledAfter)info.append(node('p','','Stock reshuffled automatically.'));
   }else{recent.append(node('span','','Waiting for the first completed turn.'));info.append(node('p','ru-muted','No completed turns yet.'));}
-  if(state.source&&!over){const line=node('span','',` · ${playerName(state.source.player)} ${state.source.recycled?'recycled stock and drew':`drew ${state.source.source==='stock'?'from stock':short(state.source.card)}`}`);recent.append(line);}
+  if(state.source&&!over){const line=node('span','',` · ${playerName(state.source.player)} ${state.source.forced?`auto-drew ${short(state.source.card)}`:state.source.recycled?'recycled stock and drew':`drew ${state.source.source==='stock'?'from stock':short(state.source.card)}`}`);recent.append(line);}
   $('history').replaceChildren(...state.history.map(h=>node('li','',`${playerName(h.player)} · ${describeMove(h)}`)));
  }
  function renderResults(){
