@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DECK,draw,apply,invariant,rng,observation,STALEMATE_ROUNDS} from '../core/engine.mjs';
+import {startTable,act,auto,view,done} from '../core/table.mjs';
+import {decide,PROFILES} from '../ai/ai.mjs';
+import {command,tick,roomView} from '../server/room.mjs';
+
+// Every fixture contains all 52 cards, including the cards already melded.
+function exhausted(n=2){
+ const t=startTable(Array.from({length:n},(_,i)=>({id:`p${i}`,name:`P${i}`})),n,rng(1),0);
+ const first=Math.min(n,3)*2,second=(n-Math.min(n,3))*2;
+ const hands=Array.from({length:n},(_,i)=>i<3?[2*i,2*i+1]:[13+2*(i-3),14+2*(i-3)]);
+ Object.assign(t.g,{hands,stock:[],pile:[26],melds:[DECK.slice(first,13),DECK.slice(13+second,26),DECK.slice(27,39),DECK.slice(39,52)].map(cards=>({owner:0,cards})),known:hands.map(()=>[])});
+ invariant(t.g);return t;
+}
+function take(t){const p=t.g.turn,id=t.players[p].id;act(t,id,{type:'draw',source:'pile',rev:t.rev},rng(2),0);return {id,p};}
+function pass(t){const {id,p}=take(t);act(t,id,{type:'play',ops:[],discard:t.g.hands[p].find(c=>c!==t.g.taken),rev:t.rev},rng(3),0);invariant(t.g);}
+
+test('forced discard loops end after exactly three full rounds for 2–6 seats',()=>{
+ for(let n=2;n<=6;n++){
+  const t=exhausted(n),limit=STALEMATE_ROUNDS*n;
+  assert.equal(view(t,t.players[0].id).canDrawStock,false);
+  for(let i=1;i<=limit;i++){assert(!done(t));pass(t);assert.equal(t.g.forcedNoProgress,i);}
+  assert(done(t));assert.equal(t.g.winner,null);assert.equal(t.g.stallReason,'no-progress');assert.equal(t.deadline,0);
+  const v=view(t,t.players[0].id);assert.equal(v.forcedLimit,limit);assert.equal(v.results.length,n);assert(v.sessionStats.every(r=>r.wins===0));
+ }
+});
+test('last stock draw is not a forced turn; invalid draws are atomic',()=>{
+ const t=exhausted();const g=t.g;g.stock.push(g.hands[0].pop());invariant(g);
+ const id=t.players[0].id;act(t,id,{type:'draw',source:'stock',rev:t.rev},rng(2),0);
+ act(t,id,{type:'play',ops:[],discard:g.hands[0][0],rev:t.rev},rng(2),0);
+ assert.equal(g.forcedNoProgress,0);
+ const u=exhausted(),before=JSON.stringify(u);assert.throws(()=>act(u,u.players[0].id,{type:'draw',source:'stock',rev:0},rng(1),0),/empty stock/);assert.equal(JSON.stringify(u),before);
+});
+test('recycled stock preserves top discard, hides drawn card, and reports public event',()=>{
+ const t=exhausted(),g=t.g;g.pile.unshift(g.hands[0].pop(),g.hands[1].pop());invariant(g);
+ g.forcedNoProgress=4;const id=t.players[0].id;act(t,id,{type:'draw',source:'stock',rev:0},rng(3),0);
+ assert.deepEqual(g.pile,[26]);assert.equal(g.stock.length,1);assert.equal(g.recycles,1);assert.equal(view(t,t.players[1].id).source.card,null);assert.equal(view(t,id).source.recycled,true);
+ act(t,id,{type:'play',ops:[],discard:g.hands[0][0],rev:t.rev},rng(3),0);
+ assert.equal(g.forcedNoProgress,0);assert.equal(t.history[0].recycled,true);assert.equal(t.history[0].took,null);invariant(g);
+});
+test('layoff resets the forced-turn counter; a win takes priority over draw limits',()=>{
+ const t=exhausted(2);t.g.turn=1;t.g.forcedNoProgress=5;
+ let {id}=take(t);act(t,id,{type:'play',ops:[{type:'lay',index:0,card:3}],discard:2,rev:t.rev},rng(1),0);
+ assert.equal(t.g.forcedNoProgress,0);assert(!done(t));invariant(t.g);
+ const u=exhausted(2);u.g.turn=1;u.g.forcedNoProgress=5;u.g.moves=239;
+ ({id}=take(u));act(u,id,{type:'play',ops:[{type:'lay',index:0,card:3},{type:'lay',index:2,card:26}],discard:2,rev:u.rev},rng(1),0);
+ assert.equal(u.g.winner,1);assert.equal(u.g.stalled,false);invariant(u.g);
+});
+test('legacy saved tables without counters stay readable and progress normally',()=>{
+ const t=exhausted();delete t.g.forcedNoProgress;delete t.g.stallReason;
+ assert.equal(view(t,t.players[0].id).forcedNoProgress,0);pass(t);assert.equal(t.g.forcedNoProgress,1);assert(!done(t));
+});
+test('runtime AI takes the only legal draw and produces legal endgame plans',()=>{
+ for(const style of Object.keys(PROFILES)){
+  const t=exhausted(6);t.players[0].profile=style;
+  assert.equal(decide(observation(t.g,0),style),'pile');auto(t,rng(4),0);invariant(t.g);assert.equal(t.rev,2);
+ }
+});
+test('online room applies forced draws and returns final standings without awarding wins',()=>{
+ const t=exhausted(6),r={room:'123456',host:t.players[0].id,seats:6,players:t.players.map(p=>({id:p.id,name:p.name})),table:t},online=new Set(t.players.map(p=>p.id));
+ for(let i=0;i<18;i++){
+  const p=t.g.turn,id=t.players[p].id;assert.equal(roomView(r,id,online).table.results,null);
+  command(r,id,{type:'draw',source:'pile',rev:t.rev},online,rng(1),0);
+  command(r,id,{type:'play',ops:[],discard:t.g.hands[p].find(c=>c!==t.g.taken),rev:t.rev},online,rng(1),0);
+ }
+ const v=roomView(r,r.host,online).table;assert.equal(v.stallReason,'no-progress');assert.equal(v.results.length,6);assert(v.sessionStats.every(s=>!s.wins));assert.equal(tick(r,100000,rng(1)),false);
+});
+test('240-turn safeguard remains independent of forced-draw counter',()=>{
+ const t=exhausted();t.g.moves=239;pass(t);assert.equal(t.g.stallReason,'turn-limit');assert(done(t));
+});

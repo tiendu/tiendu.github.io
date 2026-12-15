@@ -11,7 +11,7 @@ to ordinary document flow.
 
 First out wins. Other seats rank by remaining card count, then by remaining
 points (Ace = 1, face cards = 10). Exact ties share competition rank (1, 2, 2,
-4). A turn-limit draw ranks all seats but awards no win. The authoritative
+4). A draw ranks all seats but awards no win. When the stock is empty, drawing stock shuffles all discards except the top card. If only one discard remains, taking it is mandatory. Three consecutive table rounds of forced draws without any hand reduction end the round as a draw; a successful meld or layoff resets the counter. The 240-turn cap remains a final safeguard. The authoritative
 projection emits final hands only after the round ends. Session standings
 include completed rounds, not the active round. Rematches retain the aggregate;
 new rooms and new local tables reset it. AI display identities remain stable
