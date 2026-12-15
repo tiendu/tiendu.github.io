@@ -134,8 +134,13 @@ body.ru-table-open .game-page.ru-game-page { min-height: 0; }
 .rummy .ru-cards .playing-card-suit { font-size: 28px; }
 .rummy .ru-cards .playing-card.is-new { border-color: var(--ru-good); }
 .rummy .ru-cards .playing-card[aria-pressed=true] { transform: translateY(-5px); background: #383b59; border-color: var(--ru-accent); box-shadow: inset 0 0 0 1px var(--ru-accent); }
-.rummy .ru-cards .ru-group-meld { border-bottom: 3px solid var(--ru-good); }
-.rummy .ru-cards .ru-group-pair { border-bottom: 3px solid #d1b78a; }
+/* Hints are independent of sort mode and only appear on the local play phase. */
+.rummy .ru-cards .ru-hint-meld { border-bottom: 3px solid var(--ru-good); }
+.rummy .ru-cards .ru-hint-lay { border-bottom: 3px solid var(--ru-accent); }
+.rummy .ru-cards .ru-hint-pair { border-bottom: 3px solid #d1b78a; }
+.rummy .ru-cards .playing-card[aria-pressed=true] { border-color: var(--ru-accent); }
+.ru-meld.is-suggested-target { border-color: var(--ru-accent); background: #303149; }
+.ru-guidance.is-suggestion { color: var(--ru-accent); }
 .rummy .ru-cards .ru-group-start:not(:first-child) { margin-left: 3px; }
 .ru-guidance { min-height: 17px; color: var(--ru-muted); font-size: 12px; line-height: 1.25; text-align: center; }
 .ru-board.is-draw .ru-guidance, .ru-board.is-waiting .ru-guidance { visibility: hidden; }

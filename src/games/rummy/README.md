@@ -19,6 +19,14 @@ by bot slot for a session, although profiles are sampled anew each round.
 
 Smart sorting groups disjoint complete melds and then potential pairs, using
 only the visible hand. It does not play a move or alter the game engine.
+Select several tiles to extend a public meld in either direction; the client
+orders the existing single-card lay operations. Suggest previews up to twelve
+ranked legal batches (melds and layoffs), prioritizing an immediate win and then
+hand reduction. Stage applies the preview without committing the turn; Undo
+reverses one complete batch. Discard or Finish is always an explicit decision.
+Passive hints use only the local hand and public table, independent of sort mode.
+They distinguish complete melds, additions and potential pairs. A staged batch
+cannot strand an illegally returnable drawn card with no legal continuation.
 Movement animations are presentation-only and respect reduced motion.
 
 ## Room lifecycle
