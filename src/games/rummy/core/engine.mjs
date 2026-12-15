@@ -8,7 +8,7 @@ export function valid(cards){if(cards.length<3||new Set(cards).size!==cards.leng
 export function create(n,random){if(!Number.isInteger(n)||n<2||n>6)throw Error('seats');const stock=shuffle(DECK,random),hands=Array.from({length:n},()=>stock.splice(0,n<=4?7:6));return {hands,stock,pile:[stock.pop()],melds:[],known:hands.map(()=>[]),turn:0,phase:'draw',taken:null,winner:null,moves:0,recycles:0,forcedNoProgress:0,stallReason:null,stalled:false};}
 export function observation(g,p){return {me:p,hand:[...g.hands[p]],counts:g.hands.map(h=>h.length),stock:g.stock.length,pile:[...g.pile],melds:g.melds.map(m=>({owner:m.owner,cards:[...m.cards]})),known:g.known.map(a=>[...a]),turn:g.turn,phase:g.phase,taken:g.taken,moves:g.moves,forcedNoProgress:g.forcedNoProgress??0};}
 // Refill only from older discards; the visible top card stays available.
-function recycleStock(g,random){
+export function recycleStock(g,random){
  if(g.stock.length||g.pile.length<2)return false;
  g.stock=shuffle(g.pile.splice(0,g.pile.length-1),random);
  g.recycles=(g.recycles??0)+1;
@@ -31,4 +31,4 @@ else {
  if(g.stallReason)g.stalled=true;
  else if(recycleStock(g,random))g.forcedNoProgress=0;
 }}
-export function invariant(g){const all=[...g.stock,...g.pile,...g.hands.flat(),...g.melds.flatMap(m=>m.cards)];if(all.length!==52||new Set(all).size!==52||g.melds.some(m=>!valid(m.cards))||g.known.some((a,i)=>a.some(c=>!g.hands[i].includes(c))))throw Error('invariant');}
+export function invariant(g){const all=[...g.stock,...g.pile,...g.hands.flat(),...g.melds.flatMap(m=>m.cards)];if(all.length!==52||new Set(all).size!==52||all.some(c=>!Number.isInteger(c)||c<0||c>=52)||g.melds.some(m=>!valid(m.cards))||g.known.some((a,i)=>a.some(c=>!g.hands[i].includes(c))))throw Error('invariant');}

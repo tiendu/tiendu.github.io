@@ -11,7 +11,7 @@ to ordinary document flow.
 
 First out wins. Other seats rank by remaining card count, then by remaining
 points (Ace = 1, face cards = 10). Exact ties share competition rank (1, 2, 2,
-4). A draw ranks all seats but awards no win. When the stock is empty at the end of a non-terminal turn, the engine automatically shuffles all discards except the top card before the next draw. Older saved tables retain a safe fallback when drawing stock. If the stock is empty and only one discard remains, the shared table automatically draws it before publishing the next turn. The player still chooses how to meld and discard; the auto-drawn card cannot be immediately returned. Existing rooms normalize on their next saved event. Three consecutive table rounds of forced draws without any hand reduction end the round as a draw; a successful meld or layoff resets the counter. The 240-turn cap remains a final safeguard. The authoritative
+4). A draw ranks all seats but awards no win. When the stock is empty at the end of a non-terminal turn, the engine automatically shuffles all discards except the top card before the next draw. Older saved tables are normalized before the next state is published. If the stock is empty and only one discard remains, the shared table automatically draws it before publishing the next turn. The player still chooses how to meld and discard; the auto-drawn card cannot be immediately returned. Existing rooms normalize on their next saved event. Three consecutive table rounds of forced draws without any hand reduction end the round as a draw; a successful meld or layoff resets the counter. The 240-turn cap remains a final safeguard. The authoritative
 projection emits final hands only after the round ends. Session standings
 include completed rounds, not the active round. Rematches retain the aggregate;
 new rooms and new local tables reset it. AI display identities remain stable
@@ -20,6 +20,16 @@ by bot slot for a session, although profiles are sampled anew each round.
 Smart sorting groups disjoint complete melds and then potential pairs, using
 only the visible hand. It does not play a move or alter the game engine.
 Movement animations are presentation-only and respect reduced motion.
+
+## Room lifecycle
+
+A disconnected player keeps their seat until the round ends. An explicit Exit
+removes room membership; their remaining turns are completed by AI on a short
+timeout, without changing the current round's identities or cards. Host control
+passes to an online member. Between rounds, a full room can reclaim an offline
+non-host reservation. Returning members who missed a rematch watch until the
+next round; rematch seat counts expand if necessary to include all online guests.
+The client bounds connection and join waits and handles rejected reconnect keys.
 
 ## Verification and deployment
 

@@ -8,7 +8,7 @@ import {roomSocketURL} from '../../shared/client/rooms.mjs';
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
 const short=c=>c==null?'—':`${RANKS[c%13]}${SUITS[Math.floor(c/13)]}`;
 export function mountRummy(root=document.querySelector('[data-rummy]')){
- if(!root||root.dataset.mounted)return;root.dataset.mounted='1';const $=s=>root.querySelector(`[data-${s}]`),backend=root.dataset.backend.replace(/\/$/,'');
+ if(!root||root.dataset.mounted)return;root.dataset.mounted='1';const $=s=>root.querySelector(`[data-${s}]`),backend=(root.dataset.backend??'').trim().replace(/\/+$/,'');
  root.closest('.game-page')?.classList.add('ru-game-page');
  // Older mobile browsers may lack dynamic viewport units or :has().
  function updateViewport(){
@@ -19,22 +19,64 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
  window.addEventListener('resize',updateViewport);
  window.visualViewport?.addEventListener('resize',updateViewport);
  updateViewport();
- let local=null,state=null,room=null,identity=null,socket=null,session=null,mode=null,timer=null,retry=null,attempt=0,waiting=false,connecting=false,selected=new Set(),ops=[],sort='smart',newCard=null,suggestionIndex=0,resultRev=null;
+ let local=null,state=null,room=null,identity=null,socket=null,session=null,mode=null,timer=null,retry=null,handshake=null,ack=null,attempt=0,waiting=false,connecting=false,selected=new Set(),ops=[],sort='smart',newCard=null,suggestionIndex=0,resultRev=null;
  const setStatus=s=>{$('status').textContent=s;};const btn=(s,fn)=>$(s).addEventListener('click',fn);const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;};
  function saveSession(){try{if(session)sessionStorage.setItem('rummy-session',JSON.stringify(session));else sessionStorage.removeItem('rummy-session');}catch{}}
  function resetDraft(){selected.clear();ops=[];suggestionIndex=0;newCard=null;}
  function playerName(i){return i===state?.you?'You':state?.players[i]?.name??'Player';}
- function stop(){$('tools').open=false;for(const d of root.querySelectorAll('dialog[open]'))d.close();resultRev=null;clearTimeout(timer);clearTimeout(retry);timer=retry=null;const old=socket;socket=null;if(old)old.close();mode=null;local=null;state=null;room=null;identity=null;session=null;waiting=connecting=false;attempt=0;resetDraft();saveSession();render();}
- function receive(s){const previous=state,before=capture(root);if(!state||!s||state.rev!==s.rev||state.phase!==s.phase||state.turn!==s.turn||state.winner!==s.winner||state.stalled!==s.stalled){resetDraft();}if(state&&s&&state.you===s.you&&state.turn===s.turn&&s.you===s.turn&&state.phase==='draw'&&s.phase==='play')newCard=s.hand.find(c=>!state.hand.includes(c))??null;if(s?.source?.forced&&s.you===s.turn&&s.phase==='play'&&s.hand.includes(s.source.card))newCard=s.source.card;state=s;waiting=false;render();animateChange(root,before,previous,s);
+ function stop(){$('tools').open=false;for(const d of root.querySelectorAll('dialog[open]'))d.close();resultRev=null;clearTimeout(timer);clearTimeout(retry);clearTimeout(handshake);clearTimeout(ack);timer=retry=handshake=ack=null;const old=socket;socket=null;if(old)old.close();mode=null;local=null;state=null;room=null;identity=null;session=null;waiting=connecting=false;attempt=0;resetDraft();saveSession();render();}
+ function receive(s){const previous=state,before=capture(root);if(!state||!s||state.rev!==s.rev||state.phase!==s.phase||state.turn!==s.turn||state.winner!==s.winner||state.stalled!==s.stalled){resetDraft();}if(state&&s&&state.you===s.you&&state.turn===s.turn&&s.you===s.turn&&state.phase==='draw'&&s.phase==='play')newCard=s.hand.find(c=>!state.hand.includes(c))??null;if(s?.source?.forced&&s.you===s.turn&&s.phase==='play'&&s.hand.includes(s.source.card))newCard=s.source.card;state=s;
+  // Presence-only broadcasts can arrive before our move is acknowledged.
+  if((!previous&&s)||(previous&&(!s||previous.rev!==s.rev))){waiting=false;clearTimeout(ack);}
+  render();animateChange(root,before,previous,s);
   if(s&&(s.stalled||s.winner!==null)&&resultRev!==s.rev){resultRev=s.rev;openResults();}
   else if(s&&!s.stalled&&s.winner===null){resultRev=null;if($('results-dialog').open)$('results-dialog').close();}
  }
- function localUpdate(){receive(view(local,'local'));clearTimeout(timer);if(!done(local)&&local.players[local.g.turn].bot)timer=setTimeout(()=>{try{auto(local,random);localUpdate();}catch(e){setStatus(e.message);}},1250);}
+ function localUpdate(){receive(view(local,'local'));clearTimeout(timer);if(!done(local)&&local.players[local.g.turn].bot)timer=setTimeout(()=>{
+  try{auto(local,random);localUpdate();}catch(e){
+   // Do not strand the UI on a bot turn after an unexpected engine exception.
+   console.error('Rummy local bot:',e);local.g.stalled=true;local.g.stallReason='engine-error';local.deadline=0;local.rev++;localUpdate();setStatus('Round ended due to an engine error.');
+  }
+ },1250);}
  function startLocal(rematch=false){const stats=rematch&&local?sessionStats(local):[];stop();mode='local';local=startTable([{id:'local',name:$('name').value.trim().slice(0,16)||'You'}],Number($('seats').value),random,Date.now(),stats);localUpdate();setStatus('');}
- function send(msg){if(!socket||socket.readyState!==1){setStatus('Reconnecting…');return false;}socket.send(JSON.stringify(msg));return true;}
- function submit(msg){if(!state||waiting)return;try{if(mode==='local'){act(local,'local',{...msg,rev:state.rev},random);localUpdate();}else if(send({...msg,rev:state.rev})){waiting=true;render();}setStatus('');}catch(e){setStatus(e.message);}}
- function connect(){if(mode!=='online'||!session)return;clearTimeout(retry);connecting=true;render();const ws=new WebSocket(roomSocketURL(backend,session.room,'rummy'));socket=ws;ws.onopen=()=>{if(socket!==ws)return;send({type:'join',name:session.name,key:session.key,token:session.token});};ws.onmessage=e=>{if(socket!==ws)return;let m;try{m=JSON.parse(e.data);}catch{return;}if(m.type==='identity'){identity=m.you;session.key=m.key;delete session.token;saveSession();attempt=0;connecting=false;setStatus('');}else if(m.type==='state'){room=m;connecting=false;receive(m.table);}else if(m.type==='error'){waiting=false;setStatus(m.error);if(!identity){stop();setStatus(m.error);}else render();}};ws.onclose=e=>{if(socket!==ws)return;socket=null;waiting=false;connecting=true;render();if(e.code===1000||e.code===1008||attempt>=7){stop();setStatus('Room disconnected. Join again.');return;}setStatus('Reconnecting…');retry=setTimeout(connect,Math.min(8000,500*2**attempt++));};ws.onerror=()=>{};}
- async function createRoom(){if(!backend||connecting)return;$('room-seats').value=$('seats').value;connecting=true;render();try{const r=await fetch(`${backend}/rummy/rooms`,{method:'POST'});if(!r.ok)throw Error(await r.text());const x=await r.json();session={room:x.room,token:x.token,name:$('name').value.trim()||'Player'};mode='online';saveSession();connect();}catch(e){connecting=false;render();setStatus(e.message);}}
+ function send(msg){if(!socket||socket.readyState!==1){setStatus('Not connected.');return false;}try{socket.send(JSON.stringify(msg));return true;}catch{setStatus('Unable to send. Reconnect and try again.');return false;}}
+ function beginWaiting(){waiting=true;clearTimeout(ack);const ws=socket;ack=setTimeout(()=>{if(waiting&&socket===ws)ws.close(4000,'Move acknowledgement timeout');},12000);}
+ function leave(){if(mode==='online'&&socket?.readyState===1)send({type:'leave'});stop();setStatus('');}
+ function submit(msg){if(!state||waiting||connecting||state.you!==state.turn||state.stalled||state.winner!==null)return;try{if(mode==='local'){act(local,'local',{...msg,rev:state.rev},random);localUpdate();setStatus('');}else if(send({...msg,rev:state.rev})){beginWaiting();setStatus('');render();}}catch(e){setStatus(e.message);}}
+ function requestStart(seats){if(waiting||connecting||identity!==room?.host)return;if(send({type:'start',seats})){beginWaiting();setStatus('');render();}}
+ function connect(){
+  if(mode!=='online'||!session)return;
+  clearTimeout(retry);clearTimeout(handshake);connecting=true;render();
+  let ws;try{ws=new WebSocket(roomSocketURL(backend,session.room,'rummy'));}catch{stop();setStatus('Invalid multiplayer endpoint.');return;}
+  socket=ws;let joined=false;
+  // A socket can open without completing the join handshake. Bound that wait.
+  handshake=setTimeout(()=>{if(socket===ws)ws.close(4000,'Join timeout');},12000);
+  ws.onopen=()=>{if(socket===ws&&!send({type:'join',name:session.name,key:session.key,token:session.token}))ws.close(4000,'Join failed');};
+  ws.onmessage=e=>{
+   if(socket!==ws)return;let m;try{m=JSON.parse(e.data);}catch{return;}
+   if(m.type==='identity'){
+    joined=true;identity=m.you;session.key=m.key;delete session.token;saveSession();
+   }else if(m.type==='state'&&joined){
+    clearTimeout(handshake);attempt=0;room=m;if(connecting)setStatus('');connecting=false;receive(m.table);
+   }else if(m.type==='error'){
+    waiting=false;clearTimeout(ack);setStatus(m.error);
+    // identity from a previous socket must not hide a failed reconnect.
+    if(!joined){stop();setStatus(m.error);}else render();
+   }
+  };
+  ws.onclose=e=>{
+   if(socket!==ws)return;clearTimeout(handshake);clearTimeout(ack);socket=null;waiting=false;connecting=true;render();
+   if(e.code===1000||e.code===1001||e.code===1008||attempt>=7){stop();setStatus(e.code===1001?'Room expired.':'Room disconnected. Join again.');return;}
+   setStatus('Reconnecting…');retry=setTimeout(connect,Math.min(8000,500*2**attempt++));
+  };
+  ws.onerror=()=>{};
+ }
+ async function createRoom(){
+  if(!backend||connecting)return;$('room-seats').value=$('seats').value;connecting=true;render();
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
+  try{const r=await fetch(`${backend}/rummy/rooms`,{method:'POST',signal:controller.signal});if(!r.ok)throw Error(await r.text());const x=await r.json();if(!/^\d{6}$/.test(x.room)||typeof x.token!=='string')throw Error('Invalid room response.');session={room:x.room,token:x.token,name:$('name').value.trim()||'Player'};mode='online';saveSession();connect();}
+  catch(e){connecting=false;render();setStatus(e.name==='AbortError'?'Room creation timed out. Try again.':e.message);}finally{clearTimeout(timeout);}
+ }
  function joinRoom(){if(!backend||connecting)return;const code=$('code').value.trim();if(!/^\d{6}$/.test(code)){setStatus('Enter a six-digit room code.');return;}session={room:code,name:$('name').value.trim()||'Player'};mode='online';saveSession();connect();}
  function staged(){return preview(state.hand,state.melds,ops,state.you);}
  function stage(op){const before=capture(root);try{preview(state.hand,state.melds,[...ops,op],state.you);ops.push(op);selected.clear();render();animateChange(root,before,state,state);setStatus('');}catch(e){setStatus(e.message);}}
@@ -66,7 +108,7 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
    }));
    if(!room)$('roster').append(node('p','ru-muted','Connecting…'));
    else if(host){const empty=seats-players.filter(p=>p.online).length;if(empty>0)$('roster').append(node('p','ru-muted',`${empty} open seat${empty===1?'':'s'} · AI fills on start`));}
-   $('start').hidden=!host;$('start').disabled=connecting||!host;$('room-settings').hidden=!host;
+   $('start').hidden=!host;$('start').disabled=connecting||waiting||!host;$('room-settings').hidden=!host;
   }
   if(!state)return;
   const p=staged(),selection=[...selected],focus=document.activeElement?.dataset?.ruCard;
@@ -77,17 +119,17 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
   if(state.you>=0)opponents.sort((a,b)=>(a.i-state.you+state.players.length)%state.players.length-(b.i-state.you+state.players.length)%state.players.length);
   $('players').style.setProperty('--ru-seats',String(Math.max(1,opponents.length)));
   $('players').replaceChildren(...opponents.map(({x,i})=>{
-   const isTurn=i===state.turn&&!over,offline=online&&!x.bot&&!room?.players.find(y=>y.id===x.id)?.online;
+   const isTurn=i===state.turn&&!over,member=room?.players.find(y=>y.id===x.id),left=online&&!x.bot&&!member,offline=online&&!x.bot&&!member?.online;
    const e=node('div','ru-player'+(isTurn?' is-turn':'')+(x.count===1?' is-danger':''));e.dataset.seatIndex=String(i);
    const name=node('strong','',x.name);name.title=x.name;
    const count=node('span','ru-count',String(x.count));count.setAttribute('aria-label',`${x.count} cards`);
-   const meta=node('small','',x.bot?'AI':offline?'Offline':'Player');
+   const meta=node('small','',x.bot?'AI':left?'Left':offline?'Offline':'Player');
    const timerTrack=node('span','ru-seat-timer');timerTrack.append(node('span','ru-seat-progress'));
    e.append(name,count,meta,timerTrack);
-   e.setAttribute('aria-label',`${x.name}, ${x.count} cards, ${x.bot?'AI':offline?'offline':'human'}${isTurn?', playing':''}`);if(isTurn)e.setAttribute('aria-current','true');return e;
+   e.setAttribute('aria-label',`${x.name}, ${x.count} cards, ${x.bot?'AI':left?'left':offline?'offline':'human'}${isTurn?', playing':''}`);if(isTurn)e.setAttribute('aria-current','true');return e;
   }));
   $('turn').textContent=state.stalled?'Match drawn':state.winner!==null?(state.winner===state.you?'You win!':`${playerName(state.winner)} wins`):connecting?'Reconnecting…':waiting?'Sending move…':own?'Your turn':`${playerName(state.turn)} is playing`;
-  $('round-state').textContent=over?'Match complete':state.phase==='draw'?'Draw one card':own&&state.source?.forced?`Auto-drawn ${short(state.source.card)}`:'Meld cards, then discard';
+  $('round-state').textContent=over?'Match complete':state.you<0?'Watching · join next round':state.phase==='draw'?'Draw one card':own&&state.source?.forced?`Auto-drawn ${short(state.source.card)}`:'Meld cards, then discard';
   root.querySelector('.ru-turnbar').classList.toggle('is-own',own);
   root.querySelector('.ru-hand').classList.toggle('is-own',own);
   $('stock-count').textContent=state.stock?`${state.stock} left`:state.canDrawStock?'Ready':'Empty';
@@ -111,7 +153,8 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
   if(!p.melds.length)$('melds').append(node('p','ru-empty','No melds yet.'));
   $('melds').scrollTop=meldScroll;
   $('table-hint').textContent=targets?`${targets} compatible meld${targets===1?'':'s'}`:'';
-  $('hand-count').textContent=`· ${p.hand.length}`;
+  $('hand-count').textContent=state.you<0?'':`· ${p.hand.length}`;
+  $('sort').hidden=state.you<0;
   $('hand').style.setProperty('--ru-hand-n',String(Math.max(1,p.hand.length)));
   const groupStarts=new Map(groups.flatMap(g=>g.cards.map((c,i)=>[c,{kind:g.kind,start:i===0,end:i===g.cards.length-1}])));
   $('hand').replaceChildren(...ordered.map(c=>{
@@ -119,7 +162,7 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
    e.dataset.ruCard=String(c);const g=groupStarts.get(c);if(g?.kind){e.classList.add('ru-group-'+g.kind);if(g.start)e.classList.add('ru-group-start');if(g.end)e.classList.add('ru-group-end');}if(c===newCard){e.classList.add('is-new');e.setAttribute('aria-label',`${label(c)}, just drawn`);}return e;
   }));
   if(focus!==undefined&&play)$('hand').querySelector(`[data-ru-card="${focus}"]`)?.focus({preventScroll:true});
-  if(!p.hand.length)$('hand').append(node('p','ru-empty',over?'No cards left.':'All cards played.'));
+  if(!p.hand.length)$('hand').append(node('p','ru-empty',state.you<0?'Watching this round. You can play the next one.':over?'No cards left.':'All cards played.'));
   $('sort').textContent=`Sort: ${sort}`;
   const meldSelected=play&&valid(selection),empty=play&&!p.hand.length,one=play&&selection.length===1;
   $('clear').hidden=!play||!selection.length;
@@ -150,7 +193,7 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
  }
  function renderResults(){
   const rows=state.results??[],mine=rows.find(r=>r.id===state.players[state.you]?.id),list=$('results-list');
-  $('result-kicker').textContent=state.stalled?(state.stallReason==='no-progress'?'Draw · no progress in 3 rounds':state.stallReason==='no-draw'?'Draw · no cards to draw':state.stallReason==='turn-limit'?'Draw · turn limit':'Draw · ranked by remaining cards'):'Round complete';
+  $('result-kicker').textContent=state.stalled?(state.stallReason==='engine-error'?'Round stopped · engine error':state.stallReason==='no-progress'?'Draw · no progress in 3 rounds':state.stallReason==='no-draw'?'Draw · no cards to draw':state.stallReason==='turn-limit'?'Draw · turn limit':'Draw · ranked by remaining cards'):'Round complete';
   $('result-title').textContent=state.stalled?'Match drawn':state.winner===state.you?'You win!':`${playerName(state.winner)} wins`;
   $('result-caption').textContent=mine?`Your place: ${mine.place} of ${rows.length} · ${mine.count} cards left`:'Final standings';
   const open=new Set([...list.querySelectorAll('details[open]')].map(e=>e.dataset.resultId));
@@ -171,8 +214,8 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
  document.addEventListener('pointerdown',e=>{if(!$('tools').contains(e.target))$('tools').open=false;});
  $('tools').addEventListener('keydown',e=>{if(e.key==='Escape'){$('tools').open=false;$('tools').querySelector('summary').focus();}});
  btn('clear',()=>{selected.clear();render();});
- btn('open-results',openResults);btn('show-results',openResults);btn('close-results',()=>$('results-dialog').close());btn('result-exit',()=>{send({type:'leave'});stop();});
+ btn('open-results',openResults);btn('show-results',openResults);btn('close-results',()=>$('results-dialog').close());btn('result-exit',leave);
  for(const name of ['history','rules']){const dialog=$(`${name}-dialog`);btn(`open-${name}`,()=>dialog.showModal());btn(`close-${name}`,()=>dialog.close());}
- btn('suggest',()=>{if(!state)return;const options=suggestions(staged().hand.sort((a,b)=>sort==='rank'?rank(a)-rank(b)||suit(a)-suit(b):a-b));if(options.length){selected=new Set(options[suggestionIndex++%options.length]);render();}});$('room-seats').addEventListener('change',render);$('code').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('join').disabled)joinRoom();});btn('solo',()=>startLocal());btn('create',createRoom);btn('join',joinRoom);btn('start',()=>send({type:'start',seats:Number($('room-seats').value)}));btn('replay',()=>{if(mode==='local')startLocal(true);else if(send({type:'start',seats:room.seats})){waiting=true;render();}});btn('back',()=>{send({type:'leave'});stop();});btn('exit',()=>{if(state&&!state.stalled&&state.winner===null&&!confirm('Leave this table?'))return;send({type:'leave'});stop();});btn('invite',async()=>{try{const u=new URL(location.href);u.searchParams.set('room',session.room);await navigator.clipboard.writeText(u.href);setStatus('Invite copied.');}catch{setStatus(`Room code: ${session.room}`);}});btn('sort',()=>{const before=capture(root);sort=sort==='smart'?'rank':sort==='rank'?'suit':'smart';render();animateChange(root,before,state,state);});btn('meld',()=>stage({type:'meld',cards:[...selected]}));btn('undo',()=>{const before=capture(root);ops.pop();selected.clear();render();animateChange(root,before,state,state);});btn('discard-action',()=>submit({type:'play',ops,discard:[...selected][0]}));btn('finish',()=>submit({type:'play',ops,discard:null}));
- setInterval(()=>{const remaining=state?.deadline?Math.max(0,Math.ceil((state.deadline-Date.now())/1000)):0;$('clock').textContent=state&&mode==='online'&&!state.stalled&&state.winner===null?`${remaining}s`:'';$('clock').classList.toggle('is-urgent',!!state&&mode==='online'&&remaining<=10);const active=root.querySelector('.ru-player.is-turn .ru-seat-progress');if(active){const duration=state?.players[state.turn]?.bot?1250:30000;active.style.width=mode==='online'||state?.players[state.turn]?.bot?`${Math.max(0,Math.min(100,(state.deadline-Date.now())/duration*100))}%`:'100%';}},100);const invite=new URL(location.href).searchParams.get('room');if(invite&&/^\d{6}$/.test(invite))$('code').value=invite;try{const saved=JSON.parse(sessionStorage.getItem('rummy-session')||'null');if(backend&&saved?.key&&(!invite||invite===saved.room)){session=saved;mode='online';connect();}}catch{}render();if(!backend)setStatus('Online backend not configured. Local play is available.');
+ btn('suggest',()=>{if(!state)return;const options=suggestions(staged().hand.sort((a,b)=>sort==='rank'?rank(a)-rank(b)||suit(a)-suit(b):a-b));if(options.length){selected=new Set(options[suggestionIndex++%options.length]);render();}});$('room-seats').addEventListener('change',render);$('code').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('join').disabled)joinRoom();});btn('solo',()=>startLocal());btn('create',createRoom);btn('join',joinRoom);btn('start',()=>requestStart(Number($('room-seats').value)));btn('replay',()=>{if(mode==='local')startLocal(true);else requestStart(Math.max(room.seats,room.players.filter(p=>p.online).length));});btn('back',leave);btn('exit',()=>{if(state&&state.you>=0&&!state.stalled&&state.winner===null&&!confirm('Leave this table?'))return;leave();});btn('invite',async()=>{try{const u=new URL(location.href);u.searchParams.set('room',session.room);await navigator.clipboard.writeText(u.href);setStatus('Invite copied.');}catch{setStatus(`Room code: ${session.room}`);}});btn('sort',()=>{const before=capture(root);sort=sort==='smart'?'rank':sort==='rank'?'suit':'smart';render();animateChange(root,before,state,state);});btn('meld',()=>stage({type:'meld',cards:[...selected]}));btn('undo',()=>{const before=capture(root);ops.pop();selected.clear();render();animateChange(root,before,state,state);});btn('discard-action',()=>submit({type:'play',ops,discard:[...selected][0]}));btn('finish',()=>submit({type:'play',ops,discard:null}));
+ setInterval(()=>{const remaining=state?.deadline?Math.max(0,Math.ceil((state.deadline-Date.now())/1000)):0;$('clock').textContent=state&&mode==='online'&&!state.stalled&&state.winner===null?`${remaining}s`:'';$('clock').classList.toggle('is-urgent',!!state&&mode==='online'&&remaining<=10);const active=root.querySelector('.ru-player.is-turn .ru-seat-progress');if(active){const actor=state?.players[state.turn],duration=actor?.bot||(mode==='online'&&!room?.players.some(p=>p.id===actor?.id))?1250:30000;active.style.width=mode==='online'||state?.players[state.turn]?.bot?`${Math.max(0,Math.min(100,(state.deadline-Date.now())/duration*100))}%`:'100%';}},100);const invite=new URL(location.href).searchParams.get('room');if(invite&&/^\d{6}$/.test(invite))$('code').value=invite;try{const saved=JSON.parse(sessionStorage.getItem('rummy-session')||'null');if(backend&&(saved?.key||saved?.token)&&/^\d{6}$/.test(saved.room)&&(!invite||invite===saved.room)){session=saved;mode='online';connect();}}catch{}render();if(!backend)setStatus('Online backend not configured. Local play is available.');
 }

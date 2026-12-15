@@ -126,7 +126,9 @@ body.ru-table-open .game-page.ru-game-page { min-height: 0; }
 .ru-hand-head h2 { color: var(--ru-ink); white-space: nowrap; }
 .ru-hand-head [data-draft] { flex: 1; text-align: center; }
 .ru-hand-head button { min-height: 36px !important; padding: 4px 6px !important; font-size: 12px !important; white-space: nowrap; }
-.ru-cards { display: flex; justify-content: center; align-items: center; gap: 4px; padding: 8px 2px 4px; overflow-x: auto; min-width: 0; overscroll-behavior-x: contain; }
+.ru-cards { display: flex; justify-content: flex-start; align-items: center; gap: 4px; padding: 8px 2px 4px; overflow-x: auto; min-width: 0; overscroll-behavior-x: contain; }
+.ru-cards > :first-child { margin-left: auto; }
+.ru-cards > :last-child { margin-right: auto; }
 .rummy .ru-cards .playing-card { width: 76px; height: 78px; flex: 0 0 76px; transition: transform .15s, background .15s, border-color .15s; }
 .rummy .ru-cards .playing-card-rank { font-size: 30px; }
 .rummy .ru-cards .playing-card-suit { font-size: 28px; }

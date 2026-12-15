@@ -23,7 +23,7 @@ export function fastPlay(o,p='balanced'){
   if(s>score){best=a;score=s;}
  }return best;
 }
-export function fastDraw(o,profile='balanced'){const c=o.pile.at(-1);if(c===undefined)return 'stock';if(!o.stock&&o.pile.length<2)return 'pile';const p=fastPlay({...o,hand:[...o.hand,c],taken:c},profile);return p.left.length<o.hand.length||exact([...o.hand,c])>exact(o.hand)?'pile':'stock';}
+export function fastDraw(o,profile='balanced'){const c=o.pile.at(-1);if(c===undefined)return 'stock';if(!o.stock&&o.pile.length<2)return 'pile';const p=fastPlay({...o,hand:[...o.hand,c],pile:o.pile.slice(0,-1),taken:c},profile);return p.left.length<o.hand.length||exact([...o.hand,c])>exact(o.hand)?'pile':'stock';}
 function restore(o,w){return {hands:w.hands.map((h,i)=>i===o.me?[...o.hand]:[...h]),stock:[...w.stock],pile:[...o.pile],melds:o.melds.map(m=>({owner:m.owner,cards:[...m.cards]})),known:o.known.map(h=>[...h]),turn:o.turn,phase:o.phase,taken:o.taken,moves:o.moves,recycles:0,forcedNoProgress:o.forcedNoProgress??0,stallReason:null,winner:null,stalled:false};}
 function terminal(g,me){if(g.winner===me)return 1;if(g.winner!==null)return -1;if(g.stalled)return 0;return null;}
 function rollout(o,w,a,seed,cycles){const g=restore(o,w),r=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};apply(g,o.me,a,r);for(let i=0;i<cycles*o.counts.length;i++){const t=terminal(g,o.me);if(t!==null)return t;const p=g.turn;const d=fastDraw(observation(g,p));draw(g,p,d,r);apply(g,p,fastPlay(observation(g,p)),r);}const t=terminal(g,o.me);if(t!==null)return t;const me=g.hands[o.me].length,other=Math.min(...g.hands.filter((_,i)=>i!==o.me).map(h=>h.length));return Math.max(-.8,Math.min(.8,(other-me)/8));}

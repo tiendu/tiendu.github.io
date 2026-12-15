@@ -1,4 +1,4 @@
-import {create,observation,draw,apply,valid,invariant,STALEMATE_ROUNDS} from './engine.mjs';
+import {create,observation,draw,apply,valid,invariant,STALEMATE_ROUNDS,recycleStock} from './engine.mjs';
 import {results,sessionStats} from './results.mjs';
 import {decide,personality} from '../ai/ai.mjs';
 export const TURN_MS=30000, BOT_MS=1250;
@@ -16,8 +16,10 @@ function schedule(t,now){t.deadline=done(t)?0:now+(t.players[t.g.turn].bot?BOT_M
 // primitive explicit for simulations; both local and online tables use this.
 // Idempotent, including when a persisted room is loaded during a forced turn.
 export function prepareTurn(t,random=Math.random){
- if(done(t)||t.g.phase!=='draw'||t.g.stock.length||t.g.pile.length>1)return false;
+ if(done(t)||t.g.phase!=='draw'||t.g.stock.length)return false;
  const g=t.g;
+ // Normalize older saved rounds before a player or AI sees the draw choice.
+ if(recycleStock(g,random)){g.forcedNoProgress=0;t.rev++;invariant(g);return true;}
  if(!g.pile.length){g.stalled=true;g.stallReason='no-draw';t.deadline=0;t.source=null;t.rev++;return true;}
  const p=g.turn,c=draw(g,p,'pile',random);
  t.source={player:p,source:'pile',card:c,recycled:false,forced:true};t.rev++;

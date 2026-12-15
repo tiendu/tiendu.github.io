@@ -131,7 +131,7 @@ test('normal draw choices remain manual; an exhausted saved table can normalize 
  const t=exhausted(),g=t.g;g.stock.push(g.hands[0].pop());
  const before=JSON.stringify(t);assert(!prepareTurn(t,rng(1)));assert.equal(JSON.stringify(t),before);
  const u=exhausted();u.g.pile.unshift(u.g.hands[0].pop());
- const snapshot=JSON.stringify(u);assert(!prepareTurn(u,rng(1)));assert.equal(JSON.stringify(u),snapshot);
+ assert(prepareTurn(u,rng(1)));assert.equal(u.g.phase,'draw');assert.equal(u.g.stock.length,1);assert.deepEqual(u.g.pile,[26]);assert.equal(u.g.recycles,1);assert(!prepareTurn(u,rng(1)));invariant(u.g);
  const old=exhausted();const restored=structuredClone(old);assert(prepareTurn(restored,rng(1)));assert.equal(restored.g.taken,26);assert.equal(restored.deadline,old.deadline);assert(!prepareTurn(restored));invariant(restored.g);
 });
 test('legacy no-draw state ends safely instead of invoking AI on an empty pile',()=>{
