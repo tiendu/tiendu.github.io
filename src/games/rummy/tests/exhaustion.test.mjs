@@ -69,3 +69,38 @@ test('online room applies forced draws and returns final standings without award
 test('240-turn safeguard remains independent of forced-draw counter',()=>{
  const t=exhausted();t.g.moves=239;pass(t);assert.equal(t.g.stallReason,'turn-limit');assert(done(t));
 });
+
+test('stock automatically refills before the next player sees the draw phase',()=>{
+ const t=exhausted(),g=t.g;
+ g.stock.push(g.hands[0].pop());
+ const id=t.players[0].id;
+ act(t,id,{type:'draw',source:'stock',rev:0},rng(7),0);
+ assert.equal(g.stock.length,0);assert.equal(g.recycles,0);
+ const discarded=g.hands[0][0];
+ act(t,id,{type:'play',ops:[],discard:discarded,rev:t.rev},rng(7),0);
+ assert.equal(g.phase,'draw');assert.equal(g.turn,1);assert.deepEqual(g.stock,[26]);assert.deepEqual(g.pile,[discarded]);
+ assert.equal(g.recycles,1);assert.equal(t.history[0].recycledAfter,true);assert.equal(t.history[0].recycled,false);
+ const next=view(t,t.players[1].id);assert.equal(next.stock,1);assert(next.canDrawStock);assert.equal(next.discard,discarded);assert.equal(next.results,null);
+ // The next player can still take the face-up discard instead of drawing stock.
+ act(t,t.players[1].id,{type:'draw',source:'pile',rev:t.rev},rng(8),0);
+ assert.equal(g.taken,discarded);assert.equal(g.stock.length,1);assert.equal(g.recycles,1);invariant(g);
+});
+
+test('automatic reshuffle is seeded and keeps the latest discard out of the stock',()=>{
+ function finish(seed){
+  const t=exhausted(6),g=t.g;
+  g.stock.push(g.hands[0].pop());g.pile.unshift(...g.hands[1].splice(0,1),...g.hands[2].splice(0,1));
+  const id=t.players[0].id;act(t,id,{type:'draw',source:'stock',rev:0},rng(seed),0);
+  const expected=[...g.pile];const discard=g.hands[0][0];
+  act(t,id,{type:'play',ops:[],discard,rev:t.rev},rng(seed),0);
+  assert.deepEqual(g.pile,[discard]);assert.deepEqual([...g.stock].sort((a,b)=>a-b),expected.sort((a,b)=>a-b));invariant(g);return g.stock;
+ }
+ assert.deepEqual(finish(12),finish(12));
+});
+
+test('a terminal turn does not reshuffle and preserves final standings',()=>{
+ const t=exhausted(),g=t.g;g.stock.push(g.hands[0].pop());g.moves=239;
+ const id=t.players[0].id;act(t,id,{type:'draw',source:'stock',rev:0},rng(2),0);
+ act(t,id,{type:'play',ops:[],discard:g.hands[0][0],rev:t.rev},rng(3),0);
+ assert(done(t));assert.equal(g.stallReason,'turn-limit');assert.equal(g.recycles,0);assert.equal(t.history[0].recycledAfter,false);assert.equal(view(t,id).results.length,2);invariant(g);
+});

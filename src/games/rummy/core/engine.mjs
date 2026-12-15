@@ -7,8 +7,15 @@ export function shuffle(a,random){a=[...a];for(let i=a.length-1;i>0;i--){const j
 export function valid(cards){if(cards.length<3||new Set(cards).size!==cards.length||cards.some(c=>!Number.isInteger(c)||c<0||c>=52))return false;const r=cards.map(rank).sort((a,b)=>a-b);return (cards.length<=4&&r.every(x=>x===r[0]))||(cards.every(c=>suit(c)===suit(cards[0]))&&r.every((x,i)=>x===r[0]+i));}
 export function create(n,random){if(!Number.isInteger(n)||n<2||n>6)throw Error('seats');const stock=shuffle(DECK,random),hands=Array.from({length:n},()=>stock.splice(0,n<=4?7:6));return {hands,stock,pile:[stock.pop()],melds:[],known:hands.map(()=>[]),turn:0,phase:'draw',taken:null,winner:null,moves:0,recycles:0,forcedNoProgress:0,stallReason:null,stalled:false};}
 export function observation(g,p){return {me:p,hand:[...g.hands[p]],counts:g.hands.map(h=>h.length),stock:g.stock.length,pile:[...g.pile],melds:g.melds.map(m=>({owner:m.owner,cards:[...m.cards]})),known:g.known.map(a=>[...a]),turn:g.turn,phase:g.phase,taken:g.taken,moves:g.moves,forcedNoProgress:g.forcedNoProgress??0};}
-export function draw(g,p,source,random){if(g.winner!==null||g.stalled||g.turn!==p||g.phase!=='draw')throw Error('draw phase');let c;if(source==='pile'&&g.pile.length){c=g.pile.pop();g.known[p].push(c);g.taken=c;}else if(source==='stock'){if(!g.stock.length){if(g.pile.length<2)throw Error('empty stock');g.stock=shuffle(g.pile.splice(0,g.pile.length-1),random);g.recycles++;}c=g.stock.pop();g.taken=null;}else throw Error('draw source');g.hands[p].push(c);g.phase='play';return c;}
-export function apply(g,p,plan){if(g.winner!==null||g.stalled||g.turn!==p||g.phase!=='play')throw Error('play phase');// A forced draw consumes the only discard, leaving both piles empty.
+// Refill only from older discards; the visible top card stays available.
+function recycleStock(g,random){
+ if(g.stock.length||g.pile.length<2)return false;
+ g.stock=shuffle(g.pile.splice(0,g.pile.length-1),random);
+ g.recycles=(g.recycles??0)+1;
+ return true;
+}
+export function draw(g,p,source,random){if(g.winner!==null||g.stalled||g.turn!==p||g.phase!=='draw')throw Error('draw phase');let c;if(source==='pile'&&g.pile.length){c=g.pile.pop();g.known[p].push(c);g.taken=c;}else if(source==='stock'){if(!g.stock.length&&!recycleStock(g,random))throw Error('empty stock');c=g.stock.pop();g.taken=null;}else throw Error('draw source');g.hands[p].push(c);g.phase='play';return c;}
+export function apply(g,p,plan,random=Math.random){if(g.winner!==null||g.stalled||g.turn!==p||g.phase!=='play')throw Error('play phase');// A forced draw consumes the only discard, leaving both piles empty.
 const forced=g.taken!==null&&!g.stock.length&&!g.pile.length;
 const previousCount=g.hands[p].length-1;
 const h=[...g.hands[p]],melds=g.melds.map(m=>({owner:m.owner,cards:[...m.cards]})),known=[...g.known[p]];const remove=c=>{const i=h.indexOf(c);if(i<0)throw Error('card not owned');h.splice(i,1);const k=known.indexOf(c);if(k>=0)known.splice(k,1);};for(const op of plan.ops){if(op.type==='meld'){if(!valid(op.cards))throw Error('invalid meld');op.cards.forEach(remove);melds.push({owner:p,cards:[...op.cards]});}else if(op.type==='lay'){const m=melds[op.index];if(!m||!valid([...m.cards,op.card]))throw Error('invalid layoff');remove(op.card);m.cards.push(op.card);}else throw Error('invalid operation');}if(plan.discard!==null){if(plan.discard===g.taken)throw Error('cannot return picked discard');remove(plan.discard);}else if(h.length)throw Error('discard required');g.hands[p]=h;g.melds=melds;g.known[p]=known;if(plan.discard!==null)g.pile.push(plan.discard);g.moves++;g.taken=null;
@@ -22,5 +29,6 @@ else {
  else if(g.forcedNoProgress>=STALEMATE_ROUNDS*g.hands.length)g.stallReason='no-progress';
  else if(g.moves>=240)g.stallReason='turn-limit';
  if(g.stallReason)g.stalled=true;
+ else if(recycleStock(g,random))g.forcedNoProgress=0;
 }}
 export function invariant(g){const all=[...g.stock,...g.pile,...g.hands.flat(),...g.melds.flatMap(m=>m.cards)];if(all.length!==52||new Set(all).size!==52||g.melds.some(m=>!valid(m.cards))||g.known.some((a,i)=>a.some(c=>!g.hands[i].includes(c))))throw Error('invariant');}
