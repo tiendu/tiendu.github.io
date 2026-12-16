@@ -235,8 +235,10 @@ body.ru-table-open .game-page.ru-game-page { min-height: 0; }
 
 /* Assistance is opt-in per device and never submits a move. */
 .ru-pile.can-draw.is-advised .playing-card { border: 2px solid var(--ru-good); background: #26362f; }
-.ru-settings label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; border-bottom: 1px solid var(--ru-line); }
-.ru-settings label span { display: grid; gap: 3px; }
-.ru-settings label small { font-size: 12px; color: var(--ru-muted); }
+.ru-settings label, .ru-settings .ru-sound-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; border-bottom: 1px solid var(--ru-line); }
+.ru-settings label span, .ru-settings .ru-sound-setting span { display: grid; gap: 3px; }
+.ru-settings label small, .ru-settings .ru-sound-setting small { font-size: 12px; color: var(--ru-muted); }
 .rummy .ru-settings input[type=checkbox] { min-height: 0; width: 24px; height: 24px; padding: 0; accent-color: var(--ru-accent); flex: none; }
 .rummy.no-motion .playing-card { transition: none; }
+
+.rummy .ru-sound-setting [data-game-sound] { flex: none; white-space: nowrap; font-size: 12px; }

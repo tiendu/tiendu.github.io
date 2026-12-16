@@ -5,5 +5,7 @@ import RummyGame from '../../games/rummy/Game.astro';
 <GameLayout title="Rummy" description="Draw, meld and discard. Play with friends and intelligent computer opponents at a table of up to six."><RummyGame /></GameLayout>
 <script>
   import {mountRummy} from '../../games/rummy/client/main.mjs';
-  mountRummy();
+  import {mountGameSound} from '../../games/shared/game-sound';
+  const root = document.querySelector<HTMLElement>('[data-rummy]');
+  if (root && !root.dataset.mounted) mountRummy(root, mountGameSound(root, 'rummy'));
 </script>

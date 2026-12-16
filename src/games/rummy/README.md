@@ -63,3 +63,11 @@ Older stored tables without previous statistics remain readable. Older frontend
 builds can ignore the additional projection fields. Reload clients after both
 services are updated; the new frontend can show a basic result if an older
 Worker has not yet supplied final hands.
+
+## Sound
+
+Settings contains the shared arcade sound toggle, off by default and saved per
+device. Web Audio synthesizes short tile, turn and result cues; no audio assets
+or network requests are required. Local staging plays immediately; completed
+turns use accepted table revisions. Reconnect snapshots and repeated presence
+broadcasts are silent. Muting and leaving cancel scheduled audio.

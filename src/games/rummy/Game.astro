@@ -1,6 +1,7 @@
 ---
 import '../shared/cards/cards.css';
 import './rummy.css';
+import SoundToggle from '../shared/ui/SoundToggle.astro';
 ---
 <div class="rummy" data-rummy data-backend={import.meta.env.PUBLIC_RUMMY_BACKEND_URL || ''}>
   <header class="ru-head">
@@ -79,6 +80,7 @@ import './rummy.css';
     <label><span><strong>Smart suggestions</strong><small>Draw, meld, add or discard advice</small></span><input type="checkbox" data-pref-suggest checked /></label>
     <label><span><strong>Passive hints</strong><small>Playable tiles and card inspector</small></span><input type="checkbox" data-pref-hints checked /></label>
     <label><span><strong>Animations</strong><small>Tile movement and transitions</small></span><input type="checkbox" data-pref-animations checked /></label>
+    <div class="ru-sound-setting"><span><strong>Sound effects</strong><small>Tile sounds and turn alerts</small></span><SoundToggle class="ru-quiet" /></div>
     <p class="ru-muted">Saved on this device. Turn off suggestions and hints for unassisted play.</p>
   </dialog>
   <dialog class="ru-dialog" data-rules-dialog aria-labelledby="ru-help-title">

@@ -41,6 +41,44 @@ export const effects = {
     tone(800, 220, 0.03, 0.015, 0.055);
   },
 
+  // Rummy: short, low-volume tile contacts and restrained melodic cues.
+  cardSelect(tone) { tone(850, 420, 0.028, 0, 0.06, "triangle"); },
+  cardDeselect(tone) { tone(430, 230, 0.032, 0, 0.05, "triangle"); },
+  cardDraw(tone) {
+    tone(550, 180, 0.055, 0, 0.075, "triangle");
+    tone(1040, 360, 0.025, 0.028, 0.04, "sine");
+  },
+  cardDiscard(tone) {
+    tone(230, 85, 0.065, 0, 0.11, "triangle");
+    tone(770, 180, 0.023, 0, 0.04, "sine");
+  },
+  cardMeld(tone, intensity) {
+    const count = Math.max(2, Math.min(5, Math.round(intensity * 8)));
+    for (let i = 0; i < count; i++) tone(340 + i * 75, 135, 0.043, i * 0.035, 0.085, "triangle");
+    tone(660, 660, 0.075, count * 0.035, 0.05, "sine");
+  },
+  cardShuffle(tone) {
+    for (let i = 0; i < 5; i++) tone(650 + (i % 3) * 170, 160, 0.042, i * 0.027, 0.055, "triangle");
+  },
+  cardDeal(tone) {
+    for (let i = 0; i < 4; i++) tone(440 + i * 70, 160, 0.04, i * 0.045, 0.07, "triangle");
+  },
+  cardTurn(tone) {
+    tone(520, 520, 0.065, 0, 0.08, "sine");
+    tone(780, 780, 0.10, 0.065, 0.08, "triangle");
+  },
+  cardWin(tone) {
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i === 3 ? 0.22 : 0.11, i * 0.085, 0.10, "triangle"));
+  },
+  cardLoss(tone) {
+    tone(392, 392, 0.12, 0, 0.075, "triangle");
+    tone(294, 262, 0.17, 0.11, 0.07, "sine");
+  },
+  cardDrawGame(tone) {
+    tone(440, 440, 0.11, 0, 0.07, "sine");
+    tone(440, 440, 0.13, 0.12, 0.06, "sine");
+  },
+
   // Number keypad and explosion.
   tap(tone) { tone(720, 480, 0.035); },
   delete(tone) { tone(300, 160, 0.045); },
