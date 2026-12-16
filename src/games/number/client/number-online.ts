@@ -6,7 +6,7 @@ export interface OnlineState {
   players: {id: string; name: string; explosions?: number; connected: boolean; away: number | null}[];
   order: string[]; turn: string | null; low: number; high: number;
   revision: number; round: number; guesses: number; over: boolean; loser: string | null;
-  loserName: string; lastGuess: number | null; expires: number; target?: number;
+  loserName: string; lastGuess: number | null; expires: number | null; target?: number;
 }
 interface Hooks {
   sound: (kind: "confirm" | "leave") => void;

@@ -29,7 +29,7 @@ test('suggestion does not immediately discard the taken card or strand it',()=>{
  const a=analyzeHand(hand,[run],12);assert(a.choices.length);assert(a.choices.every(p=>p.discard!==12));
  assert.equal(canComplete([12],[run],12),false);assert.equal(canComplete([33],[run],33),true);
  assert.equal(canComplete([12,3],[run],12),true);assert.equal(canComplete([],[run],12),true);
- assert.equal(analyzeHand([0,13],[],13).choices.length,0);
+ assert.deepEqual(analyzeHand([0,13],[],13).choices.map(c=>c.discard),[0]);
 });
 test('suggestions use the existing authoritative play protocol and preserve all cards',()=>{
  const t=startTable([{id:'a',name:'A'},{id:'b',name:'B'}],2,rng(1),0),g=t.g;
@@ -41,7 +41,7 @@ test('top suggested batches match the legal-plan oracle across sampled hands',()
  const random=rng(143);let checked=0;
  for(let i=0;i<100;i++){
   const pool=DECK.filter(c=>!run.cards.includes(c));const h=[];for(let j=0;j<8;j++)h.push(pool.splice(Math.floor(random()*pool.length),1)[0]);const taken=i%2?h[0]:null;
-  const choices=analyzeHand(h,[run],taken).choices,oracle=plans(h,[run],taken).filter(p=>p.ops.length);
+  const choices=analyzeHand(h,[run],taken).choices,oracle=plans(h,[run],taken);
   assert(choices.length<=12);if(!oracle.length){assert.equal(choices.length,0);continue;}checked++;
   assert.equal(choices[0].left.length,Math.min(...oracle.map(p=>p.left.length)));
   for(const c of choices){const p=preview(h,[run],c.ops,0);assert.deepEqual([...p.hand].filter(x=>x!==c.discard).sort((a,b)=>a-b),[...c.left].sort((a,b)=>a-b));assert(c.discard===null?!p.hand.length:p.hand.includes(c.discard)&&c.discard!==taken);}

@@ -32,7 +32,7 @@ PUBLIC_RUMMY_BACKEND_URL=http://localhost:8787 npm run dev
 Open `/games/rummy/` on separate browser sessions. Create a room, join with
 its six-digit code, choose the seat count and start. Reload to test reconnect.
 The server completes a turn via AI after 30 seconds; bot turns have a 1.25s
-presentation delay. Rooms expire after one hour. New human joins during an
+presentation delay. Rooms expire after 60 continuous minutes without a connected human. New human joins during an
 active match are rejected; existing seat keys can reconnect. No spectators in v1.
 
 ## Deploy
@@ -43,7 +43,7 @@ Use the existing `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets (or
 `RUMMY_BACKEND=cloudflare`, run the RUMMY multiplayer backend workflow, copy its
 HTTPS Worker origin into `PUBLIC_RUMMY_BACKEND_URL`, and rerun Pages deployment.
 The frontend has no deployment credentials. Missing backend URL disables online
-creation/join; local play remains available. Worker cap: 20 rooms, fixed one-hour
+creation/join; local play remains available. Worker cap: 20 rooms, 60-minute idle
 lease, 10 creates / 120 connections per IP per minute. Use the dashboard to
 verify CPU, request and alarm usage; this patch does not change billing plans.
 

@@ -8,7 +8,7 @@ const requireWs = createRequire(new URL('../../../../multiplayer/package.json', 
 const {WebSocketServer} = requireWs('ws');
 import {RoomSession} from './room-service.mjs';
 import {reserveRoom} from '../../shared/server/admission.mjs';
-import {newRoom} from './rules.mjs';
+import {newRoom,TTL} from './rules.mjs';
 
 // One process / one replica. SQLite stores rooms across process restarts.
 export async function startServer(options={}) {
@@ -23,7 +23,13 @@ export async function startServer(options={}) {
   db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL, state TEXT NOT NULL)');
   const lookup=db.prepare('SELECT * FROM rooms WHERE code=? AND expires>?');
   const select=db.prepare('SELECT state FROM rooms WHERE id=?');
-  const update=db.prepare('UPDATE rooms SET state=? WHERE id=?');
+  const update=db.prepare('UPDATE rooms SET state=?,expires=? WHERE id=?');
+  // The existing NOT NULL index uses a sentinel only while a room is occupied.
+  const ACTIVE=Number.MAX_SAFE_INTEGER;
+  // Restart disconnects every socket. Recover legacy/active rows with a fresh
+  // idle window; already-idle rows keep their original countdown.
+  const restartExpiry=Date.now()+TTL;
+  db.prepare("UPDATE rooms SET expires=?,state=json_set(state,'$.expires',?,'$.idleTTL',json('true')) WHERE json_extract(state,'$.idleTTL') IS NOT 1 OR json_type(state,'$.expires')='null'").run(restartExpiry,restartExpiry);
   const remove=db.prepare('DELETE FROM rooms WHERE id=?');
   const rooms=new Map(),buckets=new Map();let stopping=false;
   const allowed=req=>origins.includes(req.headers.origin);
@@ -42,9 +48,9 @@ export async function startServer(options={}) {
     const ctx={
       runExclusive(fn){const task=queue.then(fn);queue=task.catch(()=>{});return task;},
       load:()=>{const row=select.get(id);return row?JSON.parse(row.state):null;},
-      save:s=>update.run(JSON.stringify(s),id),
+      save:s=>update.run(JSON.stringify(s),s.expires??ACTIVE,id),
       remove:()=>{remove.run(id);clearTimeout(timer);rooms.delete(id);},
-      schedule:deadline=>{clearTimeout(timer);if(!stopping)timer=setTimeout(()=>room.alarm().catch(failed),Math.max(1,deadline-Date.now()));},
+      schedule:deadline=>{clearTimeout(timer);if(!stopping&&deadline!==null)timer=setTimeout(()=>room.alarm().catch(failed),Math.max(1,deadline-Date.now()));},
       sockets:()=>[...sockets].filter(ws=>ws.readyState===1),addSocket:ws=>sockets.add(ws)
     };
     const room=new RoomSession(ctx);
@@ -66,7 +72,7 @@ export async function startServer(options={}) {
       const reservation=reserveRoom(leases,cap,Date.now(),"number");
       if(!reservation) {db.exec('ROLLBACK');reply(503,'All rooms are busy',{'Retry-After':'60'});return;}
       const {room,id,token,created}=reservation;
-      // Remove expired code collisions; active old sessions still expire by time.
+      // Only idle-expired rows can collide; active rows retain their code.
       db.prepare('DELETE FROM rooms WHERE code=? AND expires<=?').run(room,created);
       const state=newRoom(token,created);
       db.prepare('INSERT INTO rooms VALUES (?,?,?,?)').run(id,room,state.expires,JSON.stringify(state));

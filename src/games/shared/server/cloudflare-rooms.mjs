@@ -1,4 +1,5 @@
-import { pruneLeases, reserveRoom } from "./admission.mjs";
+import { reserveRoom } from "./admission.mjs";
+import { ROOM_TTL } from "./constants.mjs";
 const roomCode = /^\d{6}$/;
 export function roomRouter(prefix) {
   return {
@@ -85,8 +86,33 @@ export function roomLobbyClass(DurableObject, game) {
         this.leases = (await ctx.storage.get("leases")) ?? {};
       });
     }
-    prune() {
-      pruneLeases(this.leases);
+    // A lease's expires is now the next time to CHECK its room, not an
+    // independent expiry. Never revoke a live room or an ambiguous response.
+    async refresh(code, now = Date.now()) {
+      const lease = this.leases[code];
+      if (!lease || lease.expires > now) return;
+      try {
+        const result = await this.env.ROOMS.getByName(lease.id).fetch(
+          new Request("https://room/status"),
+        );
+        if (result.status === 410) { delete this.leases[code]; return; }
+        if (result.ok) {
+          const { expires } = await result.json();
+          if (expires === null || Number.isFinite(expires)) {
+            lease.expires = expires === null ? Date.now() + ROOM_TTL : Math.max(Date.now() + 1000, expires);
+            return;
+          }
+        }
+      } catch { /* retain capacity on a transient/ambiguous failure */ }
+      lease.expires = Date.now() + 60_000;
+    }
+    async prune() {
+      const now = Date.now();
+      // Bound fan-out per request/alarm; remaining due leases get another alarm.
+      const due = Object.keys(this.leases).filter(code => this.leases[code].expires <= now).slice(0, 20);
+      for (let i = 0; i < due.length; i += 5)
+        await Promise.all(due.slice(i, i + 5).map(code => this.refresh(code, now)));
+      if (due.length) await this.save();
     }
     async save() {
       await this.ctx.storage.put("leases", this.leases);
@@ -94,11 +120,11 @@ export function roomLobbyClass(DurableObject, game) {
         (lease) => lease.expires,
       );
       if (deadlines.length)
-        await this.ctx.storage.setAlarm(Math.min(...deadlines));
+        await this.ctx.storage.setAlarm(Math.max(Date.now() + 1000, Math.min(...deadlines)));
+      else await this.ctx.storage.deleteAlarm();
     }
     async fetch(request) {
       return this.ctx.blockConcurrencyWhile(async () => {
-        this.prune();
         const path = new URL(request.url).pathname;
         if (request.method === "DELETE" && path.startsWith("/rooms/")) {
           const code = path.slice(7);
@@ -109,18 +135,25 @@ export function roomLobbyClass(DurableObject, game) {
           return new Response(null, { status: 204 });
         }
         if (request.method === "GET" && path.startsWith("/rooms/")) {
-          const lease = this.leases[path.slice(7)];
+          const code = path.slice(7);
+          if (this.leases[code]?.expires <= Date.now()) {
+            await this.refresh(code);
+            await this.save();
+          }
+          const lease = this.leases[code];
           return lease
             ? Response.json({ id: lease.id, game: lease.game })
             : new Response(null, { status: 410 });
         }
         if (path !== "/create" || request.method !== "POST")
           return new Response(null, { status: 404 });
+        await this.prune();
         const reservation = reserveRoom(
           this.leases,
           this.env.MAX_ROOMS,
           Date.now(),
           game,
+          false, // only authoritative room status can release these leases
         );
         if (!reservation)
           return new Response("All rooms are busy or unavailable", {
@@ -150,7 +183,7 @@ export function roomLobbyClass(DurableObject, game) {
     }
     async alarm() {
       return this.ctx.blockConcurrencyWhile(async () => {
-        this.prune();
+        await this.prune();
         await this.save();
       });
     }

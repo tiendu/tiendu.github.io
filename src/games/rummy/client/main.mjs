@@ -1,5 +1,6 @@
 import {arrange} from './arrange.mjs';
-import {analyzeHand,layoffOps,opCards,canComplete} from './suggest.mjs';
+import {analyzeHand,layoffOps,opCards,canComplete,drawAdvice,publicObservation,inspectCard} from './suggest.mjs';
+import {loadPreferences,savePreferences} from './preferences.mjs';
 import {capture,animateChange} from './motion.mjs';
 import {sessionStats} from '../core/results.mjs';
 import {startTable,view,act,auto,done,preview} from '../core/table.mjs';
@@ -20,10 +21,11 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
  window.addEventListener('resize',updateViewport);
  window.visualViewport?.addEventListener('resize',updateViewport);
  updateViewport();
- let local=null,state=null,room=null,identity=null,socket=null,session=null,mode=null,timer=null,retry=null,handshake=null,ack=null,attempt=0,waiting=false,connecting=false,selected=new Set(),ops=[],batches=[],sort='smart',newCard=null,suggestionIndex=-1,suggestionCache=null,resultRev=null;
+ let local=null,state=null,room=null,identity=null,socket=null,session=null,mode=null,timer=null,retry=null,handshake=null,ack=null,attempt=0,waiting=false,connecting=false,selected=new Set(),ops=[],batches=[],sort='smart',newCard=null,suggestionIndex=-1,suggestionCache=null,resultRev=null,drawHint=null,rosterKey=null,arrangeCache=null;
+ const prefs=loadPreferences();
  const setStatus=s=>{$('status').textContent=s;};const btn=(s,fn)=>$(s).addEventListener('click',fn);const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;};
  function saveSession(){try{if(session)sessionStorage.setItem('rummy-session',JSON.stringify(session));else sessionStorage.removeItem('rummy-session');}catch{}}
- function resetDraft(){selected.clear();ops=[];batches=[];suggestionIndex=-1;suggestionCache=null;newCard=null;}
+ function resetDraft(){selected.clear();ops=[];batches=[];suggestionIndex=-1;suggestionCache=null;newCard=null;drawHint=null;}
  function playerName(i){return i===state?.you?'You':state?.players[i]?.name??'Player';}
  function stop(){$('tools').open=false;for(const d of root.querySelectorAll('dialog[open]'))d.close();resultRev=null;clearTimeout(timer);clearTimeout(retry);clearTimeout(handshake);clearTimeout(ack);timer=retry=handshake=ack=null;const old=socket;socket=null;if(old)old.close();mode=null;local=null;state=null;room=null;identity=null;session=null;waiting=connecting=false;attempt=0;resetDraft();saveSession();render();}
  function receive(s){const previous=state,before=capture(root);if(!state||!s||state.rev!==s.rev||state.phase!==s.phase||state.turn!==s.turn||state.winner!==s.winner||state.stalled!==s.stalled){resetDraft();}if(state&&s&&state.you===s.you&&state.turn===s.turn&&s.you===s.turn&&state.phase==='draw'&&s.phase==='play')newCard=s.hand.find(c=>!state.hand.includes(c))??null;if(s?.source?.forced&&s.you===s.turn&&s.phase==='play'&&s.hand.includes(s.source.card))newCard=s.source.card;state=s;
@@ -82,16 +84,16 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
  function staged(){return preview(state.hand,state.melds,ops,state.you);}
  function canStage(){return state&&state.you===state.turn&&state.phase==='play'&&!waiting&&!connecting&&!state.stalled&&state.winner===null;}
  function analysis(p){
-  const key=JSON.stringify([p.hand,p.melds,state.taken]);
-  if(suggestionCache?.key!==key)suggestionCache={key,value:analyzeHand(p.hand,p.melds,state.taken)};
+  const key=JSON.stringify([p.hand,p.melds,state.taken,state.discard,state.players.map(x=>x.count)]);
+  if(suggestionCache?.key!==key)suggestionCache={key,value:analyzeHand(p.hand,p.melds,state.taken,publicObservation(state,p.hand,p.melds))};
   return suggestionCache.value;
  }
- function stage(batch){
+ function stage(batch,preferredDiscard=null){
   if(!canStage()||!batch.length)return;
   const before=capture(root);try{
    const next=preview(state.hand,state.melds,[...ops,...batch],state.you);
    if(ops.length+batch.length>8||!canComplete(next.hand,next.melds,state.taken))throw Error('Keep a legal discard or play the drawn card.');
-   batches.push(ops.length);ops.push(...batch);selected.clear();suggestionIndex=-1;render();animateChange(root,before,state,state);setStatus('');
+   batches.push(ops.length);ops.push(...batch);selected.clear();if(preferredDiscard!==null&&preferredDiscard!==state.taken&&next.hand.includes(preferredDiscard))selected.add(preferredDiscard);suggestionIndex=-1;render();animateChange(root,before,state,state);setStatus('');
   }catch(e){setStatus(e.message);}
  }
  function suggestionText(choice,p){
@@ -107,10 +109,17 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
   const plays=h.ops.map(o=>o.type==='meld'?`melded ${o.cards.map(short).join(' ')}`:`added ${short(o.card)}`);
   return [h.draw==='pile'?`${h.forced?'auto-drew':'took'} ${short(h.took)}`:h.recycled?'recycled stock and drew':'drew from stock',...plays,h.discard===null?'went out':`discarded ${short(h.discard)}`,...(h.recycledAfter?['Stock reshuffled']:[])].join(' · ');
  }
+
+ function arranged(hand,mode){
+  const key=hand.join(',');if(arrangeCache?.key!==key)arrangeCache={key,groups:new Map()};
+  if(!arrangeCache.groups.has(mode))arrangeCache.groups.set(mode,arrange(hand,mode));return arrangeCache.groups.get(mode);
+ }
  function render(){
   const online=mode==='online',over=!!state&&(state.stalled||state.winner!==null),own=!!state&&state.you===state.turn&&!over;
   const active=own&&!waiting&&!connecting,play=active&&state.phase==='play',draw=active&&state.phase==='draw';
   root.classList.toggle('is-playing',!!state);
+  root.classList.toggle('no-motion',!prefs.animations);
+  for(const key of Object.keys(prefs))$('pref-'+key).checked=prefs[key];
   document.body.classList.toggle('ru-table-open',!!state);
   $('board').classList.toggle('is-draw',draw);
   $('board').classList.toggle('is-waiting',!active&&!over);
@@ -135,15 +144,16 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
   }
   if(!state)return;
   const p=staged(),selection=[...selected],focus=document.activeElement?.dataset?.ruCard;
-  const groups=arrange(p.hand,sort),ordered=groups.flatMap(g=>g.cards);
-  const hints=play?analysis(p):null,choices=hints?.choices??[],choice=choices[suggestionIndex];
-  const passivePairs=new Set(play?arrange(p.hand,'smart').filter(g=>g.kind==='pair').flatMap(g=>g.cards):[]);
+  const groups=arranged(p.hand,sort),ordered=groups.flatMap(g=>g.cards);
+  const hints=play&&(prefs.suggest||prefs.hints)?analysis(p):null,choices=prefs.suggest?hints?.choices??[]:[],choice=choices[suggestionIndex];
+  const passivePairs=new Set(play&&prefs.hints?(sort==='smart'?groups:arranged(p.hand,'smart')).filter(g=>g.kind==='pair').flatMap(g=>g.cards):[]);
   const suggestedTargets=new Set(choice?.ops.filter(op=>op.type==='lay'&&op.index<p.melds.length).map(op=>op.index)??[]);
   const opponents=state.players.map((x,i)=>({x,i})).filter(({i})=>i!==state.you);
   // Clockwise order from the local seat, without duplicating the local hand.
   if(state.you>=0)opponents.sort((a,b)=>(a.i-state.you+state.players.length)%state.players.length-(b.i-state.you+state.players.length)%state.players.length);
   $('players').style.setProperty('--ru-seats',String(Math.max(1,opponents.length)));
-  $('players').replaceChildren(...opponents.map(({x,i})=>{
+  const nextRosterKey=JSON.stringify([opponents,state.turn,over,online,room?.players]);
+  if(rosterKey!==nextRosterKey){rosterKey=nextRosterKey;$('players').replaceChildren(...opponents.map(({x,i})=>{
    const isTurn=i===state.turn&&!over,member=room?.players.find(y=>y.id===x.id),left=online&&!x.bot&&!member,offline=online&&!x.bot&&!member?.online;
    const e=node('div','ru-player'+(isTurn?' is-turn':'')+(x.count===1?' is-danger':''));e.dataset.seatIndex=String(i);
    const name=node('strong','',x.name);name.title=x.name;
@@ -152,13 +162,14 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
    const timerTrack=node('span','ru-seat-timer');timerTrack.append(node('span','ru-seat-progress'));
    e.append(name,count,meta,timerTrack);
    e.setAttribute('aria-label',`${x.name}, ${x.count} cards, ${x.bot?'AI':left?'left':offline?'offline':'human'}${isTurn?', playing':''}`);if(isTurn)e.setAttribute('aria-current','true');return e;
-  }));
+  }));}
   $('turn').textContent=state.stalled?'Match drawn':state.winner!==null?(state.winner===state.you?'You win!':`${playerName(state.winner)} wins`):connecting?'Reconnecting…':waiting?'Sending move…':own?'Your turn':`${playerName(state.turn)} is playing`;
   $('round-state').textContent=over?'Match complete':state.you<0?'Watching · join next round':state.phase==='draw'?'Draw one card':own&&state.source?.forced?`Auto-drawn ${short(state.source.card)}`:'Meld cards, then discard';
   root.querySelector('.ru-turnbar').classList.toggle('is-own',own);
   root.querySelector('.ru-hand').classList.toggle('is-own',own);
   $('stock-count').textContent=state.stock?`${state.stock} left`:state.canDrawStock?'Ready':'Empty';
   $('stock-zone').classList.toggle('can-draw',draw&&state.canDrawStock);$('discard-zone').classList.toggle('can-draw',draw&&state.discard!==null);
+  $('stock-zone').classList.toggle('is-advised',draw&&drawHint==='stock');$('discard-zone').classList.toggle('is-advised',draw&&drawHint==='pile');
   $('discard-note').textContent=draw&&state.discard!==null?'Tap to take':'Top card';
   const stock=card(null,{button:true,disabled:!draw||!state.canDrawStock,onClick:()=>submit({type:'draw',source:'stock'})});stock.setAttribute('aria-label',`Draw from stock, ${$('stock-count').textContent}`);$('stock').replaceChildren(stock);
   const discarded=state.discard===null?node('span','ru-muted','Empty'):card(state.discard,{button:true,disabled:!draw,onClick:()=>submit({type:'draw',source:'pile'})});
@@ -186,7 +197,7 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
    const e=card(c,{button:true,selected:selected.has(c),disabled:!play,onClick:()=>{suggestionIndex=-1;if(selected.has(c))selected.delete(c);else selected.add(c);render();}});
    e.dataset.ruCard=String(c);const g=groupStarts.get(c);if(g?.kind){e.classList.add('ru-group-'+g.kind);if(g.start)e.classList.add('ru-group-start');if(g.end)e.classList.add('ru-group-end');}if(c===newCard)e.classList.add('is-new');
    const descriptions=[];if(c===newCard)descriptions.push('just drawn');
-   if(play){
+   if(play&&prefs.hints&&hints){
     if(hints.layCards.has(c)){e.classList.add('ru-hint-lay');descriptions.push('can add to a meld');}
     if(hints.meldCards.has(c)){e.classList.add('ru-hint-meld');descriptions.push('can form a meld');}
     if(!hints.layCards.has(c)&&!hints.meldCards.has(c)&&passivePairs.has(c)){e.classList.add('ru-hint-pair');descriptions.push('potential pair');}
@@ -196,23 +207,26 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
   if(focus!==undefined&&play)$('hand').querySelector(`[data-ru-card="${focus}"]`)?.focus({preventScroll:true});
   if(!p.hand.length)$('hand').append(node('p','ru-empty',state.you<0?'Watching this round. You can play the next one.':over?'No cards left.':'All cards played.'));
   $('sort').textContent=`Sort: ${sort}`;
-  const meldSelected=play&&!choice&&valid(selection),empty=play&&!p.hand.length,one=play&&selection.length===1;
-  $('clear').hidden=!play||!selection.length;
-  $('suggest').hidden=!play||!choices.length||empty||(!!choice&&choices.length===1);$('suggest').disabled=!choices.length;$('suggest').textContent=choice?'Next':'Suggest';
-  $('stage-suggestion').hidden=!play||!choice;$('stage-suggestion').disabled=!play||!choice;$('stage-suggestion').textContent=choice?`Stage ${choice.cards.length}`:'Stage';
+  const batchChoice=!!choice&&choice.ops.length>0, meldSelected=play&&!choice&&valid(selection),empty=play&&!p.hand.length,one=play&&selection.length===1;
+  const winDiscard=one&&p.hand.length===1&&selection[0]!==state.taken;
+  const inspector=play&&prefs.hints&&!choice&&one?inspectCard(selection[0],p.hand,p.melds,state.discard):null;
+  $('clear').hidden=!(play&&selection.length||draw&&drawHint);
+  $('suggest').hidden=!prefs.suggest||!(draw&&!drawHint||play&&choices.length&&!empty&&(!choice||choices.length>1));$('suggest').disabled=false;$('suggest').textContent=choice?'Next':'Suggest';
+  $('stage-suggestion').hidden=!play||!batchChoice;$('stage-suggestion').disabled=!play||!batchChoice;$('stage-suggestion').textContent=choice?`Stage ${choice.cards.length}`:'Stage';
   $('undo').hidden=!play||!batches.length||!!choice;$('undo').disabled=!play||!batches.length;
   $('meld').hidden=!meldSelected;$('meld').disabled=!meldSelected;$('meld').textContent=`Meld ${selection.length} cards`;
-  $('discard-action').hidden=!play||empty||meldSelected||!!choice;$('discard-action').disabled=!one||selection[0]===state.taken;
-  $('discard-action').textContent=one?`Discard ${short(selection[0])}`:'Discard';
+  $('discard-action').hidden=!play||empty||meldSelected||batchChoice;$('discard-action').disabled=!one||selection[0]===state.taken;
+  $('discard-action').textContent=one?`Discard ${short(selection[0])}${winDiscard?' & win':''}`:'Discard';
   $('finish').hidden=!empty;$('finish').disabled=!empty;
-  $('action-message').hidden=(active&&!draw)||over;$('action-message').textContent=connecting?'Reconnecting…':waiting?'Sending move…':draw?(state.history[0]?.recycledAfter?'Stock reshuffled · choose a pile':'Choose stock or discard'):`${playerName(state.turn)} is playing…`;
+  $('action-message').hidden=(active&&!draw)||over;$('action-message').textContent=connecting?'Reconnecting…':waiting?'Sending move…':draw?(drawHint==='stock'?'Suggested: draw stock':drawHint==='pile'?`Suggested: take ${short(state.discard)}`:state.history[0]?.recycledAfter?'Stock reshuffled · choose a pile':'Choose stock or discard'):`${playerName(state.turn)} is playing…`;
   $('show-results').hidden=!over;
   $('replay').hidden=!over||(online&&room?.host!==identity);$('replay').disabled=connecting||waiting;
   $('rematch-note').hidden=!over||!online||room?.host===identity;
   if(over)renderResults();
   $('hint').classList.toggle('is-suggestion',!!choice);
-  $('hint').textContent=choice?`${suggestionIndex+1}/${choices.length} · ${suggestionText(choice,p)}`:over?(state.winner===state.you?'You emptied your hand. Nice play!':'Match finished.'):connecting?'Waiting for the connection.':waiting?'Waiting for server confirmation.':!own?'Waiting for your turn.':draw?'Choose a pile.':!p.hand.length?'Press Finish to win.':!selection.length?(choices.length?'Suggest finds melds and additions.':'Select a tile or a set/run.'):targets?(meldSelected?'Meld or tap a highlighted group to add.':`Tap a highlighted group to add ${selection.length}.`):valid(selection)?'Valid meld.':selection.length===1?(selection[0]===state.taken?(targets?'Add this card to a highlighted meld, or use it in a set/run.':'You cannot immediately discard the card you took.'):(targets?'Add to a highlighted meld, or discard this card.':'Discard or select more tiles.')):'Choose 3+ matching or consecutive tiles.';
-  $('draft').textContent=ops.length?`${ops.length} pending · ${p.hand.length?'discard':'finish'} to confirm`:'';
+  $('hint').textContent=choice?`${suggestionIndex+1}/${choices.length} · ${suggestionText(choice,p)}`:over?(state.winner===state.you?'You emptied your hand. Nice play!':'Match finished.'):connecting?'Waiting for the connection.':waiting?'Waiting for server confirmation.':!own?'Waiting for your turn.':draw?'Choose a pile.':!p.hand.length?'Press Finish to win.':!selection.length?(choices.length?'Suggest finds a full turn.':'Select a tile or a set/run.'):targets?(meldSelected?'Meld or tap a highlighted group to add.':`Tap a highlighted group to add ${selection.length}.`):valid(selection)?'Valid meld.':selection.length===1?(selection[0]===state.taken?(targets?'Add this card to a highlighted meld, or use it in a set/run.':'You cannot immediately discard the card you took.'):(targets?'Add to a highlighted meld, or discard this card.':'Discard or select more tiles.')):'Choose 3+ matching or consecutive tiles.';
+  if(inspector&&(inspector.melds||inspector.targets||inspector.outs))$('hint').textContent+=` · ${[inspector.melds?`${inspector.melds} melds`:null,inspector.targets?`${inspector.targets} adds`:null,inspector.outs?`${inspector.outs} possible outs`:null].filter(Boolean).join(' · ')}`;
+  $('draft').textContent=ops.length?`${state.hand.length-p.hand.length} staged · ${p.hand.length?'discard':'finish'} to confirm`:'';
   const last=state.history[0],info=$('last'),recent=$('recent');info.replaceChildren();recent.replaceChildren();
   if(last){
    if(last.recycledAfter)recent.append(node('strong','','Stock reshuffled · '));
@@ -247,10 +261,11 @@ export function mountRummy(root=document.querySelector('[data-rummy]')){
  $('tools').addEventListener('click',e=>{if(e.target.closest('button'))$('tools').open=false;});
  document.addEventListener('pointerdown',e=>{if(!$('tools').contains(e.target))$('tools').open=false;});
  $('tools').addEventListener('keydown',e=>{if(e.key==='Escape'){$('tools').open=false;$('tools').querySelector('summary').focus();}});
- btn('clear',()=>{selected.clear();suggestionIndex=-1;render();});
+ btn('clear',()=>{selected.clear();suggestionIndex=-1;drawHint=null;render();});
  btn('open-results',openResults);btn('show-results',openResults);btn('close-results',()=>$('results-dialog').close());btn('result-exit',leave);
- for(const name of ['history','rules']){const dialog=$(`${name}-dialog`);btn(`open-${name}`,()=>dialog.showModal());btn(`close-${name}`,()=>dialog.close());}
- btn('suggest',()=>{if(!canStage())return;const {choices}=analysis(staged());if(choices.length){suggestionIndex=(suggestionIndex+1)%choices.length;selected=new Set(choices[suggestionIndex].cards);render();}});
- btn('stage-suggestion',()=>{if(!canStage())return;const choice=analysis(staged()).choices[suggestionIndex];if(choice)stage(choice.ops);});$('room-seats').addEventListener('change',render);$('code').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('join').disabled)joinRoom();});btn('solo',()=>startLocal());btn('create',createRoom);btn('join',joinRoom);btn('start',()=>requestStart(Number($('room-seats').value)));btn('replay',()=>{if(mode==='local')startLocal(true);else requestStart(Math.max(room.seats,room.players.filter(p=>p.online).length));});btn('back',leave);btn('exit',()=>{if(state&&state.you>=0&&!state.stalled&&state.winner===null&&!confirm('Leave this table?'))return;leave();});btn('invite',async()=>{try{const u=new URL(location.href);u.searchParams.set('room',session.room);await navigator.clipboard.writeText(u.href);setStatus('Invite copied.');}catch{setStatus(`Room code: ${session.room}`);}});btn('sort',()=>{const before=capture(root);sort=sort==='smart'?'rank':sort==='rank'?'suit':'smart';render();animateChange(root,before,state,state);});btn('meld',()=>stage([{type:'meld',cards:[...selected]}]));btn('undo',()=>{if(!canStage()||!batches.length)return;const before=capture(root);ops.length=batches.pop();selected.clear();suggestionIndex=-1;render();animateChange(root,before,state,state);setStatus('');});btn('discard-action',()=>submit({type:'play',ops,discard:[...selected][0]}));btn('finish',()=>submit({type:'play',ops,discard:null}));
+ for(const name of ['history','rules','settings']){const dialog=$(`${name}-dialog`);btn(`open-${name}`,()=>dialog.showModal());btn(`close-${name}`,()=>dialog.close());}
+ for(const key of Object.keys(prefs))$('pref-'+key).addEventListener('change',()=>{prefs[key]=$('pref-'+key).checked;savePreferences(prefs);if(key==='suggest'&&!prefs.suggest){if(suggestionIndex>=0)selected.clear();suggestionIndex=-1;drawHint=null;}render();});
+ btn('suggest',()=>{if(!prefs.suggest||!state||waiting||connecting)return;if(state.phase==='draw'){drawHint=drawAdvice(state);render();return;}if(!canStage())return;const {choices}=analysis(staged());if(choices.length){suggestionIndex=(suggestionIndex+1)%choices.length;const c=choices[suggestionIndex];selected=new Set(c.cards.length?c.cards:c.discard===null?[]:[c.discard]);render();}});
+ btn('stage-suggestion',()=>{if(!canStage())return;const choice=analysis(staged()).choices[suggestionIndex];if(choice?.ops.length)stage(choice.ops,choice.discard);});$('room-seats').addEventListener('change',render);$('code').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('join').disabled)joinRoom();});btn('solo',()=>startLocal());btn('create',createRoom);btn('join',joinRoom);btn('start',()=>requestStart(Number($('room-seats').value)));btn('replay',()=>{if(mode==='local')startLocal(true);else requestStart(Math.max(room.seats,room.players.filter(p=>p.online).length));});btn('back',leave);btn('exit',()=>{if(state&&state.you>=0&&!state.stalled&&state.winner===null&&!confirm('Leave this table?'))return;leave();});btn('invite',async()=>{try{const u=new URL(location.href);u.searchParams.set('room',session.room);await navigator.clipboard.writeText(u.href);setStatus('Invite copied.');}catch{setStatus(`Room code: ${session.room}`);}});btn('sort',()=>{const before=capture(root);sort=sort==='smart'?'rank':sort==='rank'?'suit':'smart';render();animateChange(root,before,state,state);});btn('meld',()=>stage([{type:'meld',cards:[...selected]}]));btn('undo',()=>{if(!canStage()||!batches.length)return;const before=capture(root);ops.length=batches.pop();selected.clear();suggestionIndex=-1;render();animateChange(root,before,state,state);setStatus('');});btn('discard-action',()=>{if(!canStage()||selected.size!==1)return;const discard=[...selected][0];if(discard!==state.taken)submit({type:'play',ops,discard});});btn('finish',()=>submit({type:'play',ops,discard:null}));
  setInterval(()=>{const remaining=state?.deadline?Math.max(0,Math.ceil((state.deadline-Date.now())/1000)):0;$('clock').textContent=state&&mode==='online'&&!state.stalled&&state.winner===null?`${remaining}s`:'';$('clock').classList.toggle('is-urgent',!!state&&mode==='online'&&remaining<=10);const active=root.querySelector('.ru-player.is-turn .ru-seat-progress');if(active){const actor=state?.players[state.turn],duration=actor?.bot||(mode==='online'&&!room?.players.some(p=>p.id===actor?.id))?1250:30000;active.style.width=mode==='online'||state?.players[state.turn]?.bot?`${Math.max(0,Math.min(100,(state.deadline-Date.now())/duration*100))}%`:'100%';}},100);const invite=new URL(location.href).searchParams.get('room');if(invite&&/^\d{6}$/.test(invite))$('code').value=invite;try{const saved=JSON.parse(sessionStorage.getItem('rummy-session')||'null');if(backend&&(saved?.key||saved?.token)&&/^\d{6}$/.test(saved.room)&&(!invite||invite===saved.room)){session=saved;mode='online';connect();}}catch{}render();if(!backend)setStatus('Online backend not configured. Local play is available.');
 }

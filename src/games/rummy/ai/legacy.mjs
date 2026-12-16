@@ -1,17 +1,9 @@
 import {DECK,rank,suit,valid,shuffle} from '../core/engine.mjs';
 export const PROFILES={aggressor:{progress:2.1,safety:.55,flex:.8,denial:.55},defender:{progress:1.1,safety:2.4,flex:1.1,denial:2.6},balanced:{progress:1.6,safety:1.25,flex:1,denial:1.25}};
-export function allMelds(h){
- const out=[],groups=Array.from({length:14},()=>[]),suits=Array.from({length:4},()=>[]);
- for(let i=0;i<h.length;i++){groups[rank(h[i])].push(i);suits[suit(h[i])].push(i);}
- const push=ids=>out.push({mask:ids.reduce((m,i)=>m|(1<<i),0),cards:ids.map(i=>h[i])});
- for(const g of groups){if(g.length===3)push(g);if(g.length===4){push(g);for(let i=0;i<4;i++)push(g.filter((_,j)=>i!==j));}}
- for(const g of suits){g.sort((a,b)=>rank(h[a])-rank(h[b]));for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++){if(rank(h[g[j]])!==rank(h[g[j-1]])+1)break;if(j-i>=2)push(g.slice(i,j+1));}}
- return out.sort((a,b)=>a.mask-b.mask);
-}
-export function exact(h){const melds=allMelds(h),memo=new Map();function dp(mask){if(memo.has(mask))return memo.get(mask);let best=0;for(const m of melds)if((mask&m.mask)===m.mask)best=Math.max(best,m.cards.length+dp(mask^m.mask));memo.set(mask,best);return best;}return dp((1<<h.length)-1);}
+// Compatibility exports for existing experiments and tests.
+import {exact,plans} from '../core/solver.mjs';
+export {allMelds,exact,plans} from '../core/solver.mjs';
 const adds=(cards,c)=>valid([...cards,c]);
-// Enumerate all reachable meld/layoff combinations (including intentionally holding sets).
-export function plans(h,table,taken=null){const out=[],seen=new Set(),melds=allMelds(h);function walk(mask,t,ops){const key=mask+'|'+t.map(m=>[...m.cards].sort((a,b)=>a-b).join(',')).join(';');if(seen.has(key))return;seen.add(key);const left=h.filter((_,i)=>mask&(1<<i));if(!left.length)out.push({ops,discard:null,left:[],table:t});for(const c of left)if(c!==taken)out.push({ops,discard:c,left:left.filter(x=>x!==c),table:t});for(const m of melds)if((mask&m.mask)===m.mask)walk(mask^m.mask,[...t,{cards:m.cards}], [...ops,{type:'meld',cards:m.cards}]);for(let i=0;i<h.length;i++)if(mask&(1<<i))for(let j=0;j<t.length;j++)if(adds(t[j].cards,h[i])){const nt=t.map((m,k)=>k===j?{cards:[...m.cards,h[i]]}:m);walk(mask^(1<<i),nt,[...ops,{type:'lay',index:j,card:h[i]}]);}}walk((1<<h.length)-1,table,[]);return out;}
 export function sample(o,random,n){const unavailable=new Set([...o.hand,...o.pile,...o.melds.flatMap(m=>m.cards),...o.known.flat()]);const unknown=DECK.filter(c=>!unavailable.has(c));return Array.from({length:n},()=>{const deck=shuffle(unknown,random);const hands=o.counts.map((count,i)=>i===o.me?[]:[...o.known[i],...deck.splice(0,count-o.known[i].length)]);return {hands,stock:deck};});}
 function potential(h,unknown){let hits=0;for(let i=0;i<h.length;i++)for(let j=i+1;j<h.length;j++){const a=h[i],b=h[j];if(rank(a)===rank(b)){hits+=unknown.filter(c=>rank(c)===rank(a)).length;}else if(suit(a)===suit(b)&&Math.abs(rank(a)-rank(b))<=2){hits+=unknown.filter(c=>suit(c)===suit(a)&&valid([a,b,c])).length;}}return hits;}
 function helps(h,c,table){if(c==null)return false;if(table.some(m=>adds(m.cards,c)))return true;for(let i=0;i<h.length;i++)for(let j=i+1;j<h.length;j++)if(valid([h[i],h[j],c]))return true;return false;}

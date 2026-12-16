@@ -14,7 +14,7 @@ export function newRoom(token, now = Date.now()) {
   return {players:[{id,token,name:'Host',explosions:0,connected:false,away:now}], host:id,
     order:[], turn:null, phase:'lobby', target:secretNumber(), low:0, high:100,
     revision:0, round:0, guesses:0, loser:null, loserName:'', lastGuess:null,
-    expires:now+TTL, created:now};
+    expires:now+TTL, idleTTL:true, created:now};
 }
 export function joinPlayer(s, token, name, now = Date.now()) {
   let p = token ? s.players.find(p=>p.token===token) : undefined;

@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { scheduleRoom } from "../../shared/server/idle.mjs";
 import { RoomSession } from "./room-service.mjs";
 import { roomRouter, roomLobbyClass } from "../../shared/server/cloudflare-rooms.mjs";
 
@@ -23,16 +24,21 @@ export class NumberRoom extends DurableObject {
     this.room=new RoomSession({
       runExclusive:fn=>ctx.blockConcurrencyWhile(fn),
       load:()=>ctx.storage.get('game'),save:value=>ctx.storage.put('game',value),
-      remove:()=>ctx.storage.deleteAll(),schedule:deadline=>ctx.storage.setAlarm(deadline),
+      remove:async()=>{await ctx.storage.deleteAll();await ctx.storage.deleteAlarm();},schedule:deadline=>scheduleRoom(ctx.storage,deadline),
       sockets:()=>ctx.getWebSockets().map(this.socket),addSocket:socket=>ctx.acceptWebSocket(socket.native)
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
   }
   async fetch(request) {
-    if(new URL(request.url).pathname==='/init') {
+    const path=new URL(request.url).pathname;
+    if(path==='/status'&&request.method==='GET') {
+      const status=await this.room.status();return status?Response.json(status):new Response(null,{status:410});
+    }
+    if(path==='/init'&&request.method==='POST') {
       const {token,created}=await request.json();await this.room.initialize(token,created);
       return new Response('Created');
     }
+    if(path!=='/socket'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response(null,{status:404});
     const [client,server]=Object.values(new WebSocketPair());
     // Admission runs within the room's serialized queue. Accept only on success.
     const socket=this.socket(server);

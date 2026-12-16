@@ -3,8 +3,8 @@ export function pruneLeases(leases,now=Date.now()) {
   for(const [code,lease] of Object.entries(leases)) if(lease.expires<=now) delete leases[code];
 }
 // Caller must serialize and persist admission before exposing the new room.
-export function reserveRoom(leases,limit=50,now=Date.now(),game="number") {
-  pruneLeases(leases,now);
+export function reserveRoom(leases,limit=50,now=Date.now(),game="number", prune=true) {
+  if(prune) pruneLeases(leases,now);
   const cap=Number(limit);
   if(!Number.isInteger(cap)||cap<1||cap>1000||Object.keys(leases).length>=cap) return null;
   let room;

@@ -20,14 +20,26 @@ by bot slot for a session, although profiles are sampled anew each round.
 Smart sorting groups disjoint complete melds and then potential pairs, using
 only the visible hand. It does not play a move or alter the game engine.
 Select several tiles to extend a public meld in either direction; the client
-orders the existing single-card lay operations. Suggest previews up to twelve
-ranked legal batches (melds and layoffs), prioritizing an immediate win and then
-hand reduction. Stage applies the preview without committing the turn; Undo
-reverses one complete batch. Discard or Finish is always an explicit decision.
+orders the existing single-card lay operations. Suggest advises on the draw
+source or previews up to twelve ranked legal turns (including discard-only
+options), prioritizing immediate wins, hand reduction and then potential/risk.
+Stage applies the batch and selects its proposed legal discard; Undo reverses
+one batch. Draw, Discard or Finish is always an explicit decision, except for
+mandatory draws already handled by the shared table engine.
 Passive hints use only the local hand and public table, independent of sort mode.
-They distinguish complete melds, additions and potential pairs. A staged batch
-cannot strand an illegally returnable drawn card with no legal continuation.
-Movement animations are presentation-only and respect reduced motion.
+The card inspector counts complete melds, direct additions and plausible outs,
+not exact odds of drawing a card. Settings persist suggestions, passive hints
+and animations independently on each device. Reduced motion is respected.
+A staged batch cannot strand an illegally returnable drawn card.
+
+Legal enumeration lives in `core/solver.mjs`, shared by AI and smart sorting.
+The evaluated draw policy compares the visible discard against six deterministic
+samples of plausible stock cards, taking hand potential and discard risk into
+account. It uses the new policy at four-seat tables only; the old policy remains
+at other seat counts because held-out improvement was not established there.
+Run `node src/games/rummy/benchmarks/draw.mjs 200 10000` for the paired-seed
+comparison. The advisor can use the evaluated policy with only public projection
+information; it does not reveal or inspect private cards.
 
 ## Room lifecycle
 
@@ -38,6 +50,8 @@ passes to an online member. Between rounds, a full room can reclaim an offline
 non-host reservation. Returning members who missed a rematch watch until the
 next round; rematch seat counts expand if necessary to include all online guests.
 The client bounds connection and join waits and handles rejected reconnect keys.
+Rooms expire after 60 continuous minutes without an authenticated human.
+A reconnect cancels the idle countdown; no turn timer runs while everyone is offline.
 
 ## Verification and deployment
 

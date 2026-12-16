@@ -22,7 +22,7 @@ class Socket {
 }
 function context(data=new Map(),sockets=[]) {
   let pending=Promise.resolve();
-  const ctx={storage:{get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),setAlarm:async()=>{},deleteAll:async()=>data.clear()},
+  const ctx={storage:{get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),setAlarm:async()=>{},deleteAlarm:async()=>{},deleteAll:async()=>data.clear()},
     sockets:()=>sockets.filter(s=>s.readyState===1), addSocket:s=>sockets.push(s),
     setWebSocketAutoResponse:()=>{}, runExclusive(fn){pending=pending.then(fn);return pending;}, data,socketsList:sockets};
   ctx.load=()=>ctx.storage.get("game");ctx.save=v=>ctx.storage.put("game",v);ctx.remove=()=>ctx.storage.deleteAll();ctx.schedule=()=>{};
@@ -58,7 +58,11 @@ test('room handlers synchronize a group, restore sockets and persist host transf
  for(const g of [host,again,...guests.slice(1)]) assert.equal(state(g).loserName,'Tien');
  await send(resumed,host,{type:'leave'});assert.equal(resumed.state.players.length,19);
  assert.equal(state(again).host,state(again).player);
- resumed.state.expires=0;await resumed.alarm();assert.equal(ctx.data.size,0);assert.equal(again.code,4004);
+ // A stale timer must not destroy an occupied room.
+ resumed.state.expires=0;await resumed.alarm();assert.equal(resumed.state.expires,null);assert.equal(again.readyState,1);
+ for(const g of [again,...guests.slice(1)])await resumed.disconnect(g);
+ assert(Number.isFinite(resumed.state.expires));
+ resumed.state.expires=0;await resumed.alarm();assert.equal(ctx.data.size,0);
 });
 test('room alarm skips disconnected turns and closes unauthenticated sockets',async()=>{
  const ctx=context();const room=new NumberRoom(ctx,{});await ctx.runExclusive(async()=>{});
@@ -80,6 +84,7 @@ test('malformed and oversized frames are closed',async()=>{
 function lobbyEnv(cap='2', fail=false) {
   const initialized=[];
   return {MAX_ROOMS:cap, initialized, ROOMS:{getByName:id=>({fetch:async request=>{
+    if(new URL(request.url).pathname==='/status')return new Response(null,{status:410});
     initialized.push({id,...await request.json()});
     return new Response(null,{status:fail?503:200});
   }})}};

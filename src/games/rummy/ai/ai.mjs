@@ -1,5 +1,6 @@
 import {DECK,rank,suit,valid,shuffle,draw,apply,observation} from '../core/engine.mjs';
-import {plans,exact,sample,baseline} from './legacy.mjs';
+import {plans,exact} from '../core/solver.mjs';
+import {sample,baseline} from './legacy.mjs';
 import {completionCount,riskModel,PAIRS} from './features.mjs';
 export {plans,exact,sample,baseline};
 export const PROFILES={aggressor:{progress:1.25,safety:.45,flex:.7,denial:.35},defender:{progress:.95,safety:1.3,flex:1,denial:1.3},balanced:{progress:1.1,safety:.8,flex:.85,denial:.75}};
@@ -24,6 +25,25 @@ export function fastPlay(o,p='balanced'){
  }return best;
 }
 export function fastDraw(o,profile='balanced'){const c=o.pile.at(-1);if(c===undefined)return 'stock';if(!o.stock&&o.pile.length<2)return 'pile';const p=fastPlay({...o,hand:[...o.hand,c],pile:o.pile.slice(0,-1),taken:c},profile);return p.left.length<o.hand.length||exact([...o.hand,c])>exact(o.hand)?'pile':'stock';}
+// Compare the visible discard with a bounded, deterministic sample of plausible
+// stock cards. No actual stock order, opponent hand, or RNG state is observed.
+export function evaluatedDraw(o,p='balanced'){
+ const c=o.pile.at(-1);if(c===undefined)return 'stock';if(!o.stock&&o.pile.length<2)return 'pile';
+ const q=profile(o,p),pool=o.stock?available(o):o.pile.slice(0,-1);
+ function score(card,taken){
+  const x={...o,hand:[...o.hand,card],taken,pile:taken!==null?o.pile.slice(0,-1):o.stock?o.pile:o.pile.slice(-1)};
+  const plan=fastPlay(x,p);if(!plan)return -100;if(!plan.left.length)return 16;
+  const unknown=available(x),risk=riskModel(x),next=(o.me+1)%o.counts.length;
+  const d=plan.discard===null?0:plan.table.some(m=>add(m,plan.discard))?1:risk[plan.discard];
+  return -q.progress*plan.left.length+q.flex*(.5*exact(plan.left)+.22*completionCount(plan.left,unknown))-q.safety*d*(o.counts[next]<=2?2:1);
+ }
+ const visible=score(c,c);if(visible===16)return 'pile';if(!pool.length)return fastDraw(o,p);
+ // Shuffle a copy with an observation-derived seed; repeated views agree.
+ let seed=o.hand.reduce((h,x)=>Math.imul(h^x,16777619),2166136261)^o.moves;
+ const r=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const candidates=shuffle(pool,r).slice(0,6),expected=candidates.reduce((n,d)=>n+score(d,null),0)/candidates.length;
+ return visible>=expected+.12?'pile':'stock';
+}
 function restore(o,w){return {hands:w.hands.map((h,i)=>i===o.me?[...o.hand]:[...h]),stock:[...w.stock],pile:[...o.pile],melds:o.melds.map(m=>({owner:m.owner,cards:[...m.cards]})),known:o.known.map(h=>[...h]),turn:o.turn,phase:o.phase,taken:o.taken,moves:o.moves,recycles:0,forcedNoProgress:o.forcedNoProgress??0,stallReason:null,winner:null,stalled:false};}
 function terminal(g,me){if(g.winner===me)return 1;if(g.winner!==null)return -1;if(g.stalled)return 0;return null;}
 function rollout(o,w,a,seed,cycles){const g=restore(o,w),r=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};apply(g,o.me,a,r);for(let i=0;i<cycles*o.counts.length;i++){const t=terminal(g,o.me);if(t!==null)return t;const p=g.turn;const d=fastDraw(observation(g,p));draw(g,p,d,r);apply(g,p,fastPlay(observation(g,p)),r);}const t=terminal(g,o.me);if(t!==null)return t;const me=g.hands[o.me].length,other=Math.min(...g.hands.filter((_,i)=>i!==o.me).map(h=>h.length));return Math.max(-.8,Math.min(.8,(other-me)/8));}
@@ -31,4 +51,4 @@ function ranked(o,q,worlds){const u=available(o),cache=new Map();return plans(o.
 export function choose(o,p,random,{samples=4,drawSamples=3,beam=3,cycles=1,rolloutWeight=6}={}){const q=profile(o,p),worlds=sample(o,random,Math.max(samples,drawSamples));if(o.phase==='draw'){const c=o.pile.at(-1);if(c===undefined)return 'stock';if(!o.stock&&o.pile.length<2)return 'pile';const pileO={...o,hand:[...o.hand,c],taken:c,pile:o.pile.slice(0,-1)};const pv=ranked(pileO,q,worlds)[0].s;if(pv>=100)return 'pile';let total=0;for(let i=0;i<drawSamples;i++){const w=worlds[i];const d=o.stock?w.stock.at(-1):o.pile[Math.floor(random()*(o.pile.length-1))];const x={...o,hand:[...o.hand,d],taken:null,pile:o.stock?o.pile:o.pile.slice(-1)};total+=Math.min(12,ranked(x,q,[w])[0].s);}return pv>=total/drawSamples?'pile':'stock';}
 const top=ranked(o,q,worlds);if(top[0].s>=100||!cycles||beam===1)return top[0].a;const seeds=worlds.slice(0,samples).map(()=>Math.floor(random()*4294967296));let best=top[0].a,score=-Infinity;for(const {a,s} of top.slice(0,beam)){let v=0;for(let i=0;i<seeds.length;i++)v+=rollout(o,worlds[i],a,seeds[i],cycles);const total=s+rolloutWeight*v/seeds.length;if(total>score){score=total;best=a;}}return best;}
 // Recommended runtime policy based on held-out head-to-head results.
-export function decide(o,personalityProfile){return o.phase==='draw'?fastDraw(o,personalityProfile):fastPlay(o,personalityProfile);}
+export function decide(o,personalityProfile){return o.phase==='draw'?(o.counts.length===4?evaluatedDraw:fastDraw)(o,personalityProfile):fastPlay(o,personalityProfile);}

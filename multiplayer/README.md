@@ -188,17 +188,20 @@ exceed the cap. Lowering the limit preserves existing rooms and blocks new ones
 until capacity is available. Full capacity returns HTTP 503 with Retry-After;
 the page offers local play. Unknown room IDs are rejected before room allocation.
 
-Rooms expire **one hour after creation**, including rematches. This fixed lease
-keeps the coordinator and room expiry in sync; activity cannot hold slots forever.
-Slots are reclaimed on expiry even if cleanup alarms are delayed. Initialization
-failures conservatively reserve a slot until expiry to prevent overbooking.
+NUMBER, SIX and Rummy rooms expire only after **60 continuous minutes without
+an authenticated player**. A connected room has no absolute lifetime limit.
+Reconnecting before the deadline cancels the idle countdown. Unauthenticated
+sockets, bots, and heartbeat messages alone do not extend it.
+The Cloudflare coordinator checks authoritative room status before reclaiming a
+room code and retains the reservation when a status check fails. Initialization
+failures conservatively reserve a slot until its room can be checked.
 Explicit **Leave room** releases your player seat. Closing a tab/disconnecting
-retains your seat and token until room expiry, allowing reconnect. The room itself
-retains its global slot until expiry, including when empty.
-The alarm closes sockets and deletes server state. Heartbeat messages do not
-extend room lifetime. Client player tokens remain in that browser's local storage.
-WebSocket auto-responses allow the room to hibernate between turns. No polling or
-continuous simulation runs on the server. Rate limits are 10 creates and 120
+retains your seat and token until idle expiry. The idle alarm deletes server state;
+client player tokens remain in that browser's local storage. The global slot is
+held until idle expiry, even when empty. Standalone NUMBER also persists the idle
+deadline in SQLite and restores a fresh idle window for previously occupied rooms
+on restart. Rummy pauses automated turns while nobody is connected.
+WebSocket auto-responses allow NUMBER to hibernate between turns. Rate limits are 10 creates and 120
 connections per minute per IP. Cloudflare limits are approximate and per location; Node limits are
 per process. Namespace IDs 1001/1002 in wrangler.number.jsonc should be changed if
 already used for other Cloudflare rate-limit policies in your account.

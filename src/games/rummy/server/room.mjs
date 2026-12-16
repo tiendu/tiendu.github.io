@@ -1,6 +1,6 @@
 import {sessionStats} from '../core/results.mjs';
 import {startTable,view,act,auto,done,BOT_MS} from '../core/table.mjs';
-export function initRoom({room,id,token,expires}){return {room,id,token,expires,players:[],host:null,table:null,seats:4};}
+export function initRoom({room,id,token,expires}){return {room,id,token,expires,idleTTL:true,players:[],host:null,table:null,seats:4};}
 export function joinRoom(r,msg,online,uuid){
  if(msg.key){const p=r.players.find(p=>p.key===msg.key);if(!p)throw Error('Invalid reconnect key.');return p;}
  if(r.table&&!done(r.table))throw Error('Match already running.');
@@ -45,5 +45,5 @@ export function command(r,id,msg,online,random,now){
  if(now>=r.table.deadline&&!done(r.table))throw Error('Turn expired.');
  act(r.table,id,msg,random,now);accelerateDeparted(r,now);
 }
-export function roomView(r,id,online){return {type:'state',room:r.room,host:r.host,seats:r.seats,players:r.players.map(p=>({id:p.id,name:p.name,online:online.has(p.id)})),table:r.table?view(r.table,id):null};}
+export function roomView(r,id,online){return {type:'state',room:r.room,host:r.host,seats:r.seats,expires:r.expires,players:r.players.map(p=>({id:p.id,name:p.name,online:online.has(p.id)})),table:r.table?view(r.table,id):null};}
 export function tick(r,now,random){if(r.table&&!done(r.table)&&now>=r.table.deadline){auto(r.table,random,now);accelerateDeparted(r,now);return true;}return false;}

@@ -9,6 +9,7 @@ import './rummy.css';
       <button type="button" class="ru-quiet" data-open-results hidden>Results</button>
       <button type="button" class="ru-quiet" data-open-history hidden>Log</button>
       <button type="button" class="ru-quiet" data-open-rules>Help</button>
+      <button type="button" class="ru-quiet" data-open-settings>Settings</button>
       <button type="button" class="ru-quiet" data-exit hidden>Exit</button>
     </nav></details>
   </header>
@@ -73,10 +74,17 @@ import './rummy.css';
     <h3>Last completed turn</h3><div data-last></div>
     <h3>Recent moves</h3><ol data-history></ol>
   </dialog>
+  <dialog class="ru-dialog ru-settings" data-settings-dialog aria-labelledby="ru-settings-title">
+    <div class="ru-dialog-head"><h2 id="ru-settings-title">Settings</h2><button class="ru-quiet" type="button" data-close-settings>Close</button></div>
+    <label><span><strong>Smart suggestions</strong><small>Draw, meld, add or discard advice</small></span><input type="checkbox" data-pref-suggest checked /></label>
+    <label><span><strong>Passive hints</strong><small>Playable tiles and card inspector</small></span><input type="checkbox" data-pref-hints checked /></label>
+    <label><span><strong>Animations</strong><small>Tile movement and transitions</small></span><input type="checkbox" data-pref-animations checked /></label>
+    <p class="ru-muted">Saved on this device. Turn off suggestions and hints for unassisted play.</p>
+  </dialog>
   <dialog class="ru-dialog" data-rules-dialog aria-labelledby="ru-help-title">
     <div class="ru-dialog-head"><h2 id="ru-help-title">How to play</h2><button class="ru-quiet" type="button" data-close-rules>Close</button></div>
     <p><strong>1. Draw</strong> — Take one card from the stock or top discard.</p>
-    <p><strong>2. Meld</strong> — Select 3–4 cards of the same rank, or 3+ consecutive cards of the same suit (Ace low). Tap Meld. Select one or more cards and tap a compatible public meld to add them. Suggest previews legal melds and additions; Stage applies the preview, without committing your turn. Green tile edges mark melds, lavender marks additions and gold marks potential pairs. Undo reverses the last staged batch.</p>
+    <p><strong>2. Meld</strong> — Select 3–4 cards of the same rank, or 3+ consecutive cards of the same suit (Ace low). Tap Meld. Select one or more cards and tap a compatible public meld to add them. Suggest advises on draws, melds, additions and discards; Stage applies a batch and selects the proposed discard, without committing your turn. Green tile edges mark melds, lavender marks additions and gold marks potential pairs. Undo reverses the last staged batch.</p>
     <p><strong>3. Discard</strong> — Select one card and tap Discard to commit the turn. If your hand is empty, tap Finish instead. You cannot immediately return the card you took from the discard pile.</p>
     <p>First out wins. Remaining players rank by cards left, then points (A = 1, faces = 10); exact ties share a place. When stock runs out, older discards are automatically reshuffled before the next turn, keeping the top card. If the stock is empty and only one discard remains, the game takes it automatically. You still choose how to play your hand. Three full rounds of forced draws without reducing any hand end in a draw. A 240-turn limit also ends in a draw. Online turns have 30 seconds; the computer completes timed-out turns.</p>
   </dialog>

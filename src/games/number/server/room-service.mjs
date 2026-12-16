@@ -2,6 +2,7 @@
 // runExclusive(callback). Socket port: readyState, send/close, get/setAttachment.
 // Hosts must serialize initialization, messages, disconnects and timer events.
 import {newRoom,move,publicState,GRACE,joinPlayer,reconcile,leavePlayer} from './rules.mjs';
+import {syncIdleExpiry,roomExpired,nextDeadline} from '../../shared/server/idle.mjs';
 export class RoomSession {
   constructor(ctx) {
     this.ctx=ctx; this.state=null;
@@ -17,7 +18,24 @@ export class RoomSession {
       }
     });
   }
-  async persist() {
+  occupied(exclude=null) {
+    return this.ctx.sockets().some(ws=>ws!==exclude && ws.readyState===1 && this.state.players.some(p=>p.id===ws.getAttachment()?.player));
+  }
+  async live(now=Date.now()) {
+    if(!this.state)return false;
+    const changed=syncIdleExpiry(this.state,this.occupied(),now);
+    if(roomExpired(this.state,now)) {
+      for(const ws of this.ctx.sockets())try{ws.close(4004,'Room expired');}catch{}
+      this.state=null;await this.ctx.remove();return false;
+    }
+    if(changed)await this.persist();
+    return true;
+  }
+  async status() {
+    return this.ctx.runExclusive(async()=>await this.live()?{expires:this.state.expires}:null);
+  }
+  async persist(exclude=null) {
+    syncIdleExpiry(this.state,this.occupied(exclude));
     await this.ctx.save(this.state);
     const now=Date.now();
     const deadlines=[this.state.expires];
@@ -26,7 +44,7 @@ export class RoomSession {
       const a=ws.getAttachment();
       if(ws.readyState===1 && a?.player===null) deadlines.push(a.joinBy);
     }
-    await this.ctx.schedule(Math.min(...deadlines));
+    await this.ctx.schedule(nextDeadline(...deadlines));
   }
   broadcast() {
     if(!this.state) return;
@@ -44,7 +62,7 @@ export class RoomSession {
   }
   async accept(ws) {
     return this.ctx.runExclusive(async()=>{
-      if(!this.state || Date.now()>=this.state.expires) return 410;
+      if(!await this.live()) return 410;
       if(this.ctx.sockets().length>=40) return 429;
       this.ctx.addSocket(ws);
       ws.setAttachment({player:null,last:0,joinBy:Date.now()+10_000});
@@ -53,7 +71,8 @@ export class RoomSession {
   }
   async webSocketMessage(ws,raw) {
     return this.ctx.runExclusive(async()=>{
-      if(!this.state || Date.now()>=this.state.expires) {ws.close(4004,'Room expired');return;}
+      if(ws.readyState!==1)return;
+      if(!await this.live()) {ws.close(4004,'Room expired');return;}
       if(typeof raw!=='string' || raw.length>512) {ws.close(4000,'Invalid message');return;}
       let message;try {message=JSON.parse(raw);} catch {ws.close(4000,'Invalid JSON');return;}
       if(!message || typeof message!=='object') {ws.close(4000,'Invalid message');return;}
@@ -90,17 +109,14 @@ export class RoomSession {
       const p=this.state.players.find(p=>p.id===id);
       const replaced=this.ctx.sockets().some(other=>other!==ws && other.readyState===1 && other.getAttachment()?.player===id);
       if(p && !replaced) {p.connected=false;p.away=Date.now();this.state.revision++;}
-      reconcile(this.state);await this.persist();this.broadcast();
+      reconcile(this.state);await this.persist(ws);this.broadcast();
     });
   }
   webSocketClose(ws,code,reason) {return this.disconnect(ws,code,reason);}
   webSocketError(ws) {return this.disconnect(ws,1011,'Connection failed');}
   async alarm() {
     return this.ctx.runExclusive(async()=>{
-      if(!this.state || Date.now()>=this.state.expires) {
-        for(const ws of this.ctx.sockets()) ws.close(4004,'Room expired');
-        this.state=null;await this.ctx.remove();return;
-      }
+      if(!await this.live())return;
       for(const ws of this.ctx.sockets()) {
         const a=ws.getAttachment();
         if(a?.player===null && a.joinBy<=Date.now()) ws.close(4001,'Join timed out');
