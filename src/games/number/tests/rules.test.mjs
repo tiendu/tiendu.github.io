@@ -1,6 +1,21 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {newRoom,joinPlayer,move,publicState,reconcile,leavePlayer,TTL,GRACE,cleanName} from '../server/rules.mjs';
+
+test('host token does not bypass initial name validation',()=>{
+  const s=newRoom('host-token');
+  assert.equal(publicState(s,s.host).players.length,0);
+  const before=structuredClone(s);
+  for(const name of [undefined,'','   ','\u200b','x'.repeat(17)]){
+    assert.equal(joinPlayer(s,'host-token',name).code,4001);
+    assert.equal(joinPlayer(s,null,name).code,4001);
+    assert.deepEqual(s,before);
+  }
+  const p=joinPlayer(s,'host-token','  Tiên  Du  ').player;
+  assert.equal(p.name,'Tiên Du');assert.equal(p.id,s.host);
+  assert.equal(joinPlayer(s,'host-token','').player,p);
+  assert.equal(publicState(s,p.id).players[0].name,'Tiên Du');
+});
 function group(n=3) {
  const s=newRoom('host');joinPlayer(s,'host','Tien');
  for(let i=1;i<n;i++) joinPlayer(s,undefined,`Guest ${i}`);

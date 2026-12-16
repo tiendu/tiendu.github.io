@@ -3,6 +3,16 @@ import {rng,invariant,observation} from '../core/engine.mjs';
 import {startTable,view,act,auto,done,preview,TURN_MS} from '../core/table.mjs';
 import {initRoom,joinRoom,transferHost,command,roomView,tick} from '../server/room.mjs';
 import {decide} from '../ai/ai.mjs';
+test('new host and guests must enter a valid name; reconnect preserves identity',()=>{
+ const r=initRoom({room:'123456',id:'r',token:'secret',expires:3600000});
+ const uuid=()=>crypto.randomUUID(),online=new Set();
+ for(const name of ['', '   ', '\u200b', 'x'.repeat(17), undefined])
+  assert.throws(()=>joinRoom(r,{name,token:'secret'},online,uuid),/Enter your name/);
+ assert.equal(r.players.length,0);
+ const a=joinRoom(r,{name:'  Tiên   Du  ',token:'secret'},online,uuid);online.add(a.id);assert.equal(a.name,'Tiên Du');
+ assert.throws(()=>joinRoom(r,{name:''},online,uuid),/Enter your name/);
+ assert.equal(joinRoom(r,{key:a.key},online,uuid),a);
+});
 const setup=()=>{let n=0;const uuid=()=>`id-${++n}`,r=initRoom({room:'123456',id:'r',token:'secret',expires:3600000});const a=joinRoom(r,{name:'Alice',token:'secret'},new Set(),uuid),b=joinRoom(r,{name:'Bob'},new Set([a.id]),uuid);return {r,a,b,uuid,online:new Set([a.id,b.id])};};
 test('host capability, reconnect key, start only host, fill seats randomly',()=>{const {r,a,b,uuid,online}=setup();assert.throws(()=>joinRoom(r,{name:'x',key:'wrong'},online,uuid));assert.equal(joinRoom(r,{key:a.key},online,uuid),a);assert.throws(()=>command(r,b.id,{type:'start',seats:6},online,rng(1),0));command(r,a.id,{type:'start',seats:6},online,rng(1),0);assert.equal(r.table.players.filter(p=>p.bot).length,4);assert.throws(()=>joinRoom(r,{name:'late'},online,uuid));assert(r.table.players.filter(p=>p.bot).every(p=>p.profile.style));});
 test('projection contains only viewer hand; no deck, keys, profiles or tokens',()=>{const {r,a,b,online}=setup();command(r,a.id,{type:'start',seats:6},online,rng(2),0);const av=roomView(r,a.id,online),bv=roomView(r,b.id,online);assert.deepEqual(av.table.hand,r.table.g.hands[av.table.you]);assert.deepEqual(bv.table.hand,r.table.g.hands[bv.table.you]);assert(!av.table.hand.some(c=>bv.table.hand.includes(c)));for(const k of ['hands','g','profile','token','key'])assert(!JSON.stringify(av).includes('"'+k+'"'));assert.equal(typeof av.table.stock,'number');assert.deepEqual(view(r.table,'spectator').hand,[]);});

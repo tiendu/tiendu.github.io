@@ -8,6 +8,7 @@ import {startTable,view,act,auto,done,preview} from '../core/table.mjs';
 import {valid,rank,suit} from '../core/engine.mjs';
 import {card,label,RANKS,SUITS} from '../../shared/cards/render.mjs';
 import {roomSocketURL} from '../../shared/client/rooms.mjs';
+import {loadPlayerName,requirePlayerName} from '../../shared/client/player-name.mjs';
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
 const short=c=>c==null?'—':`${RANKS[c%13]}${SUITS[Math.floor(c/13)]}`;
 export function mountRummy(root=document.querySelector('[data-rummy]'),audio=null){
@@ -28,6 +29,8 @@ export function mountRummy(root=document.querySelector('[data-rummy]'),audio=nul
  const playSound=(kind,intensity=0)=>{try{audio?.play(kind,intensity);}catch{}};
  const stopSound=()=>{try{audio?.stop();}catch{}};
  const setStatus=s=>{$('status').textContent=s;};const btn=(s,fn)=>$(s).addEventListener('click',fn);const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;};
+ $('name').value=loadPlayerName('rummy');
+ const requireName=()=>requirePlayerName($('name'),setStatus,'rummy');
  function saveSession(){try{if(session)sessionStorage.setItem('rummy-session',JSON.stringify(session));else sessionStorage.removeItem('rummy-session');}catch{}}
  function resetDraft(){selected.clear();ops=[];batches=[];suggestionIndex=-1;suggestionCache=null;newCard=null;drawHint=null;}
  function playerName(i){return i===state?.you?'You':state?.players[i]?.name??'Player';}
@@ -46,7 +49,7 @@ export function mountRummy(root=document.querySelector('[data-rummy]'),audio=nul
    console.error('Rummy local bot:',e);local.g.stalled=true;local.g.stallReason='engine-error';local.deadline=0;local.rev++;localUpdate();setStatus('Round ended due to an engine error.');
   }
  },1250);}
- function startLocal(rematch=false){const stats=rematch&&local?sessionStats(local):[];stop();mode='local';local=startTable([{id:'local',name:$('name').value.trim().slice(0,16)||'You'}],Number($('seats').value),random,Date.now(),stats);localUpdate();setStatus('');}
+ function startLocal(rematch=false){const name=rematch&&local?local.players.find(p=>p.id==='local')?.name:requireName();if(!name)return;const stats=rematch&&local?sessionStats(local):[];stop();mode='local';local=startTable([{id:'local',name}],Number($('seats').value),random,Date.now(),stats);localUpdate();setStatus('');}
  function send(msg){if(!socket||socket.readyState!==1){setStatus('Not connected.');return false;}try{socket.send(JSON.stringify(msg));return true;}catch{setStatus('Unable to send. Reconnect and try again.');return false;}}
  function beginWaiting(){waiting=true;clearTimeout(ack);const ws=socket;ack=setTimeout(()=>{if(waiting&&socket===ws)ws.close(4000,'Move acknowledgement timeout');},12000);}
  function leave(){if(mode==='online'&&socket?.readyState===1)send({type:'leave'});stop();setStatus('');}
@@ -80,12 +83,12 @@ export function mountRummy(root=document.querySelector('[data-rummy]'),audio=nul
   ws.onerror=()=>{};
  }
  async function createRoom(){
-  if(!backend||connecting)return;$('room-seats').value=$('seats').value;connecting=true;render();
+  if(!backend||connecting)return;const name=requireName();if(!name)return;$('room-seats').value=$('seats').value;connecting=true;render();
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
-  try{const r=await fetch(`${backend}/rummy/rooms`,{method:'POST',signal:controller.signal});if(!r.ok)throw Error(await r.text());const x=await r.json();if(!/^\d{6}$/.test(x.room)||typeof x.token!=='string')throw Error('Invalid room response.');session={room:x.room,token:x.token,name:$('name').value.trim()||'Player'};mode='online';saveSession();connect();}
+  try{const r=await fetch(`${backend}/rummy/rooms`,{method:'POST',signal:controller.signal});if(!r.ok)throw Error(await r.text());const x=await r.json();if(!/^\d{6}$/.test(x.room)||typeof x.token!=='string')throw Error('Invalid room response.');session={room:x.room,token:x.token,name};mode='online';saveSession();connect();}
   catch(e){connecting=false;render();setStatus(e.name==='AbortError'?'Room creation timed out. Try again.':e.message);}finally{clearTimeout(timeout);}
  }
- function joinRoom(){if(!backend||connecting)return;const code=$('code').value.trim();if(!/^\d{6}$/.test(code)){setStatus('Enter a six-digit room code.');return;}session={room:code,name:$('name').value.trim()||'Player'};mode='online';saveSession();connect();}
+ function joinRoom(){if(!backend||connecting)return;const name=requireName();if(!name)return;const code=$('code').value.trim();if(!/^\d{6}$/.test(code)){setStatus('Enter a six-digit room code.');return;}session={room:code,name};mode='online';saveSession();connect();}
  function staged(){return preview(state.hand,state.melds,ops,state.you);}
  function canStage(){return state&&state.you===state.turn&&state.phase==='play'&&!waiting&&!connecting&&!state.stalled&&state.winner===null;}
  function analysis(p){

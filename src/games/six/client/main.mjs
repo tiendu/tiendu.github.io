@@ -3,6 +3,7 @@ import { dieSvg } from './dice.mjs';
 import { mountGameSound } from '../../shared/game-sound.ts';
 import { recordWin } from '../core/series.mjs';
 import { roomSocketURL } from '../../shared/client/rooms.mjs';
+import {loadPlayerName,requirePlayerName} from '../../shared/client/player-name.mjs';
 
 // The presentation copy stays unchanged until the dice settles. Neither the new
 // score nor the server's final roll appears during the animation.
@@ -36,6 +37,9 @@ export function mountSix() {
   const stage = $('[data-stage]');
   const finale = $('[data-finale]');
   const status = $('[data-status]');
+  const nameField = $('[data-name]');
+  nameField.value = loadPlayerName('six');
+  const requireName = () => requirePlayerName(nameField, message => { status.textContent = message; }, 'six');
   const die = $('[data-die]');
   const scores = $('[data-scores]');
   const historyList = $('[data-history]');
@@ -537,12 +541,14 @@ export function mountSix() {
   }
 
   function startSolo() {
+    const displayName = mode === 'solo' ? players.find(p => p.id === 'you')?.name : requireName();
+    if (!displayName) return;
     stopBot();
     stopRoll();
     clearChoice();
     finaleReady = false;
     mode = 'solo';
-    players = [{ id: 'you', name: 'YOU' }, { id: 'bot', name: 'COMPUTER' }];
+    players = [{ id: 'you', name: displayName }, { id: 'bot', name: 'COMPUTER' }];
     me = 'you';
     waitingForServer = false;
     const next = createGame(soloMatch % 2 ? ['bot', 'you'] : ['you', 'bot'], rollDie(soloDiceSides), soloRounds, soloDiceSides);
@@ -581,7 +587,8 @@ export function mountSix() {
     render();
   }
 
-  function connect(code, token = '') {
+  function connect(code, token = '', displayName = requireName()) {
+    if (!displayName) return;
     if (!backend) { status.textContent = 'Online backend not configured (PUBLIC_SIX_BACKEND_URL).'; return; }
     reset({ leave: false, clearUrl: false });
     mode = 'online';
@@ -591,7 +598,7 @@ export function mountSix() {
     socket.onopen = () => {
       let key = '';
       try { key = localStorage.getItem('six-room-' + code) || ''; } catch { /* optional storage */ }
-      socket.send(JSON.stringify({ type: 'join', name: $('[data-name]').value.trim() || 'Player', key, token }));
+      socket.send(JSON.stringify({ type: 'join', name: displayName, key, token }));
       status.textContent = 'Joining room…';
     };
     socket.onmessage = event => {
@@ -738,22 +745,26 @@ export function mountSix() {
   }));
   $('[data-create]').addEventListener('click', async event => {
     if (!backend) { status.textContent = 'Online backend not configured.'; return; }
+    const displayName = requireName();
+    if (!displayName) return;
     const button = event.currentTarget;
     button.disabled = true;
     try {
       const response = await fetch(backend + '/six/rooms', { method: 'POST' });
       if (!response.ok) throw Error('Room unavailable (' + response.status + ').');
       const { room, token } = await response.json();
-      if (mode === 'menu') connect(room, token);
+      if (mode === 'menu') connect(room, token, displayName);
     } catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }
   });
   $('[data-join]').addEventListener('click', () => {
+    const displayName = requireName();
+    if (!displayName) return;
     const field = $('[data-code-label]');
     if (field.hidden) { field.hidden = false; $('[data-code]').focus(); return; }
     const code = $('[data-code]').value.trim();
     if (!/^\d{6}$/.test(code)) { status.textContent = 'Enter a six-digit room code.'; return; }
-    connect(code);
+    connect(code, '', displayName);
   });
   $('[data-code]').addEventListener('keydown', event => {
     if (event.key === 'Enter') { event.preventDefault(); $('[data-join]').click(); }

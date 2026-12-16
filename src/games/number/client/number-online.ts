@@ -1,5 +1,6 @@
 import { updateNumberCounter } from "./number-counter";
 import { roomSocketURL } from "../../shared/client/rooms.mjs";
+import { loadPlayerName, requirePlayerName } from "../../shared/client/player-name.mjs";
 
 export interface OnlineState {
   type: "state"; player: string; host: string; phase: "lobby" | "playing" | "over";
@@ -51,14 +52,8 @@ export function mountNumberOnline(root: HTMLElement, hooks: Hooks) {
   dialog.addEventListener("close", () => { attempt++; creating?.abort(); creating = undefined; submit.disabled = false; });
   // Keep modal Enter/digit keys away from the pass-and-play keypad handler.
   dialog.addEventListener("keydown", event => event.stopPropagation());
-  try { name.value = localStorage.getItem("number-display-name") || ""; } catch { /* Optional. */ }
-  const validName = () => {
-    const value = name.value.normalize("NFC").replace(/[\p{Cc}\p{Cf}]/gu, "").trim().replace(/\s+/g, " ");
-    name.value = value;
-    if (!value || [...value].length > 16) { dialogStatus.textContent = "Enter your name (1–16 characters)."; name.focus(); return false; }
-    try { localStorage.setItem("number-display-name", value); } catch { /* Optional. */ }
-    return true;
-  };
+  name.value = loadPlayerName("number");
+  const validName = () => Boolean(requirePlayerName(name, (message: string) => { dialogStatus.textContent = message; }, "number"));
   let endpoint: URL | undefined;
   try {
     endpoint = new URL(root.dataset.backendUrl || "");
@@ -285,7 +280,7 @@ export function mountNumberOnline(root: HTMLElement, hooks: Hooks) {
     code.value = invited;
     let saved = "";
     try { saved = localStorage.getItem(`number-player:${invited}`) || ""; } catch { /* Optional. */ }
-    if (saved) join(invited);
+    if (saved && validName()) join(invited);
     else openDialog("join");
   };
   return { openInvite, isActive: () => active, isConnected: () => ready, canPlay: eligible, state: () => latest,

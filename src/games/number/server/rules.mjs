@@ -11,7 +11,7 @@ import { cleanName } from '../../shared/server/name.mjs';
 export { cleanName };
 export function newRoom(token, now = Date.now()) {
   const id = crypto.randomUUID();
-  return {players:[{id,token,name:'Host',explosions:0,connected:false,away:now}], host:id,
+  return {players:[{id,token,name:'',explosions:0,connected:false,away:now}], host:id,
     order:[], turn:null, phase:'lobby', target:secretNumber(), low:0, high:100,
     revision:0, round:0, guesses:0, loser:null, loserName:'', lastGuess:null,
     expires:now+TTL, idleTTL:true, created:now};
@@ -25,6 +25,10 @@ export function joinPlayer(s, token, name, now = Date.now()) {
     if (!name) return {error:'Enter a name of 1–16 characters',code:4001};
     p={id:crypto.randomUUID(),token:crypto.randomUUID(),name,explosions:0,connected:false,away:now};
     s.players.push(p);
+  } else if (!p.name) {
+    name=cleanName(name);
+    if (!name) return {error:'Enter a name of 1–16 characters',code:4001};
+    p.name=name;
   } else if (s.round===0 && cleanName(name)) p.name=cleanName(name);
   p.connected=true; p.away=null;
   s.revision++;
@@ -80,7 +84,7 @@ export function move(s, player, message, now=Date.now()) {
   return null;
 }
 export function publicState(s,player) {
-  return {type:'state',player,host:s.host,players:s.players.map(({id,name,connected,away,explosions=0})=>({id,name,connected,away,explosions})),
+  return {type:'state',player,host:s.host,players:s.players.filter(p=>p.name).map(({id,name,connected,away,explosions=0})=>({id,name,connected,away,explosions})),
     order:s.order,phase:s.phase,turn:s.turn,low:s.low,high:s.high,revision:s.revision,
     round:s.round,guesses:s.guesses,over:s.phase==='over',loser:s.loser,loserName:s.loserName,
     lastGuess:s.lastGuess,expires:s.expires,...(s.phase==='over'?{target:s.target}:{})};

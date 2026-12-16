@@ -1,11 +1,12 @@
 import {sessionStats} from '../core/results.mjs';
+import {cleanName} from '../../shared/server/name.mjs';
 import {startTable,view,act,auto,done,BOT_MS} from '../core/table.mjs';
 export function initRoom({room,id,token,expires}){return {room,id,token,expires,idleTTL:true,players:[],host:null,table:null,seats:4};}
 export function joinRoom(r,msg,online,uuid){
  if(msg.key){const p=r.players.find(p=>p.key===msg.key);if(!p)throw Error('Invalid reconnect key.');return p;}
  if(r.table&&!done(r.table))throw Error('Match already running.');
  if(!r.host&&msg.token!==r.token)throw Error('Host must join first.');
- if(typeof msg.name!=='string'||!msg.name.trim())throw Error('Enter your name.');
+ const name=cleanName(msg.name);if(!name)throw Error('Enter your name (1–16 characters).');
  if(r.players.length>=6){
   // A disconnected reservation must not permanently fill a completed room.
   // Keep the host reservation if everyone is offline; never evict live seats.
@@ -13,7 +14,7 @@ export function joinRoom(r,msg,online,uuid){
   if(i<0)throw Error('Room full.');
   r.players.splice(i,1);
  }
- const p={id:uuid(),key:uuid(),name:msg.name};r.players.push(p);if(!r.host)r.host=p.id;return p;
+ const p={id:uuid(),key:uuid(),name};r.players.push(p);if(!r.host)r.host=p.id;return p;
 }
 export function transferHost(r,online){
  if(!r.host||!online.has(r.host)){const next=r.players.find(p=>online.has(p.id));if(next)r.host=next.id;}

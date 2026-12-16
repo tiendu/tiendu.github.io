@@ -25,6 +25,7 @@ import './six.css';
         <p class="six-eyebrow">READY TO ROLL?</p>
         <h2 id="six-welcome">Guess the next die.</h2>
         <p>Higher or lower: gain or lose the difference between rolls (equal rolls cost 1). TIE steals the previous reward on a match; a miss costs nothing. Everyone starts at zero after a neutral roll. Round one cannot eliminate you. Below zero? You're out.</p>
+        <label class="six-field">YOUR NAME <input data-name maxlength="32" placeholder="1–16 characters" autocomplete="nickname" required /></label>
         <div class="six-match-options">
           <div class="six-dice-setting" aria-label="Solo die selection">
             <span>DIE <small data-solo-dice-note>D12 · TIE STEALS</small></span>
@@ -45,7 +46,6 @@ import './six.css';
         </div>
         <button class="six-primary six-solo-button" type="button" data-solo>PLAY VS COMPUTER <span aria-hidden="true">↗</span></button>
         <div class="six-separator"><span>OR PLAY WITH FRIENDS</span></div>
-        <label class="six-field">YOUR NAME <input data-name maxlength="16" placeholder="Player" autocomplete="nickname" /></label>
         <div class="six-actions">
           <button type="button" data-create>CREATE ROOM</button>
           <button type="button" data-join>JOIN ROOM</button>

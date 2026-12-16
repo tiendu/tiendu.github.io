@@ -17,7 +17,7 @@ import SoundToggle from '../shared/ui/SoundToggle.astro';
   <p class="ru-status" data-status role="status" aria-live="polite"></p>
   <section class="ru-menu" data-menu>
     <div class="ru-welcome"><p class="ru-eyebrow">The card table</p><h2>First out wins.</h2><p>Draw a card, make sets or runs, and empty your hand.</p></div>
-    <div class="ru-fields"><label>Your name<input data-name maxlength="16" value="Player" autocomplete="nickname" /></label><label>Seats<select data-seats><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label></div>
+    <div class="ru-fields"><label>Your name<input data-name maxlength="32" placeholder="1–16 characters" required autocomplete="nickname" /></label><label>Seats<select data-seats><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label></div>
     <button class="ru-primary" type="button" data-solo>Play local <span aria-hidden="true">→</span></button>
     <div class="ru-divider">Play with friends</div>
     <button type="button" data-create>Create room</button>
