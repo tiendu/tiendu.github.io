@@ -242,3 +242,48 @@ body.ru-table-open .game-page.ru-game-page { min-height: 0; }
 .rummy.no-motion .playing-card { transition: none; }
 
 .rummy .ru-sound-setting [data-game-sound] { flex: none; white-space: nowrap; font-size: 12px; }
+
+/* Table awareness: attribution is separate from turn, suggestion and draft states. */
+.rummy button.ru-player:not(.playing-card) { display: grid; text-align: left; font-weight: 400; min-height: 0; padding: 6px 9px; border: 1px solid var(--ru-line); border-top: 3px solid var(--ru-seat-color); background: var(--ru-surface); border-radius: 9px; }
+.rummy button.ru-player.is-turn { border-color: var(--ru-seat-color); background: #303149; }
+.rummy .ru-player strong { color: var(--ru-seat-color); }
+.rummy .ru-player.is-last:not(.is-turn) { background: #30302c; }
+.ru-player.is-last .ru-seat-action { color: var(--ru-seat-color); font-weight: 650; }
+.ru-player.is-near .ru-count { color: #e6b66f; }
+.ru-player.is-danger .ru-count { color: var(--ru-red); }
+.ru-seat-action { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ru-player .ru-seat-progress { background: var(--ru-seat-color); }
+.rummy button.ru-player.is-focused, .rummy .ru-own-seat[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--ru-seat-color); }
+.rummy .ru-own-seat:not(.playing-card) { padding: 0 3px !important; border-left: 3px solid var(--ru-seat-color); border-radius: 4px; font-weight: 650; }
+.ru-turn-copy strong { color: var(--ru-seat-color,var(--ru-ink)); }
+.ru-turnbar.is-own strong { color: var(--ru-seat-color,var(--ru-accent)); }
+.ru-recent { display: grid; gap: 3px; min-width: 0; white-space: normal; overflow: hidden; }
+.ru-move-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ru-recent .ru-move-actor { color: var(--ru-seat-color); border-left: 3px solid var(--ru-seat-color); padding-left: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ru-move-label { font-size: 10px; white-space: nowrap; }
+.ru-move-count { margin-left: auto; color: var(--ru-good); white-space: nowrap; font-weight: 650; }
+.rummy button.ru-show-meld:not(.playing-card) { min-height: 26px; padding: 2px 7px; font-size: 11px; border-radius: 6px; }
+.ru-move-strip { display: flex; align-items: center; gap: 9px; overflow-x: auto; white-space: nowrap; scrollbar-width: thin; padding-bottom: 2px; }
+.ru-move-group { display: inline-flex; flex: none; gap: 3px; align-items: center; }
+.ru-move-group small { font-size: 10px; }
+.ru-move-tile { display: inline-block; padding: 3px 4px; border: 1px solid var(--ru-line); background: var(--ru-tile); border-radius: 5px; font-size: 13px; font-weight: 650; color: var(--ru-ink); }
+.ru-move-tile.is-red { color: var(--ru-red); }
+.ru-move-extra { flex: none; font-size: 10px; }
+.ru-meld-heading { display: flex; align-items: center; flex-wrap: wrap; column-gap: 6px; row-gap: 2px; }
+.ru-meld-owner { border-left: 3px solid var(--ru-seat-color); padding-left: 4px; }
+.ru-meld-activity { color: var(--ru-seat-color); font-weight: 700; }
+.ru-meld.is-recent:not(.is-target):not(.is-staged):not(.is-suggested-target) { border-color: #666972; }
+.rummy .ru-meld .ru-attributed { border-bottom: 3px solid var(--ru-seat-color); }
+.rummy .ru-meld .ru-pending-card { border-bottom: 3px dashed var(--ru-seat-color); }
+.rummy .ru-meld .ru-recent-card { background: #3b3d46; border-color: var(--ru-seat-color); }
+.rummy .ru-meld .ru-contribution-focus { outline: 2px solid var(--ru-seat-color); outline-offset: -2px; }
+.rummy .ru-pile .ru-last-discard { border-bottom: 3px solid var(--ru-seat-color); }
+.ru-pile-caption small { max-width: 90px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.rummy .ru-flight { position: fixed; z-index: 10; margin: 0; pointer-events: none; flex-direction: row; }
+.rummy .ru-flight .playing-card-rank, .rummy .ru-flight .playing-card-suit { font-size: 17px; }
+@media (max-width: 700px) {
+ .rummy button.ru-player:not(.playing-card) { padding: 3px 5px; }
+ .ru-move-strip { gap: 6px; }
+ .ru-move-tile { padding: 2px 3px; font-size: 12px; }
+ .ru-pile-caption small { max-width: 76px; }
+}

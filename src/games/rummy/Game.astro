@@ -37,7 +37,7 @@ import SoundToggle from '../shared/ui/SoundToggle.astro';
       <div class="ru-turn-copy"><strong data-turn aria-live="polite"></strong><span data-round-state></span></div>
       <span class="ru-clock" data-clock></span>
     </div>
-    <div class="ru-recent" data-recent></div>
+    <div class="ru-recent" data-recent aria-live="polite" aria-atomic="true"></div>
     <section class="ru-center" aria-label="Table">
       <div class="ru-piles">
         <div class="ru-pile" data-stock-zone><div class="ru-pile-caption"><span>Stock</span><small data-stock-count></small></div><div data-stock></div></div>
@@ -49,7 +49,7 @@ import SoundToggle from '../shared/ui/SoundToggle.astro';
       </div>
     </section>
     <section class="ru-hand" aria-label="Your cards">
-      <div class="ru-hand-head"><h2>Your hand <span data-hand-count></span></h2><small data-draft></small><button class="ru-quiet" type="button" data-sort>Sort: smart</button></div>
+      <div class="ru-hand-head"><h2><button class="ru-quiet ru-own-seat" type="button" data-own-seat aria-pressed="false">Your hand <span data-hand-count></span></button></h2><small data-draft></small><button class="ru-quiet" type="button" data-sort>Sort: smart</button></div>
       <div class="ru-cards" data-hand></div>
       <p class="ru-guidance" data-hint aria-live="polite"></p>
       <div class="ru-play-actions">
@@ -87,6 +87,7 @@ import SoundToggle from '../shared/ui/SoundToggle.astro';
     <div class="ru-dialog-head"><h2 id="ru-help-title">How to play</h2><button class="ru-quiet" type="button" data-close-rules>Close</button></div>
     <p><strong>1. Draw</strong> — Take one card from the stock or top discard.</p>
     <p><strong>2. Meld</strong> — Select 3–4 cards of the same rank, or 3+ consecutive cards of the same suit (Ace low). Tap Meld. Select one or more cards and tap a compatible public meld to add them. Suggest advises on draws, melds, additions and discards; Stage applies a batch and selects the proposed discard, without committing your turn. Green tile edges mark melds, lavender marks additions and gold marks potential pairs. Undo reverses the last staged batch.</p>
+    <p><strong>Table colors</strong> — Each seat has a color. Solid edges identify who played a card, dashed edges are pending, and highlighted cards belong to the last completed move. Tap a seat to highlight its contributions. Show jumps to recently changed groups.</p>
     <p><strong>3. Discard</strong> — Select one card and tap Discard to commit the turn. If your hand is empty, tap Finish instead. You cannot immediately return the card you took from the discard pile.</p>
     <p>First out wins. Remaining players rank by cards left, then points (A = 1, faces = 10); exact ties share a place. When stock runs out, older discards are automatically reshuffled before the next turn, keeping the top card. If the stock is empty and only one discard remains, the game takes it automatically. You still choose how to play your hand. Three full rounds of forced draws without reducing any hand end in a draw. A 240-turn limit also ends in a draw. Online turns have 30 seconds; the computer completes timed-out turns.</p>
   </dialog>

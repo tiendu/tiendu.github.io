@@ -2,6 +2,7 @@ import {arrange} from './arrange.mjs';
 import {analyzeHand,layoffOps,opCards,canComplete,drawAdvice,publicObservation,inspectCard} from './suggest.mjs';
 import {loadPreferences,savePreferences} from './preferences.mjs';
 import {capture,animateChange} from './motion.mjs';
+import {awareness,moveSummary,newCompletedTurn,seatColor,revealMeld} from './awareness.mjs';
 import {tableSound} from './sound.mjs';
 import {sessionStats} from '../core/results.mjs';
 import {startTable,view,act,auto,done,preview} from '../core/table.mjs';
@@ -23,7 +24,7 @@ export function mountRummy(root=document.querySelector('[data-rummy]'),audio=nul
  window.addEventListener('resize',updateViewport);
  window.visualViewport?.addEventListener('resize',updateViewport);
  updateViewport();
- let local=null,state=null,room=null,identity=null,socket=null,session=null,mode=null,timer=null,retry=null,handshake=null,ack=null,attempt=0,waiting=false,connecting=false,selected=new Set(),ops=[],batches=[],sort='smart',newCard=null,suggestionIndex=-1,suggestionCache=null,resultRev=null,drawHint=null,rosterKey=null,arrangeCache=null;
+ let local=null,state=null,room=null,identity=null,socket=null,session=null,mode=null,timer=null,retry=null,handshake=null,ack=null,attempt=0,waiting=false,connecting=false,selected=new Set(),ops=[],batches=[],sort='smart',newCard=null,suggestionIndex=-1,suggestionCache=null,resultRev=null,drawHint=null,rosterKey=null,arrangeCache=null,focusedSeat=null,lastMeldScroll=-Infinity,followIndex=0;
  const prefs=loadPreferences();
  // Audio is optional; never let a browser audio failure affect gameplay.
  const playSound=(kind,intensity=0)=>{try{audio?.play(kind,intensity);}catch{}};
@@ -34,11 +35,15 @@ export function mountRummy(root=document.querySelector('[data-rummy]'),audio=nul
  function saveSession(){try{if(session)sessionStorage.setItem('rummy-session',JSON.stringify(session));else sessionStorage.removeItem('rummy-session');}catch{}}
  function resetDraft(){selected.clear();ops=[];batches=[];suggestionIndex=-1;suggestionCache=null;newCard=null;drawHint=null;}
  function playerName(i){return i===state?.you?'You':state?.players[i]?.name??'Player';}
- function stop(){stopSound();$('tools').open=false;for(const d of root.querySelectorAll('dialog[open]'))d.close();resultRev=null;clearTimeout(timer);clearTimeout(retry);clearTimeout(handshake);clearTimeout(ack);timer=retry=handshake=ack=null;const old=socket;socket=null;if(old)old.close();mode=null;local=null;state=null;room=null;identity=null;session=null;waiting=connecting=false;attempt=0;resetDraft();saveSession();render();}
- function receive(s,resync=false){const previous=state,before=capture(root),sound=tableSound(previous,s,{resync,staged:ops.length>0});if(!state||!s||state.rev!==s.rev||state.phase!==s.phase||state.turn!==s.turn||state.winner!==s.winner||state.stalled!==s.stalled){resetDraft();}if(state&&s&&state.you===s.you&&state.turn===s.turn&&s.you===s.turn&&state.phase==='draw'&&s.phase==='play')newCard=s.hand.find(c=>!state.hand.includes(c))??null;if(s?.source?.forced&&s.you===s.turn&&s.phase==='play'&&s.hand.includes(s.source.card))newCard=s.source.card;state=s;
+ function stop(){focusedSeat=null;followIndex=0;lastMeldScroll=-Infinity;rosterKey=null;stopSound();$('tools').open=false;for(const d of root.querySelectorAll('dialog[open]'))d.close();resultRev=null;clearTimeout(timer);clearTimeout(retry);clearTimeout(handshake);clearTimeout(ack);timer=retry=handshake=ack=null;const old=socket;socket=null;if(old)old.close();mode=null;local=null;state=null;room=null;identity=null;session=null;waiting=connecting=false;attempt=0;resetDraft();saveSession();render();}
+ function receive(s,resync=false){const previous=state,before=capture(root),completed=newCompletedTurn(previous,s),hadDraft=selected.size>0||ops.length>0,sound=tableSound(previous,s,{resync,staged:ops.length>0});if(!state||!s||state.rev!==s.rev||state.phase!==s.phase||state.turn!==s.turn||state.winner!==s.winner||state.stalled!==s.stalled){resetDraft();}if(state&&s&&state.you===s.you&&state.turn===s.turn&&s.you===s.turn&&state.phase==='draw'&&s.phase==='play')newCard=s.hand.find(c=>!state.hand.includes(c))??null;if(s?.source?.forced&&s.you===s.turn&&s.phase==='play'&&s.hand.includes(s.source.card))newCard=s.source.card;state=s;
+  if(!previous||!s||(s.turnNumber===0&&previous.turnNumber>0)||JSON.stringify(previous.players.map(p=>p.id))!==JSON.stringify(s.players.map(p=>p.id))){focusedSeat=null;followIndex=0;}
+  if(completed)followIndex=0;
   // Presence-only broadcasts can arrive before our move is acknowledged.
   if((!previous&&s)||(previous&&(!s||previous.rev!==s.rev))){waiting=false;clearTimeout(ack);}
-  render();animateChange(root,before,previous,s);
+  render();
+  if(completed&&!resync&&!hadDraft&&performance.now()-lastMeldScroll>2500&&!root.querySelector("dialog[open]")&&!$('melds').contains(document.activeElement))followLatest(false);
+  if(!resync)animateChange(root,before,previous,s);
   if(sound)playSound(sound.kind,sound.intensity);
   if(s&&(s.stalled||s.winner!==null)&&resultRev!==s.rev){resultRev=s.rev;openResults();}
   else if(s&&!s.stalled&&s.winner===null){resultRev=null;if($('results-dialog').open)$('results-dialog').close();}
@@ -122,6 +127,27 @@ export function mountRummy(root=document.querySelector('[data-rummy]'),audio=nul
   const key=hand.join(',');if(arrangeCache?.key!==key)arrangeCache={key,groups:new Map()};
   if(!arrangeCache.groups.has(mode))arrangeCache.groups.set(mode,arrange(hand,mode));return arrangeCache.groups.get(mode);
  }
+ function focusSeat(i){const hadFocus=document.activeElement?.dataset?.seatIndex;focusedSeat=focusedSeat===i?null:i;render();if(hadFocus!==undefined)root.querySelector(`[data-seat-index="${hadFocus}"]`)?.focus({preventScroll:true});}
+ function followLatest(manual){
+  if(!state)return;const {affected}=awareness(state);if(!affected.length)return;
+  const container=$('melds');
+  if(manual){const i=affected[followIndex++%affected.length];revealMeld(container,container.querySelector(`[data-meld-index="${i}"]`));return;}
+  for(const i of affected)if(revealMeld(container,container.querySelector(`[data-meld-index="${i}"]`)))break;
+ }
+ function actionSummary(move){if(!move)return 'Waiting';const {meld,add,discard}=moveSummary(move);return [meld.length?`Meld ${meld.length}`:'',add.length?`Add ${add.length}`:'',!meld.length&&!add.length&&discard!==null?`Discard ${short(discard)}`:'',discard===null?'Out':''].filter(Boolean).join(' · ');}
+ function renderRecent(a){
+  const recent=$('recent'),last=a.last;
+  if(!last){if(recent.dataset.moveKey!=='empty'){recent.dataset.moveKey='empty';recent.replaceChildren(node('span','','Waiting for the first completed turn.'));}return;}
+  const key=JSON.stringify([state.turnNumber,last,state.you]);if(recent.dataset.moveKey===key)return;
+  const {meld,add,discard,count}=moveSummary(last),head=node('div','ru-move-head'),actor=node('strong','ru-move-actor',playerName(last.player));actor.style.setProperty('--ru-seat-color',seatColor(last.player));
+  head.append(actor,node('span','ru-move-label','LAST MOVE'),node('span','ru-move-count',count?`${count} laid`:discard===null?'Out':'Discard'));
+  if(a.affected.length){const show=node('button','ru-show-meld','Show');show.type='button';show.setAttribute('aria-label','Show recently changed melds');show.onclick=()=>followLatest(true);head.append(show);}
+  const strip=node('div','ru-move-strip');
+  for(const [kind,cards] of [['Meld',meld],['Add',add],['Discard',discard===null?[]:[discard]]]){if(!cards.length)continue;const group=node('span','ru-move-group');group.append(node('small','',kind));for(const c of cards){const tile=node('span','ru-move-tile',short(c));if(suit(c)%2)tile.classList.add('is-red');tile.setAttribute('aria-label',label(c));group.append(tile);}strip.append(group);}
+  if(discard===null)strip.append(node('span','ru-move-extra','Went out'));if(last.recycledAfter)strip.append(node('span','ru-move-extra','Stock reshuffled'));
+  // Reuse the strip when only selection/presence changed, retaining scroll and focus.
+  recent.dataset.moveKey=key;recent.replaceChildren(head,strip);
+ }
  function render(){
   const online=mode==='online',over=!!state&&(state.stalled||state.winner!==null),own=!!state&&state.you===state.turn&&!over;
   const active=own&&!waiting&&!connecting,play=active&&state.phase==='play',draw=active&&state.phase==='draw';
@@ -150,7 +176,8 @@ export function mountRummy(root=document.querySelector('[data-rummy]'),audio=nul
    else if(host){const empty=seats-players.filter(p=>p.online).length;if(empty>0)$('roster').append(node('p','ru-muted',`${empty} open seat${empty===1?'':'s'} · AI fills on start`));}
    $('start').hidden=!host;$('start').disabled=connecting||waiting||!host;$('room-settings').hidden=!host;
   }
-  if(!state)return;
+  if(!state){delete $('recent').dataset.moveKey;return;}
+  const a=awareness(state);
   const p=staged(),selection=[...selected],focus=document.activeElement?.dataset?.ruCard;
   const groups=arranged(p.hand,sort),ordered=groups.flatMap(g=>g.cards);
   const hints=play&&(prefs.suggest||prefs.hints)?analysis(p):null,choices=prefs.suggest?hints?.choices??[]:[],choice=choices[suggestionIndex];
@@ -160,28 +187,33 @@ export function mountRummy(root=document.querySelector('[data-rummy]'),audio=nul
   // Clockwise order from the local seat, without duplicating the local hand.
   if(state.you>=0)opponents.sort((a,b)=>(a.i-state.you+state.players.length)%state.players.length-(b.i-state.you+state.players.length)%state.players.length);
   $('players').style.setProperty('--ru-seats',String(Math.max(1,opponents.length)));
-  const nextRosterKey=JSON.stringify([opponents,state.turn,over,online,room?.players]);
-  if(rosterKey!==nextRosterKey){rosterKey=nextRosterKey;$('players').replaceChildren(...opponents.map(({x,i})=>{
+  const nextRosterKey=JSON.stringify([opponents,state.turn,over,online,room?.players,a.last,a.latestBySeat.size,[...a.latestBySeat],focusedSeat,state.source]);
+  if(rosterKey!==nextRosterKey){const seatFocus=document.activeElement?.dataset?.seatIndex;rosterKey=nextRosterKey;$('players').replaceChildren(...opponents.map(({x,i})=>{
    const isTurn=i===state.turn&&!over,member=room?.players.find(y=>y.id===x.id),left=online&&!x.bot&&!member,offline=online&&!x.bot&&!member?.online;
-   const e=node('div','ru-player'+(isTurn?' is-turn':'')+(x.count===1?' is-danger':''));e.dataset.seatIndex=String(i);
+   const justPlayed=a.last?.player===i,near=!over&&x.count<=2&&x.count>0;
+   const e=node('button','ru-player'+(isTurn?' is-turn':'')+(justPlayed?' is-last':'')+(near?(x.count===1?' is-danger':' is-near'):'')+(focusedSeat===i?' is-focused':''));e.type='button';e.dataset.seatIndex=String(i);e.style.setProperty('--ru-seat-color',seatColor(i));e.setAttribute('aria-pressed',String(focusedSeat===i));e.onclick=()=>focusSeat(i);
    const name=node('strong','',x.name);name.title=x.name;
    const count=node('span','ru-count',String(x.count));count.setAttribute('aria-label',`${x.count} cards`);
-   const meta=node('small','',x.bot?'AI':left?'Left':offline?'Offline':'Player');
+   const role=x.bot?'AI':left?'Left':offline?'Offline':'';
+   const move=a.latestBySeat.get(i),summary=actionSummary(move);
+   const meta=node('small','ru-seat-action',left?'Left':offline?'Offline':isTurn?(state.phase==='draw'?'Drawing…':'Playing…'):move?summary:role||'Waiting');meta.title=[role,summary].filter(Boolean).join(' · ');
    const timerTrack=node('span','ru-seat-timer');timerTrack.append(node('span','ru-seat-progress'));
    e.append(name,count,meta,timerTrack);
-   e.setAttribute('aria-label',`${x.name}, ${x.count} cards, ${x.bot?'AI':left?'left':offline?'offline':'human'}${isTurn?', playing':''}`);if(isTurn)e.setAttribute('aria-current','true');return e;
-  }));}
+   e.setAttribute('aria-label',`${x.name}, ${x.count} cards, ${x.bot?'AI':left?'left':offline?'offline':'human'}${isTurn?', playing':''}${justPlayed?', just played':''}, ${summary}. Show contributed cards`);if(isTurn)e.setAttribute('aria-current','true');return e;
+  }));if(seatFocus!==undefined)$('players').querySelector(`[data-seat-index="${seatFocus}"]`)?.focus({preventScroll:true});}
   $('turn').textContent=state.stalled?'Match drawn':state.winner!==null?(state.winner===state.you?'You win!':`${playerName(state.winner)} wins`):connecting?'Reconnecting…':waiting?'Sending move…':own?'Your turn':`${playerName(state.turn)} is playing`;
-  $('round-state').textContent=over?'Match complete':state.you<0?'Watching · join next round':state.phase==='draw'?'Draw one card':own&&state.source?.forced?`Auto-drawn ${short(state.source.card)}`:'Meld cards, then discard';
+  $('turn').style.setProperty('--ru-seat-color',seatColor(state.turn));
+  $('round-state').textContent=over?'Match complete':state.you<0?'Watching · join next round':state.phase==='draw'?'Draw one card':state.source?.forced?`Auto-drew ${short(state.source.card)}`:state.source?.source==='pile'?`Took ${short(state.source.card)}`:state.source?.source==='stock'?'Drew from stock':'Meld cards, then discard';
   root.querySelector('.ru-turnbar').classList.toggle('is-own',own);
   root.querySelector('.ru-hand').classList.toggle('is-own',own);
   $('stock-count').textContent=state.stock?`${state.stock} left`:state.canDrawStock?'Ready':'Empty';
   $('stock-zone').classList.toggle('can-draw',draw&&state.canDrawStock);$('discard-zone').classList.toggle('can-draw',draw&&state.discard!==null);
   $('stock-zone').classList.toggle('is-advised',draw&&drawHint==='stock');$('discard-zone').classList.toggle('is-advised',draw&&drawHint==='pile');
-  $('discard-note').textContent=draw&&state.discard!==null?'Tap to take':'Top card';
+  $('discard-note').textContent=state.discard!==null&&a.last?.discard===state.discard?`${playerName(a.last.player)} discarded`:draw&&state.discard!==null?'Tap to take':'Top card';
   const stock=card(null,{button:true,disabled:!draw||!state.canDrawStock,onClick:()=>submit({type:'draw',source:'stock'})});stock.setAttribute('aria-label',`Draw from stock, ${$('stock-count').textContent}`);$('stock').replaceChildren(stock);
   const discarded=state.discard===null?node('span','ru-muted','Empty'):card(state.discard,{button:true,disabled:!draw,onClick:()=>submit({type:'draw',source:'pile'})});
   if(state.discard!==null)discarded.setAttribute('aria-label',`Take ${label(state.discard)}`);$('discard').replaceChildren(discarded);
+  if(state.discard!==null&&a.last?.discard===state.discard){discarded.style.setProperty('--ru-seat-color',seatColor(a.last.player));discarded.classList.add('ru-last-discard');}
   $('meld-count').textContent=p.melds.length?`(${p.melds.length})`:'';
   let targets=0;
   const meldScroll=$('melds').scrollTop;
@@ -189,14 +221,21 @@ export function mountRummy(root=document.querySelector('[data-rummy]'),audio=nul
    const staged=i>=state.melds.length||m.cards.length!==state.melds[i]?.cards.length;
    const batch=play&&!choice?layoffOps(m,selection,i):null;
    const e=node('div','ru-meld'+(staged?' is-staged':'')+(batch?' is-target':suggestedTargets.has(i)?' is-suggested-target':'')),row=node('div','ru-meld-cards');
-   e.append(node('small','',`${m.owner===state.you?'You':playerName(m.owner)} · ${m.cards.every(c=>rank(c)===rank(m.cards[0]))?'SET':'RUN'}${staged?' · PENDING':''}`));
-   for(const c of [...m.cards].sort((a,b)=>rank(a)-rank(b)||suit(a)-suit(b))){const el=card(c);el.dataset.tableCard=String(c);row.append(el);}e.append(row);
+   e.dataset.meldIndex=String(i);const latest=m.cards.filter(c=>a.recentCards.has(c));
+   const heading=node('small','ru-meld-heading'),ownerLabel=node('span','ru-meld-owner',`${playerName(m.owner)} · ${m.cards.every(c=>rank(c)===rank(m.cards[0]))?'SET':'RUN'}${staged?' · PENDING':''}`);ownerLabel.style.setProperty('--ru-seat-color',seatColor(m.owner));heading.append(ownerLabel);
+   if(latest.length){const fresh=a.last?.ops?.some(o=>o.type==='meld'&&o.cards.every(c=>m.cards.includes(c))),tag=node('span','ru-meld-activity',fresh?`New · ${playerName(a.last.player)}`:`+${latest.length} ${playerName(a.last.player)}`);tag.style.setProperty('--ru-seat-color',seatColor(a.last.player));heading.append(tag);e.classList.add('is-recent');}
+   e.append(heading);
+   for(const c of [...m.cards].sort((a,b)=>rank(a)-rank(b)||suit(a)-suit(b))){const el=card(c);el.dataset.tableCard=String(c);const pending=!state.melds[i]?.cards.includes(c),actor=pending?state.you:a.contributors[c];
+    if(Number.isInteger(actor)&&actor>=0){el.style.setProperty('--ru-seat-color',seatColor(actor));el.classList.add(pending?'ru-pending-card':'ru-attributed');el.setAttribute('aria-label',`${label(c)}, ${pending?'pending from':'played by'} ${playerName(actor)}`);el.title=el.getAttribute('aria-label');if(focusedSeat===actor&&!pending)el.classList.add('ru-contribution-focus');}
+    else{el.classList.add('ru-unattributed');el.setAttribute('aria-label',`${label(c)}, contributor unknown`);el.title=el.getAttribute('aria-label');}
+    if(a.recentCards.has(c)&&!pending)el.classList.add('ru-recent-card');row.append(el);}e.append(row);
    if(batch){targets++;const add=node('button','ru-meld-hit',selection.length===1?`Add ${short(selection[0])}`:`Add ${selection.length}`);add.type='button';add.setAttribute('aria-label',`Add ${selection.map(label).join(', ')} to ${playerName(m.owner)}’s ${m.cards.map(short).join(' ')}`);add.onclick=()=>stage(batch);e.append(add);}
    return e;
   }));
   if(!p.melds.length)$('melds').append(node('p','ru-empty','No melds yet.'));
   $('melds').scrollTop=meldScroll;
-  $('table-hint').textContent=targets?`${targets} compatible meld${targets===1?'':'s'}`:choice&&suggestedTargets.size?`${suggestedTargets.size} suggested target${suggestedTargets.size===1?'':'s'}`:'';
+  $('table-hint').textContent=focusedSeat!==null?`${playerName(focusedSeat)} · ${Object.values(a.contributors).filter(i=>i===focusedSeat).length} cards`:targets?`${targets} compatible meld${targets===1?'':'s'}`:choice&&suggestedTargets.size?`${suggestedTargets.size} suggested target${suggestedTargets.size===1?'':'s'}`:'';
+  $('own-seat').disabled=state.you<0;$('own-seat').title='Show your contributed cards';$('own-seat').setAttribute('aria-label','Show your contributed cards');$('own-seat').setAttribute('aria-pressed',String(focusedSeat===state.you));$('own-seat').style.setProperty('--ru-seat-color',seatColor(state.you));
   $('hand-count').textContent=state.you<0?'':`· ${p.hand.length}`;
   $('sort').hidden=state.you<0;
   $('hand').style.setProperty('--ru-hand-n',String(Math.max(1,p.hand.length)));
@@ -235,16 +274,13 @@ export function mountRummy(root=document.querySelector('[data-rummy]'),audio=nul
   $('hint').textContent=choice?`${suggestionIndex+1}/${choices.length} · ${suggestionText(choice,p)}`:over?(state.winner===state.you?'You emptied your hand. Nice play!':'Match finished.'):connecting?'Waiting for the connection.':waiting?'Waiting for server confirmation.':!own?'Waiting for your turn.':draw?'Choose a pile.':!p.hand.length?'Press Finish to win.':!selection.length?(choices.length?'Suggest finds a full turn.':'Select a tile or a set/run.'):targets?(meldSelected?'Meld or tap a highlighted group to add.':`Tap a highlighted group to add ${selection.length}.`):valid(selection)?'Valid meld.':selection.length===1?(selection[0]===state.taken?(targets?'Add this card to a highlighted meld, or use it in a set/run.':'You cannot immediately discard the card you took.'):(targets?'Add to a highlighted meld, or discard this card.':'Discard or select more tiles.')):'Choose 3+ matching or consecutive tiles.';
   if(inspector&&(inspector.melds||inspector.targets||inspector.outs))$('hint').textContent+=` · ${[inspector.melds?`${inspector.melds} melds`:null,inspector.targets?`${inspector.targets} adds`:null,inspector.outs?`${inspector.outs} possible outs`:null].filter(Boolean).join(' · ')}`;
   $('draft').textContent=ops.length?`${state.hand.length-p.hand.length} staged · ${p.hand.length?'discard':'finish'} to confirm`:'';
-  const last=state.history[0],info=$('last'),recent=$('recent');info.replaceChildren();recent.replaceChildren();
+  const last=a.last,info=$('last');info.replaceChildren();renderRecent(a);
   if(last){
-   if(last.recycledAfter)recent.append(node('strong','','Stock reshuffled · '));
-   recent.append(node('strong','',`${playerName(last.player)}: `),document.createTextNode(describeMove(last)));
    info.append(node('strong','',playerName(last.player)),node('p','',last.draw==='pile'?`${last.forced?'Auto-drew':'Took'} ${short(last.took)}`:last.recycled?'Stock recycled · drew a card':'Drew from stock'));
    for(const op of last.ops){const cards=node('div','ru-last-cards');for(const c of op.type==='meld'?op.cards:[op.card])cards.append(card(c));info.append(node('small','',op.type==='meld'?'Melded':'Added'),cards);}
    if(last.discard!==null){const row=node('div','ru-last-cards');row.append(card(last.discard));info.append(node('small','','Discarded'),row);}else info.append(node('p','','Went out.'));
    if(last.recycledAfter)info.append(node('p','','Stock reshuffled automatically.'));
-  }else{recent.append(node('span','','Waiting for the first completed turn.'));info.append(node('p','ru-muted','No completed turns yet.'));}
-  if(state.source&&!over){const line=node('span','',` · ${playerName(state.source.player)} ${state.source.forced?`auto-drew ${short(state.source.card)}`:state.source.recycled?'recycled stock and drew':`drew ${state.source.source==='stock'?'from stock':short(state.source.card)}`}`);recent.append(line);}
+  }else{info.append(node('p','ru-muted','No completed turns yet.'));}
   $('history').replaceChildren(...state.history.map(h=>node('li','',`${playerName(h.player)} · ${describeMove(h)}`)));
  }
  function renderResults(){
@@ -266,6 +302,8 @@ export function mountRummy(root=document.querySelector('[data-rummy]'),audio=nul
   const body=node('tbody');for(const s of state.sessionStats??[]){const row=node('tr');for(const value of [s.id===state.players[state.you]?.id?'You':s.name,s.played,s.wins,(s.rankTotal/s.played).toFixed(1)])row.append(node('td','',String(value)));body.append(row);}table.append(body);stats.replaceChildren(table);
  }
  function openResults(){if(!state||(!state.stalled&&state.winner===null))return;renderResults();for(const d of root.querySelectorAll('dialog[open]'))if(d!==$('results-dialog'))d.close();if(!$('results-dialog').open)$('results-dialog').showModal();}
+ btn('own-seat',()=>{if(state?.you>=0)focusSeat(state.you);});
+ for(const event of ['pointerdown','touchstart','wheel','keydown'])$('melds').addEventListener(event,()=>{lastMeldScroll=performance.now();},{passive:true});
  $('tools').addEventListener('click',e=>{if(e.target.closest('button'))$('tools').open=false;});
  document.addEventListener('pointerdown',e=>{if(!$('tools').contains(e.target))$('tools').open=false;});
  $('tools').addEventListener('keydown',e=>{if(e.key==='Escape'){$('tools').open=false;$('tools').querySelector('summary').focus();}});

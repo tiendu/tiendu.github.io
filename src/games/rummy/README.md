@@ -71,3 +71,16 @@ device. Web Audio synthesizes short tile, turn and result cues; no audio assets
 or network requests are required. Local staging plays immediately; completed
 turns use accepted table revisions. Reconnect snapshots and repeated presence
 broadcasts are silent. Muting and leaving cancel scheduled audio.
+
+## Table awareness
+
+Seat colors identify public contributions, not the owner of the entire meld.
+A card's colored bottom edge persists until the end of the round; dashed edges
+are local pending actions. The last completed move stays highlighted while the
+next player draws or plays. Its strip shows melds, additions and discard with a
+Show button to cycle through affected groups. Tap an opponent or Your hand to
+outline that seat's public cards; tap again to clear. Counts of one or two cards
+warn that an opponent is close to going out. New melds scroll into view only
+when the player is not editing a draft, interacting with the table or resyncing.
+Older snapshots recover attribution only from retained public history; unknown
+contributors remain neutral. No new private card information is projected.

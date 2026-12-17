@@ -51,7 +51,7 @@ test('room projection exposes expiry but not reconnect credentials',()=>{
 test('forced draw animation starts at prior actor, not stale discard pile',()=>{
  const oldMatch=globalThis.matchMedia;globalThis.matchMedia=()=>({matches:false});
  try{const calls=[],rect=(left)=>({left,top:0,width:40,height:40});const tile={dataset:{ruCard:'5'},hasAttribute:k=>k==='data-ru-card',getBoundingClientRect:()=>rect(100),animate:frames=>calls.push(frames)};
- const root={classList:{contains:()=>false},querySelectorAll:()=>[tile],querySelector:()=>null};
+ const root={classList:{contains:()=>false},querySelectorAll:selector=>selector==='.ru-flight'?[]:[tile],querySelector:()=>null};
  const before={cards:new Map(),seats:new Map([[1,rect(10)]]),stock:rect(30),discard:rect(50)};
  animateChange(root,before,{rev:1,discard:2,history:[]},{rev:3,discard:null,you:0,turn:0,phase:'play',source:{source:'pile',card:5,player:0,forced:true},history:[{player:1,discard:5,ops:[]}]});
  assert.equal(calls.length,1);assert.match(calls[0][0].transform,/translate\(-90px/);
