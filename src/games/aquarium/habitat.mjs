@@ -119,7 +119,7 @@ export function habitatHour(s, now) {
 
 // Call with explicit foreground/away state; split large absence into no more
 // than one simulated day even when browser timer callbacks keep firing.
-export function advanceClock(s, realNow = Date.now(), active = true) {
+export function advanceClock(s, realNow = Date.now(), active = true, onMeal = null) {
   const h = s.habitat;
   if (!h || !Number.isFinite(realNow) || realNow <= h.realAt) return 0;
   const elapsed = realNow - h.realAt;
@@ -131,7 +131,7 @@ export function advanceClock(s, realNow = Date.now(), active = true) {
   if (!foreground) h.awayUsed += delta;
   h.realAt = realNow;
   h.simAt += delta;
-  return advance(s, h.simAt, habitatHour);
+  return advance(s, h.simAt, habitatHour, foreground ? onMeal : null);
 }
 
 export const simTime = s => s.habitat.simAt;

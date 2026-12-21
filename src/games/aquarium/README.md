@@ -26,8 +26,16 @@ green glass film, drops water quality and oxygen, and harms fish. Brown ASCII
 particles drift down from residents and uneaten pellets; deposits accumulate
 on the substrate in proportion to the existing detritus pool. Cleaning removes
 falling particles and most sediment; grazers and decomposition also reduce
-sediment. The visual particles are bounded and do not add pollution a second
-time or change the save format. Residents
+sediment. After a successful simulated meal, detritus eaters (shrimp, snails,
+corydoras, kuhli loaches and Otocinclus) can seek nearby settled organic
+particles or substrate deposits; algae grazers seek green patches. When
+a resident reaches its target, the particle disappears and a small local
+patch briefly clears. Pellet feeding takes priority for hungry fish. Clams
+continue to filter dissolved nutrients without moving. The local patches are
+visual cues to the hourly ecological accounting, not extra meals or a second
+pollution calculation: they naturally fade, while the actual detritus and
+algae pools remain persisted. Away and paused time use the same ecology
+without animation. No save-format change or additional controls. Residents
 can die from age, hunger or poor water. A viable empty tank schedules fresh
 arrivals after a short recovery interval rather than requiring a restart.
 

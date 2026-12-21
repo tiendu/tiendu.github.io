@@ -302,7 +302,7 @@ function propagatePlants(state, now) {
   }
 }
 
-function hourlyTick(state, now) {
+function hourlyTick(state, now, onMeal) {
   // Resolve old feed chronologically, before hunger increases for this hour.
   settleExpiredFood(state, now);
   decayCarcasses(state);
@@ -329,7 +329,7 @@ function hourlyTick(state, now) {
     // In the accelerated game, ordinary fish get hungry in a few minutes.
     const naturalRelief = Math.min(1.9, naturalFood * 0.13 + state.ecology.algae * 0.009);
     fish.hunger = clamp(fish.hunger + Math.max(0.65, (5.2 - naturalRelief) * (def.cleaner ? 0.31 : 1)), 0, 100);
-    grazeNaturally(state, fish);
+    grazeNaturally(state, fish, onMeal);
     if (fish.hunger > 92) fish.health -= (fish.hunger - 92) / 8 * 2.8;
     if (water < 55) fish.health -= (55 - water) * 0.055;
     if (eco.oxygen < 35) fish.health -= (35 - eco.oxygen) * 0.045;
@@ -354,13 +354,13 @@ function hourlyTick(state, now) {
   propagatePlants(state, now);
 }
 
-export function advance(state, now = Date.now(), afterTick = null) {
+export function advance(state, now = Date.now(), afterTick = null, onMeal = null) {
   if (!Number.isFinite(now) || now < state.lastTick) return 0;
   const hours = Math.floor((now - state.lastTick) / HOUR);
   const ticks = Math.min(hours, MAX_CATCHUP_HOURS);
   for (let i = 0; i < ticks; i++) {
     state.lastTick += HOUR;
-    hourlyTick(state, state.lastTick);
+    hourlyTick(state, state.lastTick, onMeal);
     afterTick?.(state, state.lastTick);
   }
   // A self-sustaining tank can have descendants younger than the absence.

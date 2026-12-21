@@ -157,7 +157,8 @@ export function mountAquarium(root, audio = null) {
       const pos = motion.fish.get(fish.id);
       if (pos) { fish.x = Math.max(0.06, Math.min(0.94, pos.x)); fish.y = pos.y; fish.dir = pos.dir; }
     }
-    const hours = advanceClock(state, Date.now(), active);
+    const hours = advanceClock(state, Date.now(), active,
+      active && !paused && !document.hidden ? meal => motion.noteMeal(meal) : null);
     if (simTime(state) !== oldTime) dirty = true;
     if (hours) redraw = true;
     motion.sync(state); renderControls();

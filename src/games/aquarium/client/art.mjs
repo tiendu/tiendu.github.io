@@ -6,6 +6,22 @@ export function artHash(n) {
   return x - Math.floor(x);
 }
 
+// Shared substrate cues: motion can seek an actual glyph that the renderer
+// would draw rather than an arbitrary invisible spot on the floor.
+export function sedimentMarks(x, detritus, terrainSeed) {
+  const deposit = artHash(x * 2.17 + terrainSeed * 19 + 512);
+  return {
+    top: deposit < detritus * 0.0075 ? (deposit < detritus * 0.0018 ? "o" : deposit < detritus * 0.0035 ? ":" : ",") : "",
+    buried: artHash(x * 7.31 + 721) < Math.max(0, detritus - 8) * 0.005 ? ";" : "",
+    above: artHash(x * 4.61 + 189) < Math.max(0, detritus - 15) * 0.0045 ? (detritus > 50 ? "," : ".") : "",
+  };
+}
+
+export function algaeDeposit(x, algae, terrainSeed) {
+  const chance = artHash(x * 1.21 + terrainSeed * 317);
+  return chance < algae / 105 ? (chance < algae / 190 ? ";" : ",") : "";
+}
+
 export function mixColor(a, b, amount) {
   const t = Math.max(0, Math.min(1, amount));
   const mix = i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t);

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAquarium, addFish } from "../model.mjs";
 import { SPECIES } from "../species.mjs";
+import { grazeNaturally } from "../ecology.mjs";
 import { TankMotion } from "../client/motion.mjs";
 import { AsciiTank } from "../client/renderer.mjs";
 
@@ -117,5 +118,31 @@ test("brown sediment reflects persisted detritus, survives reload, and visibly s
       assert.ok(sediment(s).length > 0, "falling brown particles are drawn on the grid");
       motion.waste.length = 0;
     }
+  } finally { delete globalThis.window; }
+});
+
+test("a real detritus meal removes nearby brown glyphs without clearing the whole tank", () => {
+  globalThis.window = { devicePixelRatio: 1 };
+  try {
+    const now = 1760000000000, s = createAquarium(now, 19);
+    s.fish = []; s.plants = []; s.decor = [];
+    s.ecology.detritus = 90; s.ecology.algae = 0; s.ecology.glass = 0;
+    const f = addFish(s, "shrimp", now);
+    f.x = 0.5; f.y = 0.8; f.hunger = 60;
+    const motion = new TankMotion(), renderer = new AsciiTank(fakeCanvas(1100, 495));
+    renderer.resize(); motion.setGrid(renderer.cols, renderer.rows); motion.sync(s);
+    grazeNaturally(s, f, meal => motion.noteMeal(meal));
+    const p = motion.fish.get(f.id), target = motion.forageTarget(s, p);
+    p.x = target.x; p.y = target.y;
+    const sediment = () => {
+      renderer.draw(s, motion, null, false, now);
+      return renderer.cells.reduce((sum, cell) => sum + (["#d39a68","#a47652"].includes(cell?.color) ? 1 : 0), 0);
+    };
+    const before = sediment(), pool = s.ecology.detritus;
+    motion.step(s, 0.05, now);
+    assert.ok(motion.isGrazed("detritus", target.x));
+    const after = sediment();
+    assert.ok(after < before && after > before * 0.8, "only a small local patch disappears");
+    assert.equal(s.ecology.detritus, pool, "local visual clearing does not change the actual pool again");
   } finally { delete globalThis.window; }
 });

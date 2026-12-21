@@ -1,7 +1,7 @@
 import { PLANTS, DECOR, SPECIES, HOUR, isFry } from "../species.mjs";
 import { clamp, quality } from "../model.mjs";
 import { aquariumLight } from "../daylight.mjs";
-import { fishArt, rockArt, woodArt, caveArt, substrateAt, mixColor, monochromeColor } from "./art.mjs";
+import { fishArt, rockArt, woodArt, caveArt, substrateAt, sedimentMarks, algaeDeposit, mixColor, monochromeColor } from "./art.mjs";
 
 import { currentAt } from "./flow.mjs";
 
@@ -246,10 +246,11 @@ export class AsciiTank {
     const detritus = clamp(state.ecology.detritus, 0, 100);
     for (let x = 0; x < this.cols; x++) {
       const ground = this.ground(x);
-      const deposit = hash(x * 2.17 + this.terrainSeed * 19 + 512);
-      if (deposit < detritus * 0.0075) this.put(x, ground, deposit < detritus * 0.0018 ? "o" : deposit < detritus * 0.0035 ? ":" : ",", WASTE_BROWN);
-      if (hash(x * 7.31 + 721) < Math.max(0, detritus - 8) * 0.005) this.put(x, ground + 1, ";", WASTE_DARK);
-      if (hash(x * 4.61 + 189) < Math.max(0, detritus - 15) * 0.0045) this.put(x, ground - 1, detritus > 50 ? "," : ".", WASTE_BROWN);
+      if (motion.isGrazed("detritus", x / Math.max(1, this.cols - 1))) continue;
+      const marks = sedimentMarks(x, detritus, this.terrainSeed);
+      if (marks.top) this.put(x, ground, marks.top, WASTE_BROWN);
+      if (marks.buried) this.put(x, ground + 1, marks.buried, WASTE_DARK);
+      if (marks.above) this.put(x, ground - 1, marks.above, WASTE_BROWN);
     }
     for (const particle of motion.waste) {
       const x = Math.round(particle.x * (this.cols - 1));
@@ -266,9 +267,11 @@ export class AsciiTank {
     // Preserve plant/fish outlines; deposits live on the substrate.
     for (let x = 0; x < this.cols; x++) {
       const ground = this.ground(x);
+      if (motion.isGrazed("algae", x / Math.max(1, this.cols - 1))) continue;
       const chance = hash(x * 1.21 + this.terrainSeed * 317);
-      if (chance < algae / 105) {
-        this.put(x, ground, chance < algae / 190 ? ";" : ",", "#769c52");
+      const mark = algaeDeposit(x, algae, this.terrainSeed);
+      if (mark) {
+        this.put(x, ground, mark, "#769c52");
         if (algae > 55 && chance < (algae - 55) / 100 && !this.cells[(ground - 1) * this.cols + x]) {
           this.put(x, ground - 1, "'", "#649344");
         }

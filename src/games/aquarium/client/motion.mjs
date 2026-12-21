@@ -3,7 +3,7 @@ import { clamp, wantsFood, eatFood, decayFood } from "../model.mjs";
 import { aquariumLight } from "../daylight.mjs";
 import { sizeFactor } from "../genetics.mjs";
 import { currentAt } from "./flow.mjs";
-import { artHash, substrateAt } from "./art.mjs";
+import { artHash, substrateAt, sedimentMarks, algaeDeposit } from "./art.mjs";
 
 export const MAX_VISIBLE_WASTE = 48;
 const wasteDelay = id => 3 + artHash(id * 19) * 9;
@@ -18,6 +18,7 @@ export class TankMotion {
     this.fish = new Map();
     this.food = new Map();
     this.waste = [];
+    this.grazed = [];
     this.lastCleanAt = null;
     this.schools = new Map();
     this.elapsed = 0;
@@ -36,7 +37,12 @@ export class TankMotion {
       // Sync also runs when motion is paused. Cleaning clears visible waste
       // immediately, while the actual detritus pool is reduced by cleanEcology.
       this.waste.length = 0;
-      for (const [id, p] of this.fish) p.nextWasteAt = this.elapsed + wasteDelay(id);
+      this.grazed.length = 0;
+      for (const [id, p] of this.fish) {
+        p.nextWasteAt = this.elapsed + wasteDelay(id);
+        p.forage = null;
+        p.nibbleUntil = 0;
+      }
     }
     this.lastCleanAt = cleanedAt;
     const ids = new Set(state.fish.map(f => f.id));
@@ -45,7 +51,7 @@ export class TankMotion {
       if (this.fish.has(f.id)) continue;
       const [low, high] = fishBand(f.species);
       this.fish.set(f.id, { x: clamp(f.x, 0.08, 0.92), y: clamp(f.y, low, high),
-        dir: f.dir, nextWasteAt: this.elapsed + wasteDelay(f.id), wasteCount: 0, phase: f.id * 1.73, tail: f.id * 1.73, turn: 0, vx: 0, vy: 0, z: 0.2 + (Math.sin(f.id * 12.3) + 1) * 0.3, behavior: "Swimming" });
+        dir: f.dir, meals: 0, forage: null, nibbleUntil: 0, nextWasteAt: this.elapsed + wasteDelay(f.id), wasteCount: 0, phase: f.id * 1.73, tail: f.id * 1.73, turn: 0, vx: 0, vy: 0, z: 0.2 + (Math.sin(f.id * 12.3) + 1) * 0.3, behavior: "Swimming" });
     }
     const pellets = new Set(state.food.map(f => f.id));
     for (const id of this.food.keys()) if (!pellets.has(id)) this.food.delete(id);
@@ -88,6 +94,89 @@ export class TankMotion {
       pos.nextWasteAt = this.elapsed + (15 + artHash(seed) * 13) / mass * (0.8 + f.hunger / 100 * 0.7);
       this.dropWaste(pos.x - pos.dir * (stageOf(f) === 2 ? 0.035 : 0.022), pos.y + 0.043, seed);
     }
+  }
+
+  // Animate an actual hourly meal, never invent additional food/health.
+  // One bounded job per resident; offline and paused simulation need no jobs.
+  noteMeal({ id, algae, detritus }) {
+    const p = this.fish.get(id);
+    if (!p || !(algae > 0 || detritus > 0)) return;
+    const ratio = detritus / (algae + detritus);
+    const first = artHash(id * 31 + ++p.meals * 19) < ratio ? "detritus" : "algae";
+    const kinds = [first, first === "detritus" ? "algae" : "detritus"]
+      .filter(kind => (kind === "detritus" ? detritus : algae) > 0);
+    p.forage = { kinds, expires: this.elapsed + 20, target: null, nextSearch: this.elapsed };
+  }
+
+  isGrazed(kind, x) {
+    return this.grazed.some(p => p.kind === kind && p.until > this.elapsed && Math.abs(p.x - x) <= p.radius);
+  }
+
+  substrateTarget(state, kind, col) {
+    const seed = (Math.floor(state.createdAt / 1000) % 101) / 11;
+    const x = col / Math.max(1, this.cols - 1);
+    if (this.isGrazed(kind, x)) return null;
+    const marks = kind === "detritus" ? sedimentMarks(col, state.ecology.detritus, seed) : null;
+    if (marks ? !(marks.top || marks.above || marks.buried) : !algaeDeposit(col, state.ecology.algae, seed)) return null;
+    return { kind, x, y: clamp((substrateAt(col, this.cols, this.rows, seed) - 1) / Math.max(1, this.rows - 1), 0.11, 0.94) };
+  }
+
+  findForageTarget(state, p) {
+    for (const kind of p.forage.kinds) {
+      let best = null, nearest = Infinity;
+      // Settled crumbs and organic waste are edible detritus cues. Ignore
+      // fresh falling particles, and prefer nearby debris that can be reached.
+      if (kind === "detritus") for (const particle of this.waste) {
+        if (particle.resting <= 0 || particle.resting >= 3.2) continue;
+        const distance = Math.hypot(particle.x - p.x, particle.y - p.y);
+        if (distance < nearest && distance < 0.12) {
+          nearest = distance;
+          best = { kind, particle, x: particle.x, y: particle.y };
+        }
+      }
+      if (best) return best;
+      // Choose the nearest marked substrate column. The renderer shares
+      // the same deterministic sediment and algae layout.
+      for (let col = 1; col < this.cols - 1; col++) {
+        const candidate = this.substrateTarget(state, kind, col);
+        if (!candidate) continue;
+        const distance = Math.hypot(candidate.x - p.x, candidate.y - p.y);
+        if (distance < nearest) { nearest = distance; best = candidate; }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+
+  forageTarget(state, p) {
+    const job = p.forage;
+    if (!job || this.elapsed >= job.expires) { p.forage = null; return null; }
+    let target = job.target;
+    if (target) {
+      if (target.particle) {
+        if (this.waste.includes(target.particle)) {
+          target.x = target.particle.x;
+          target.y = target.particle.y;
+        } else target = null;
+      } else target = this.substrateTarget(state, target.kind, Math.round(target.x * (this.cols - 1)));
+    }
+    if (!target && this.elapsed >= job.nextSearch) {
+      target = this.findForageTarget(state, p);
+      job.nextSearch = this.elapsed + 0.75;
+    }
+    job.target = target;
+    return target;
+  }
+
+  finishForage(p, target) {
+    if (target.particle) this.waste = this.waste.filter(item => item !== target.particle);
+    // A small visible cleared patch fades as the distributed organic pool
+    // settles again. Global sediment already reflects the real hourly meal.
+    this.grazed.push({ kind: target.kind, x: target.x, radius: 1.2 / Math.max(1, this.cols - 1), until: this.elapsed + 18 });
+    if (this.grazed.length > MAX_VISIBLE_WASTE) this.grazed.shift();
+    p.forage = null;
+    p.nibbleKind = target.kind;
+    p.nibbleUntil = this.elapsed + 1.25;
   }
 
   schoolTargets(state, dt) {
@@ -135,6 +224,7 @@ export class TankMotion {
     this.sync(state);
     dt = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1);
     this.elapsed += dt;
+    this.grazed = this.grazed.filter(p => p.until > this.elapsed);
     this.light = aquariumLight(state, now);
     let changed = false;
     for (const [id, pellet] of this.food) {
@@ -183,6 +273,7 @@ export class TankMotion {
         }
       }
 
+      const naturalTarget = !target && (def.scavenge || def.graze) ? this.forageTarget(state, p) : null;
       let desiredX, desiredY;
       if (target) {
         p.behavior = "Feeding";
@@ -195,6 +286,20 @@ export class TankMotion {
           this.food.delete(target.id);
           target = null;
         }
+      } else if (naturalTarget) {
+        const dx = naturalTarget.x - p.x, dy = naturalTarget.y - p.y;
+        p.behavior = naturalTarget.kind === "detritus" ? "Scavenging waste" : "Grazing algae";
+        if (Math.abs(dx) < Math.max(0.024, 1.2 / this.cols) && Math.abs(dy) < Math.max(0.04, 1.1 / this.rows)) {
+          this.finishForage(p, naturalTarget);
+          desiredX = desiredY = 0;
+        } else {
+          const distance = Math.max(0.025, Math.hypot(dx, dy));
+          desiredX = speed * 1.2 * dx / distance;
+          desiredY = speed * 1.2 * dy / distance;
+        }
+      } else if (p.nibbleUntil > this.elapsed) {
+        p.behavior = p.nibbleKind === "detritus" ? "Scavenging waste" : "Grazing algae";
+        desiredX = desiredY = 0;
       } else {
         const slot = schoolSlots.get(f.id);
         if (slot) {

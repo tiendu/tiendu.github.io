@@ -84,7 +84,7 @@ export function applyEcology(state, light) {
 
 // Fish need food, but shrimp and snails can live largely on biofilm and
 // detritus in a lightly stocked tank. Corydoras forage only opportunistically.
-export function grazeNaturally(state, fish) {
+export function grazeNaturally(state, fish, onMeal = null) {
   const def = SPECIES[fish.species];
   if (fish.hunger < 6 || fish.health <= 0) return 0;
   const e = state.ecology;
@@ -103,5 +103,8 @@ export function grazeNaturally(state, fish) {
   e.detritus = boundEco(e.detritus + consumed * 0.09);
   state.waste = boundEco(state.waste - consumed * 0.13);
   fish.hunger = Math.max(0, fish.hunger - consumed * 3.5);
+  // Optional presentation observer: report what was actually removed. The
+  // quantities above remain the only natural-food accounting, online or away.
+  onMeal?.({ id: fish.id, algae, detritus, filtered });
   return consumed;
 }
