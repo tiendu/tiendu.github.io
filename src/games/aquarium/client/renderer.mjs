@@ -1,15 +1,12 @@
 import { PLANTS, DECOR, SPECIES, HOUR } from "../species.mjs";
 import { clamp, quality } from "../model.mjs";
 import { aquariumLight } from "../daylight.mjs";
-import { fishArt, fishColors, rockArt, woodArt, caveArt, substrateAt, sedimentMarks, algaeDeposit, mixColor, monochromeColor } from "./art.mjs";
+import { fishArt, fishColors, substrateAt, sedimentMarks, algaeDeposit, mixColor, monochromeColor } from "./art.mjs";
 
+import { plantScenery, decorScenery, gravelScenery, sceneryColors } from "./scenery.mjs";
 import { currentAt } from "./flow.mjs";
 
 const MIRROR = { "<": ">", ">": "<", "[": "]", "]": "[", "(": ")", ")": "(", "{": "}", "}": "{", "/": "\\", "\\": "/", "'": "'" };
-const SAND = ".,:;_";
-const DIM_LEAF = "#385941";
-const DARK_LEAF = "#294735";
-const WATER_FOAM = "#43635d";
 const WASTE_BROWN = "#d39a68";
 const WASTE_DARK = "#a47652";
 
@@ -21,6 +18,7 @@ function hash(n) {
 function mirrorLine(line) {
   return [...line].reverse().map(c => MIRROR[c] || c).join("");
 }
+
 
 export class AsciiTank {
   constructor(canvas) {
@@ -67,6 +65,9 @@ export class AsciiTank {
     this.detailCells = new Array(this.detailCols * this.detailRows);
     this.detailCoverage = new Uint8Array(this.cells.length);
     this.protectedCoarse = new Uint8Array(this.cells.length);
+    this.protectedFine = new Uint8Array(this.detailCells.length);
+    this.sceneGrid = {cols:this.detailCols,rows:this.detailRows,sx:this.detailScaleX,sy:this.detailScaleY,
+      aspect:this.detailCellH/this.detailCellW};
     this.detailToCoarse = new Int32Array(this.detailCells.length);
     this.coarseDetails = Array.from({ length: this.cells.length }, () => []);
     for (let dy = 0; dy < this.detailRows; dy++) for (let dx = 0; dx < this.detailCols; dx++) {
@@ -86,7 +87,7 @@ export class AsciiTank {
         const index = y * this.cols + x;
         if (!this.respectFish || !this.protectedCoarse[index]) {
           if (this.detailCoverage[index]) {
-            for (const fine of this.coarseDetails[index]) this.detailCells[fine] = undefined;
+            for (const fine of this.coarseDetails[index]) { this.detailCells[fine] = undefined; this.protectedFine[fine] = 0; }
             this.detailCoverage[index] = 0;
             this.protectedCoarse[index] = 0;
           }
@@ -97,22 +98,15 @@ export class AsciiTank {
     }
   }
 
-  sprite(x, y, lines, color, flip = false) {
-    const width = Math.max(...lines.map(line => line.length));
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].padEnd(width, " ");
-      this.put(x, y + i, flip ? mirrorLine(line) : line, color);
-    }
-  }
-
   putDetail(x, y, char, color, protect = false) {
     if (char === " " || x < 0 || x >= this.detailCols || y < 0 || y >= this.detailRows) return;
     const index = y * this.detailCols + x;
+    if (this.respectFish && this.protectedFine[index]) return;
     const coarse = this.detailToCoarse[index];
     this.cells[coarse] = undefined;
     if (!this.detailCells[index]) this.detailCoverage[coarse]++;
     this.detailCells[index] = { char, color };
-    if (protect) this.protectedCoarse[coarse] = 1;
+    if (protect) { this.protectedFine[index] = 1; this.protectedCoarse[coarse] = 1; }
   }
 
   detailSprite(x, y, art, color, flip, fish, protect) {
@@ -132,89 +126,20 @@ export class AsciiTank {
   beginCleanWave(time) { this.cleanStarted = time; }
 
   plant(plant, time) {
-    const x = Math.round(plant.x * (this.cols - 1));
-    const def = { ...PLANTS[plant.species], color: mixColor(PLANTS[plant.species].color, "#89764b", Math.round((100 - (plant.vitality ?? 100)) / 20) * 0.2) };
-    const growth = plant.growth;
-    const base = this.ground(x) - 1;
-    const phase = plant.seed * 9;
-    const flow = currentAt(plant.x, 0.5, time).x * 60;
-    if (plant.species === "grass") {
-      const count = Math.ceil(2 + growth * 5);
-      for (let i = 0; i < count; i++) {
-        const height = Math.ceil(1 + growth * (2 + hash(i + phase) * 3));
-        const offset = i - Math.floor(count / 2);
-        for (let k = 0; k < height; k++) {
-          const sway = Math.round((Math.sin(time * 0.75 + phase + i * 0.5 + k * 0.31) + flow) * k / 4);
-          this.put(x + offset + sway, base - k, k === height - 1 ? (offset % 2 ? "/" : "\\") : "|", k > 0 ? def.color : DIM_LEAF);
-        }
-      }
-    } else if (plant.species === "vallisneria") {
-      const blades = Math.ceil(2 + growth * 4);
-      for (let j = 0; j < blades; j++) {
-        const height = Math.max(3, Math.round((0.17 + growth * 0.36) * this.rows * (0.65 + hash(j + phase) * 0.55)));
-        const offset = (j - (blades - 1) / 2) * 0.9;
-        let prev = x + offset;
-        for (let k = 0; k < height; k++) {
-          const bend = ((Math.sin(time * 0.65 + k * 0.24 + phase + j * 0.43) + flow) * k * 0.12 + offset * k * 0.19);
-          const pos = Math.round(x + offset + bend);
-          this.put(pos, base - k, k === height - 1 ? "'" : pos > prev + 0.2 ? "/" : pos < prev - 0.2 ? "\\" : "|", j % 2 ? def.color : DIM_LEAF);
-          prev = pos;
-        }
-      }
-    } else if (plant.species === "anubias") {
-      const h = Math.round(2 + growth * 4);
-      for (let i = 0; i < h; i++) this.put(x, base - i, "|", DIM_LEAF);
-      this.put(x - 3, base - h, "(==)", def.color);
-      this.put(x + 1, base - h + 1, "(==)", def.color);
-      if (growth > 0.40) {
-        this.put(x - 4, base - h + 2, "(=)/", def.color);
-        this.put(x + 1, base - h + 3, "\\(=)", def.color);
-      }
-      if (growth > 0.78) this.put(x - 2, base - h - 2, "(_)", def.color);
-    } else if (plant.species === "moss") {
-      const radius = Math.round(2 + growth * 5);
-      for (let i = -radius; i <= radius; i++) {
-        const h = 1 + Math.floor((1 - Math.abs(i) / (radius + 1)) * growth * 3 + hash(i + phase) * 1.5);
-        for (let j = 0; j < h; j++) {
-          this.put(x + i, base - j, ["*", ";", ":", ","][Math.floor(hash(i * 19 + j * 7 + phase) * 4)], j ? def.color : DIM_LEAF);
-        }
-      }
-    } else if (["ludwigia", "rotala", "fern"].includes(plant.species)) {
-      const fern = plant.species === "fern";
-      const stems = Math.round(2 + growth * 3);
-      for (let j = 0; j < stems; j++) {
-        const offset = j - (stems - 1) / 2;
-        const height = Math.max(3, Math.round(this.rows * (0.10 + growth * (fern ? 0.26 : 0.48)) * (0.65 + hash(j + phase) * 0.45)));
-        for (let k = 0; k < height; k++) {
-          const bend = Math.round((Math.sin(time * 0.56 + phase + k * 0.28) + flow) * k / 5 + offset * k * 0.3);
-          const px = Math.round(x + offset + bend);
-          this.put(px, base - k, k === height - 1 ? "'" : "|", DIM_LEAF);
-          if (k % 2 === j % 2 && k > 0) {
-            const leaf = fern ? (k < height * 0.65 ? "<==" : "<=") : plant.species === "rotala" ? "-<" : "(<";
-            this.put(px - leaf.length, base - k, leaf, def.color);
-            this.put(px + 1, base - k - 1, fern ? "=>" : plant.species === "rotala" ? ">-" : ">)", def.color);
-          }
-        }
-      }
-    } else if (plant.species === "lily") {
-      const sway = Math.round(flow + Math.sin(time * 0.3 + phase));
-      this.put(x - 4 + sway, 1, "((___))", def.color);
-      if (growth > 0.70) this.put(x - 1 + sway, 0, "\\*/", "#dba3b0");
-      for (let k = 2; k < base; k++) this.put(x + Math.round(sway * (1 - k / base) + Math.sin(k * 0.3 + phase) * 1.2), k, "|", DARK_LEAF);
-    } else {
-      const sway = Math.round(Math.sin(time * 0.28 + phase) * 1.2 + currentAt(plant.x, 0.1, time).x * 50);
-      const count = Math.ceil(1 + growth * (plant.species === "frogbit" ? 3 : 5));
-      for (let i = 0; i < count; i++) {
-        const px = x + sway + (i - Math.floor(count / 2)) * (plant.species === "frogbit" ? 4 : 2);
-        this.put(px, 1, plant.species === "frogbit" ? "(oo)" : "o.", def.color);
-        if (plant.species === "frogbit") {
-          const length = Math.ceil(2 + growth * (2 + hash(i + phase) * 5));
-          for (let j = 0; j < length; j++) {
-            const bend = Math.round((Math.sin(time * 0.45 + phase + j * 0.27) + flow) * j / 6);
-            this.put(px + 1 + bend, j + 2, j === length - 1 ? "'" : "|", j > 2 ? DARK_LEAF : DIM_LEAF);
-          }
-        }
-      }
+    const {sx,sy}=this.sceneGrid,def=PLANTS[plant.species];
+    const x=Math.round(plant.x*(this.detailCols-1));
+    const floating=def.layer==="surface";
+    const base=floating?Math.round(sy*1.50):Math.floor(this.ground(x/sx)*sy)-1;
+    const shape=plantScenery(plant,this.sceneGrid);
+    const palette=sceneryColors(def.color,this.sceneryIllumination,{plant:true,vitality:plant.vitality??100});
+    const flow=currentAt(plant.x,.5,time).x*60, phase=plant.seed*9;
+    // A coherent deformation of each row: stems remain anchored and the
+    // tips and floating roots sway together, including their leaf shading.
+    for(const mark of shape){
+      const distance=floating?Math.max(0,mark.y):Math.max(0,-mark.y);
+      const sway=Math.round((Math.sin(time*.65+phase+distance*.075)+flow)*Math.min(2.0,distance*.041));
+      const bob=floating?Math.round(Math.sin(time*.31+phase)*.55):0;
+      this.putDetail(x+mark.x+sway,base+mark.y+bob,mark.char,palette(mark.code));
     }
   }
 
@@ -223,15 +148,16 @@ export class AsciiTank {
   }
 
   decor(item, algae = 0) {
-    const x = Math.round(item.x * (this.cols - 1));
-    const art = item.species === "rock" ? rockArt(item.seed) : item.species === "cave" ? caveArt(item.seed) : woodArt(item.seed);
-    const width = Math.max(...art.map(line => line.length));
-    this.sprite(x - Math.floor(width / 2), this.ground(x) - art.length + 1,
-      art, mixColor(DECOR[item.species].color, "#697d43", algae / 145), item.seed > 0.5);
-    const y = this.ground(x) - art.length;
-    if (algae > 18) for (let i = -Math.floor(width / 2); i < width / 2; i++) {
-      if (hash(item.seed * 91 + i * 7) < (algae - 18) / 110) this.put(x + i, y + Math.round(Math.abs(i) / 3), ";", "#73904e");
-    }
+    const {sx,sy}=this.sceneGrid;
+    const x=Math.round(item.x*(this.detailCols-1)),base=Math.floor(this.ground(x/sx)*sy);
+    const shape=decorScenery(item,this.sceneGrid),palette=sceneryColors(DECOR[item.species].color,this.sceneryIllumination,{algae});
+    for(const mark of shape)this.putDetail(x+mark.x,base+mark.y,mark.char,palette(mark.code));
+  }
+
+  substrate() {
+    const shape=gravelScenery(this.sceneGrid,this.terrainSeed,x=>this.ground(x));
+    const palette=sceneryColors("#8a7d65",this.sceneryIllumination);
+    for(const mark of shape)this.putDetail(mark.x,mark.y,mark.char,palette(mark.code));
   }
 
   draw(state, motion, selectedId = null, placement = false, now = Date.now()) {
@@ -241,6 +167,7 @@ export class AsciiTank {
     this.detailCells.fill(undefined);
     this.detailCoverage.fill(0);
     this.protectedCoarse.fill(0);
+    this.protectedFine.fill(0);
     this.respectFish = false;
     this.hits = [];
     const t = motion.elapsed;
@@ -248,6 +175,7 @@ export class AsciiTank {
     const light = aquariumLight(state, now);
     const haze = clamp((100 - water) / 125 + (state.ecology.glass || 0) / 160, 0, 0.85);
     const illumination = light.level * (1 - haze * 0.36);
+    this.sceneryIllumination = illumination;
     this.terrainSeed = (Math.floor(state.createdAt / 1000) % 101) / 11;
     const ctx = this.ctx;
     const gradient = ctx.createLinearGradient(0, 0, 0, this.height);
@@ -275,16 +203,16 @@ export class AsciiTank {
         }
       }
     }
-    for (let x = 0; x < this.cols; x++) {
-      const chr = Math.sin(x * 0.59 + t * 0.8) > 0.34 ? "~" : "-";
-      this.put(x, 0, chr, WATER_FOAM);
-      const ground = this.ground(x);
-      for (let y = ground; y < this.rows; y++) {
-        const hue = y === ground ? "#8f8165" : y === ground + 1 ? "#6a624e" : "#433e32";
-        this.put(x, y, SAND[Math.floor(hash(x + 21 + y * 31) * SAND.length)], hue);
-      }
-      if (hash(x + 99) > 0.55) this.put(x, ground - 1, ".", "#555245");
+    // Fine waterline, deliberately sparse enough to leave the open water calm.
+    const ripple=mixColor("#243d43","#668d8c",.32+illumination*.38);
+    for(let x=0;x<this.detailCols;x++){
+      const wave=Math.sin(x*.24+t*.8)+.35*Math.sin(x*.52-t*.62);
+      const y=Math.max(0,Math.round(this.detailScaleY*.22+wave*.40));
+      const chr=wave>.40?"~":wave<-.65?"-":x%3===0?".":"-";
+      this.putDetail(x,y,chr,ripple);
+      if(illumination>.3&&wave>.95&&x%4===0)this.putDetail(x,y+1,".", "#385c5b");
     }
+    this.substrate();
     // Sediment is reconstructed from the saved detritus pool, not from a
     // running particle counter. Dirt stays in place as it accumulates, shrinks
     // when cleaned or grazed, and remains visible after an offline reload.
@@ -317,17 +245,18 @@ export class AsciiTank {
       const mark = algaeDeposit(x, algae, this.terrainSeed);
       if (mark) {
         this.put(x, ground, mark, "#769c52");
-        if (algae > 55 && chance < (algae - 55) / 100 && !this.cells[(ground - 1) * this.cols + x]) {
+        if (algae > 55 && chance < (algae - 55) / 100 && !this.cells[(ground - 1) * this.cols + x] && !this.detailCoverage[(ground - 1) * this.cols + x]) {
           this.put(x, ground - 1, "'", "#649344");
         }
       }
     }
 
-    for (let i = 0; i < 17; i++) {
-      const progress = (hash(i + 10) + t * (0.028 + hash(i + 40) * 0.025)) % 1;
-      const x = (i % 2 ? 0.06 : 0.92) * this.cols + Math.sin(progress * 10 + i) * 1.6;
-      const y = Math.round((1 - progress) * (this.rows - 5) + 2);
-      this.put(x, y, progress > 0.65 ? "o" : progress > 0.32 ? "." : "'", "#507b7d");
+    for (let i = 0; i < 22; i++) {
+      const progress=(hash(i+10)+t*(.028+hash(i+40)*.025))%1;
+      const x=Math.round((i%2?.06:.92)*this.detailCols+Math.sin(progress*10+i)*this.detailScaleX*1.3);
+      const y=Math.round((1-progress)*(this.detailRows-this.detailScaleY*5)+this.detailScaleY*2);
+      const chr=progress>.73?"O":progress>.42?"o":progress>.18?".":"'";
+      this.putDetail(x,y,chr,mixColor("#34575b","#83afaf",.20+progress*.35));
     }
 
     for (const [id, pellet] of motion.food) {
@@ -406,7 +335,8 @@ export class AsciiTank {
         h: Math.min(this.rows, (y + height) / sy + 0.75) - hy });
     }
 
-    // Coarse foreground glyphs mask distant detail cells, never near fish.
+    // Fine foreground leaves mask distant swimmers, but individual near
+    // and selected fish glyphs avoid being overwritten.
     this.respectFish = true;
     for (const plant of state.plants) if (plant.seed >= 0.78 && PLANTS[plant.species].layer === "bottom") this.plant(plant, t);
 

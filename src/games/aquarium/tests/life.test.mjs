@@ -5,7 +5,9 @@ import { SPECIES, PLANTS, LIMITS, HOUR, DAY, isFry } from "../species.mjs";
 import { STORAGE_KEY, PREVIOUS_STORAGE_KEY, BACKUP_STORAGE_KEY, BROKEN_STORAGE_KEY, loadAquarium, saveAquarium } from "../storage.mjs";
 import { TankMotion } from "../client/motion.mjs";
 import { currentAt } from "../client/flow.mjs";
-import { fishArt, caveArt, monochromeColor } from "../client/art.mjs";
+import { fishArt, monochromeColor } from "../client/art.mjs";
+
+import { decorScenery } from "../client/scenery.mjs";
 
 const T = 1760000000000;
 function blank(seed = 4) {
@@ -157,7 +159,7 @@ test("current, new ASCII silhouettes, behavior and stationary clam remain bounde
     assert.ok(fishArt(f, p).lines.every(line => /^[ -~]+$/.test(line)));
   }
   assert.ok(Math.abs(currentAt(0.4, 0.8, 4).x) < 0.02);
-  assert.ok(caveArt(0.8).every(line => /^[ -~]+$/.test(line)));
+  assert.ok(decorScenery({species:"cave",seed:.8},{sx:2.3,sy:2.6,aspect:1.65}).every(mark => /^[ -~]$/.test(mark.char)));
   assert.match(monochromeColor("#12abef"), /^#([0-9a-f]{2})\1\1$/);
 });
 

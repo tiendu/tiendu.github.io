@@ -85,66 +85,10 @@ export function fishGlyphColor(fish, art, base, glyph, x, y) {
   return fishColors(fish,base)(art.materials[y]?.[x] ?? 0);
 }
 
-export function rockArt(seed) {
-  const width = 7 + Math.floor(seed * 7);
-  const height = 3 + Math.floor(artHash(seed * 83) * 4);
-  const rows = [];
-  const offset = artHash(seed * 43) > 0.5 ? 1 : -1;
-  for (let y = 0; y < height; y++) {
-    const half = Math.max(1, Math.round((width - 1) / 2 * Math.sqrt((y + 0.6) / height)));
-    const center = Math.floor(width / 2) + (y < height / 2 ? offset : 0);
-    const left = Math.max(0, center - half), right = Math.min(width - 1, center + half);
-    const row = Array(width).fill(" ");
-    row[left] = y === height - 1 ? "_" : "/";
-    row[right] = y === height - 1 ? "_" : "\\";
-    for (let x = left + 1; x < right; x++) {
-      const rand = artHash(seed * 187 + x * 17 + y * 91);
-      row[x] = y === height - 1 ? "_" : rand > 0.7 ? ";" : rand > 0.48 ? ":" : rand > 0.34 ? "." : " ";
-    }
-    rows.push(row.join(""));
-  }
-  return rows;
-}
-
-export function woodArt(seed) {
-  const width = 15 + Math.floor(seed * 5), height = 6 + Math.floor(artHash(seed * 311) * 3);
-  const grid = Array.from({ length: height }, () => Array(width).fill(" "));
-  const mark = (x, y, char) => { if (x >= 0 && x < width && y >= 0 && y < height) grid[y][x] = char; };
-  function branch(x0, y0, x1, y1, thick = false) {
-    const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
-    let px = x0, py = y0;
-    for (let i = 0; i <= steps; i++) {
-      const x = Math.round(x0 + (x1 - x0) * i / steps), y = Math.round(y0 + (y1 - y0) * i / steps);
-      const dx = x - px, dy = y - py;
-      const char = dx && dy ? (dx * dy > 0 ? "\\" : "/") : dy ? "|" : "_";
-      mark(x, y, i === steps && !thick ? "'" : char);
-      if (thick) { mark(x, y + 1, ":"); mark(x + 1, y + 1, "."); }
-      px = x; py = y;
-    }
-  }
-  const ridge = Math.floor(width * 0.56), fork = Math.max(2, height - 4);
-  branch(0, height - 2, ridge, fork, true);
-  branch(ridge, fork, width - 2, height - 2, true);
-  branch(Math.floor(width * 0.39), fork + 1, 2 + Math.floor(seed * 3), 0);
-  branch(ridge, fork, width - 3, 0);
-  branch(ridge + 2, fork + 1, width - 1, height - 4);
-  branch(Math.floor(width * 0.37), height - 2, 1, height - 1);
-  mark(Math.floor(width * 0.30), height - 2, "/");
-  return grid.map(row => row.join(""));
-}
-
 export function substrateAt(x, cols, rows, seed) {
   const nx = x / Math.max(1, cols - 1);
   const wave = Math.sin(nx * Math.PI * 3.2 + seed) * 0.7 + Math.sin(nx * Math.PI * 6.4 + seed * 0.33) * 0.35;
   return rows - 3 - Math.max(0, Math.round(wave + 0.35));
-}
-
-export function caveArt(seed) {
-  const width = 11 + Math.floor(seed * 4);
-  const top = "  " + "_".repeat(width - 4);
-  const arch = " /" + ":".repeat(width - 4) + "\\";
-  return [top, arch, "/::" + "_".repeat(width - 6) + "::\\",
-    "|:/" + " ".repeat(width - 6) + "\\:|", "/_/" + " ".repeat(width - 6) + "\\_\\"];
 }
 
 export function monochromeColor(color) {

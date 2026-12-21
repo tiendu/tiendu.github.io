@@ -7,7 +7,8 @@ import { applyEcology, initialEcology, grazeNaturally } from "../ecology.mjs";
 import { createAquarium, restoreAquarium, advance, addFish, addPlant, trimPlant, feed, decayFood, clean, quality } from "../model.mjs";
 import { loadAquarium, saveAquarium, STORAGE_KEY, LEGACY_STORAGE_KEY } from "../storage.mjs";
 import { TankMotion } from "../client/motion.mjs";
-import { fishArt, rockArt, woodArt } from "../client/art.mjs";
+import { fishArt } from "../client/art.mjs";
+import { decorScenery } from "../client/scenery.mjs";
 
 const T = 1760000000000;
 const emptyTank = () => {
@@ -244,8 +245,11 @@ test("procedural hardscape and articulated fish are deterministic ASCII and reac
   assert.ok(Math.max(...large.lines.map(l => l.length)) > Math.max(...small.lines.map(l => l.length)));
   assert.notDeepEqual(fishArt(fish, { tail: Math.PI / 2, turn: 0 }).lines, large.lines);
   assert.notDeepEqual(fishArt(fish, { tail: 0, turn: 1 }).lines, large.lines);
-  assert.deepEqual(rockArt(0.2), rockArt(0.2));
-  assert.notDeepEqual(rockArt(0.2), rockArt(0.8));
-  assert.notDeepEqual(woodArt(0.2), woodArt(0.8));
-  for (const line of [...rockArt(0.2), ...woodArt(0.2), ...large.lines]) assert.match(line, /^[ -~]+$/);
+  const grid={sx:2.3,sy:2.6,rows:72,cols:123,aspect:1.65};
+  const rock=seed=>decorScenery({species:"rock",seed},grid),wood=seed=>decorScenery({species:"wood",seed},grid);
+  assert.deepEqual(rock(0.2),rock(0.2));
+  assert.notDeepEqual(rock(0.2),rock(0.8));
+  assert.notDeepEqual(wood(0.2),wood(0.8));
+  for(const mark of [...rock(0.2),...wood(0.2)])assert.match(mark.char,/^[ -~]$/);
+  for(const line of large.lines)assert.match(line,/^[ -~]+$/);
 });

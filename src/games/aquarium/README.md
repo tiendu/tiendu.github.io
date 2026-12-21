@@ -49,7 +49,7 @@ shell ribs/spirals, and species-specific color patterns. A printable ASCII
 density ramp (`.,:;-+=*#%@`) and quantized material colors create apparent
 volume, without images, Unicode blocks, or pixel rectangles. Fine glyphs
 are approximately 2.3–2.7× denser horizontally and slightly tighter vertically
-than the scenery grid. A 4.8 CSS pixel minimum, a larger floor at low device
+than the original coarse grid. A 4.8 CSS pixel minimum, a larger floor at low device
 pixel ratios, heavier strokes, and night lighting preserve the character art.
 Size, fin, and pattern genes alter the surface; tails, antennae, loach
 undulation, and clam valves animate, and turning foreshortens swimmers.
@@ -57,6 +57,18 @@ Both layers share a single canvas and coordinate system. Creature selection,
 school spacing, separation, foreground foliage and glass algae use the
 displayed geometry. The geometry cache is bounded. No new dependencies,
 controls, biological rules, timing, or save-schema changes.
+
+## Aquascape artwork
+
+Plants, hardscape and gravel now share the fine ASCII glyph grid. Ten plants
+have distinct growth-dependent geometry: blade fans, curved ribbons, shaded
+leaves and veins, compound fronds, clustered moss, surface pads, hanging
+roots and lily flowers. Deterministic terrain sculpting creates fractured
+stones, open cave entrances, tapered wood branches and irregular pebbles.
+Bounded geometry caches keep the layout stable; the current gently bends
+foliage, and plant vitality, algae and day/night light tint the materials.
+Foreground plants preserve nearby fish glyphs. Food, waste and algae cues
+retain their original ecological meaning and simulation coordinates.
 
 ## Time and persistence
 
