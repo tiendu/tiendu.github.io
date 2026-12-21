@@ -1,8 +1,14 @@
 import { effects, type GameSound } from "./sound-effects";
 
 
+export interface GameAudioOptions {
+  // Optional looping soundscape. Returns a synchronous cleanup function.
+  ambience?: (context: AudioContext, destination: GainNode) => () => void;
+  confirm?: GameSound;
+}
+
 /** Small synthesized effects; audio remains optional and never blocks gameplay. */
-export function createGameAudio(storageKey: string) {
+export function createGameAudio(storageKey: string, options: GameAudioOptions = {}) {
   let enabled = false;
   try { enabled = localStorage.getItem(storageKey) === "on"; } catch { /* Optional storage. */ }
   let context: AudioContext | undefined;
@@ -10,9 +16,17 @@ export function createGameAudio(storageKey: string) {
   let noise: AudioBuffer | undefined;
   let resuming: Promise<void> | undefined;
   let generation = 0;
+  let active = true;
+  let stopAmbience: (() => void) | undefined;
+  const startAmbience = () => {
+    if (!active || !enabled || document.hidden || stopAmbience || !master || context?.state !== "running") return;
+    try { stopAmbience = options.ambience?.(context, master); } catch { /* Optional ambience. */ }
+  };
   const sources = new Set<AudioScheduledSourceNode>();
   const stop = () => {
     generation++;
+    try { stopAmbience?.(); } catch { /* Already ended. */ }
+    stopAmbience = undefined;
     for (const source of sources) { try { source.stop(); } catch { /* Already ended. */ } }
     sources.clear();
   };
@@ -23,13 +37,13 @@ export function createGameAudio(storageKey: string) {
     } catch { /* Older browsers can continue using ordinary Web Audio. */ }
   };
   const unlock = () => {
-    if (!enabled || document.hidden) return;
+    if (!active || !enabled || document.hidden) return;
     // Treat explicitly enabled game sound as media playback on iPhone.
     setSessionType("playback");
     try {
       if (context?.state === "closed") {
+        stop();
         context = undefined; master = undefined; noise = undefined; resuming = undefined;
-        generation++;
       }
       context ??= new AudioContext();
       if (!master) {
@@ -39,15 +53,19 @@ export function createGameAudio(storageKey: string) {
       }
       if (context.state !== "running") {
         // Retry on each gesture: an earlier resume may still be waiting for permission.
-        const attempt = context.resume().catch(() => {}).finally(() => {
+        const requestedGeneration = generation;
+        const requestedContext = context;
+        const attempt = context.resume().then(() => {
+          if (requestedGeneration === generation && context === requestedContext) startAmbience();
+        }).catch(() => {}).finally(() => {
           if (resuming === attempt) resuming = undefined;
         });
         resuming = attempt;
-      }
+      } else startAmbience();
     } catch { /* Unsupported or blocked audio: continue silently. */ }
   };
   const play = (kind: GameSound, intensity = 0) => {
-    if (!enabled || document.hidden) return;
+    if (!active || !enabled || document.hidden) return;
     unlock();
     if (!context || !master) return;
     const requested = performance.now();
@@ -55,7 +73,7 @@ export function createGameAudio(storageKey: string) {
     const requestedContext = context;
     const maxDelay = kind === "explode" || kind === "confirm" ? 1500 : 500;
     const emit = () => {
-      if (!enabled || document.hidden || context?.state !== "running" || !master || requestedGeneration !== generation || context !== requestedContext || performance.now() - requested > maxDelay) return;
+      if (!active || !enabled || document.hidden || context?.state !== "running" || !master || requestedGeneration !== generation || context !== requestedContext || performance.now() - requested > maxDelay) return;
       const audio = context;
       const at = audio.currentTime;
       const tone = (frequency: number, end: number, duration: number, offset = 0, volume = 0.12, wave: OscillatorType = "square") => {
@@ -104,14 +122,14 @@ export function createGameAudio(storageKey: string) {
     stop();
     if (master && context) master.gain.setValueAtTime(enabled ? 0.35 : 0, context.currentTime);
     try { localStorage.setItem(storageKey, enabled ? "on" : "off"); } catch { /* Optional storage. */ }
-    if (enabled) { unlock(); play("confirm"); }
+    if (enabled) { unlock(); play(options.confirm ?? "confirm"); }
     else setSessionType("auto");
   };
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stop();
     else unlock();
   });
-  window.addEventListener("pageshow", unlock);
-  window.addEventListener("pagehide", () => { stop(); setSessionType("auto"); });
+  window.addEventListener("pageshow", () => { active = true; unlock(); });
+  window.addEventListener("pagehide", () => { active = false; stop(); setSessionType("auto"); });
   return { isEnabled: () => enabled, unlock, play, toggle, stop };
 }

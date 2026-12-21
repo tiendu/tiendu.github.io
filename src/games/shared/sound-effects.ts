@@ -79,6 +79,33 @@ export const effects = {
     tone(440, 440, 0.13, 0.12, 0.06, "sine");
   },
 
+  // Aquarium: soft, short, water-like cues rather than arcade beeps.
+  aquariumFeed(tone, intensity) {
+    for (let i = 0; i < 2 + Math.round(intensity * 2); i++) {
+      tone(420 + i * 105, 950 + i * 160, 0.065, i * 0.055, 0.075, "sine");
+      tone(240 + i * 40, 100, 0.045, i * 0.055, 0.04, "triangle");
+    }
+  },
+  aquariumClean(tone) {
+    tone(190, 520, 0.25, 0, 0.09, "sine");
+    tone(530, 285, 0.26, 0.13, 0.065, "sine");
+    tone(720, 360, 0.15, 0.18, 0.035, "triangle");
+  },
+  aquariumAdd(tone) {
+    tone(520, 660, 0.085, 0, 0.075, "sine");
+    tone(780, 890, 0.12, 0.08, 0.06, "sine");
+  },
+  aquariumPlant(tone) {
+    tone(360, 530, 0.095, 0, 0.075, "sine");
+    tone(480, 380, 0.1, 0.064, 0.05, "triangle");
+  },
+  aquariumTap(tone) { tone(540, 320, 0.055, 0, 0.045, "sine"); },
+  aquariumHatch(tone) {
+    tone(510, 670, 0.12, 0, 0.065, "sine");
+    tone(725, 950, 0.13, 0.10, 0.055, "sine");
+    tone(910, 1200, 0.15, 0.20, 0.04, "sine");
+  },
+
   // Number keypad and explosion.
   tap(tone) { tone(720, 480, 0.035); },
   delete(tone) { tone(300, 160, 0.045); },

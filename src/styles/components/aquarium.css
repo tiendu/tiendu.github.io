@@ -330,3 +330,14 @@ body.aquarium-ambient-active { overflow: hidden; }
   .aquarium-header { gap: 5px; }
   .aquarium .aquarium-small-button { padding: 5px; font-size: 9px; }
 }
+
+.aquarium-ambient-sound { display: none; }
+.aquarium-is-ambient .aquarium-ambient-sound {
+  display: block;
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  z-index: 1;
+  opacity: 0.75;
+  font-size: 11px;
+}

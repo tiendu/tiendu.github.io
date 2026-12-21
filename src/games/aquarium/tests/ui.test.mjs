@@ -130,3 +130,26 @@ test("controller migrates a saved tank, shows genes & ecosystem metrics, toggles
     delete globalThis.document;
   }
 });
+
+test("aquarium sound cues follow successful care actions without affecting saves", () => {
+  const { root, field, click, values, panel } = mockController();
+  const cues = [];
+  try {
+    mountAquarium(root, { play: (kind, intensity) => cues.push([kind, intensity]) });
+    assert.equal(cues.length, 0, "loading an old tank is silent");
+    assert.equal(root.querySelectorAll("[data-game-sound]").length, 2);
+    click("feed");
+    click("clean");
+    panel("fish");
+    click("add-fish");
+    assert.equal(field("count").textContent, "10 / 30");
+    panel("plants");
+    click("add-plant");
+    assert.deepEqual(cues.map(([kind]) => kind), ["aquariumFeed", "aquariumClean", "aquariumAdd", "aquariumPlant"]);
+    assert.ok(cues[0][1] > 0 && cues[0][1] <= 1);
+    assert.equal(JSON.parse(values.get(STORAGE_KEY)).fish.length, 10);
+  } finally {
+    delete globalThis.window;
+    delete globalThis.document;
+  }
+});

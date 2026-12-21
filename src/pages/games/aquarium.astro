@@ -8,5 +8,11 @@ import AquariumGame from "../../games/aquarium/Game.astro";
 
 <script>
   import { mountAquarium } from "../../games/aquarium/client/app.mjs";
-  mountAquarium(document.querySelector("[data-aquarium]"));
+  import { mountGameSound } from "../../games/shared/game-sound";
+  import { startWaterAmbience } from "../../games/aquarium/client/water-ambience.mjs";
+  const root = document.querySelector<HTMLElement>("[data-aquarium]");
+  if (root) {
+    const audio = mountGameSound(root, "aquarium", { ambience: startWaterAmbience, confirm: "aquariumAdd" });
+    mountAquarium(root, audio);
+  }
 </script>

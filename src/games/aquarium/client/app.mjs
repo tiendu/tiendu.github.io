@@ -55,9 +55,12 @@ function setOptions(select, choices, preferred) {
   select.disabled = !choices.length;
 }
 
-export function mountAquarium(root) {
+export function mountAquarium(root, audio = null) {
   if (!root || root.dataset.mounted) return;
   root.dataset.mounted = "true";
+  const sound = (kind, intensity = 0) => {
+    try { audio?.play(kind, intensity); } catch { /* Sound must not block the tank. */ }
+  };
   const q = name => root.querySelector("[data-" + name + "]");
   const actions = name => root.querySelectorAll('[data-action="' + name + '"]');
   const setText = (name, value) => { const node = q(name); if (node.textContent !== String(value)) node.textContent = String(value); };
@@ -286,6 +289,7 @@ export function mountAquarium(root) {
     if (kind === "plant") selectedPlant = item.id;
     else selectedDecor = item.id;
     changed("Added " + (kind === "plant" ? PLANTS : DECOR)[species].label.toLowerCase() + ".");
+    sound("aquariumPlant");
   }
 
   function setPaused(next) {
@@ -359,13 +363,14 @@ export function mountAquarium(root) {
     switch (action) {
       case "feed": {
         const count = feed(state);
-        if (count) changed("Food dropped. Hungry fish will swim toward it.");
+        if (count) { changed("Food dropped. Hungry fish will swim toward it."); sound("aquariumFeed", Math.min(1, count / 16)); }
         else changed("No more food can be added right now.");
         break;
       }
       case "clean": {
         const improvement = clean(state);
         changed(improvement ? "Water changed. Quality is now " + quality(state) + "%." : "Substrate cleaned. Some algae and nutrients remain.");
+        sound("aquariumClean");
         break;
       }
       case "ambient": setAmbient(true); break;
@@ -384,12 +389,13 @@ export function mountAquarium(root) {
         if (!fish) { notify("The tank is full."); break; }
         selectedFish = fish.id;
         changed("Welcomed " + SPECIES[fish.species].label.toLowerCase() + " #" + fish.id + ".");
+        sound("aquariumAdd");
         break;
       }
       case "release": {
         const fish = selected().fish;
         if (fish && window.confirm("Rehome " + fish.name + "?")) {
-          if (releaseFish(state, fish.id)) changed(fish.name + " was rehomed.");
+          if (releaseFish(state, fish.id)) { changed(fish.name + " was rehomed."); sound("aquariumTap"); }
           else changed("That creature is no longer in the tank.");
         }
         break;
@@ -405,12 +411,12 @@ export function mountAquarium(root) {
       case "remove-decor": {
         const kind = action === "remove-plant" ? "plant" : "decor";
         const item = selected()[kind];
-        if (item && removeObject(state, kind, item.id)) changed("Removed " + (kind === "plant" ? PLANTS : DECOR)[item.species].label.toLowerCase() + ".");
+        if (item && removeObject(state, kind, item.id)) { changed("Removed " + (kind === "plant" ? PLANTS : DECOR)[item.species].label.toLowerCase() + "."); sound("aquariumTap"); }
         break;
       }
       case "trim": {
         const plant = selected().plant;
-        if (plant && trimPlant(state, plant.id)) changed("Trimmed " + PLANTS[plant.species].label.toLowerCase() + ".");
+        if (plant && trimPlant(state, plant.id)) { changed("Trimmed " + PLANTS[plant.species].label.toLowerCase() + "."); sound("aquariumPlant"); }
         break;
       }
       case "export": exportSave(); break;
@@ -434,7 +440,7 @@ export function mountAquarium(root) {
       return;
     }
     const id = renderer.hit(event);
-    if (id !== null) inspect(id);
+    if (id !== null) { inspect(id); sound("aquariumTap"); }
   });
   root.addEventListener("keydown", event => {
     if (event.key === "Escape" && ambient) { setAmbient(false); return; }
@@ -469,7 +475,7 @@ export function mountAquarium(root) {
     void importSave(file);
   });
 
-  function tick() {
+  function tick(silent = false) {
     renderClock();
     const fish = selected().fish;
     if (fish && panel === "fish") {
@@ -479,7 +485,9 @@ export function mountAquarium(root) {
     }
     const oldFood = state.food.length;
     const oldJournal = state.events[0];
+    const previousBirths = state.stats.born;
     const hours = advance(state);
+    if (!silent && hours === 1 && !document.hidden && state.stats.born > previousBirths) sound("aquariumHatch");
     if (hours || oldFood !== state.food.length) {
       changed(null, false);
       if (state.events[0] !== oldJournal && state.events[0]) notify(state.events[0].message);
@@ -532,13 +540,13 @@ export function mountAquarium(root) {
     if (!event.persisted) return;
     stopped = false;
     frameTime = 0;
-    tick();
+    tick(true);
     window.requestAnimationFrame(frame);
   });
   document.addEventListener("visibilitychange", () => {
     frameTime = 0;
     if (document.hidden) commit();
-    else tick();
+    else tick(true);
   });
   // ResizeObserver is optional; the frame loop also watches canvas dimensions.
   if (typeof ResizeObserver === "function") new ResizeObserver(() => { redraw = true; }).observe(canvas);

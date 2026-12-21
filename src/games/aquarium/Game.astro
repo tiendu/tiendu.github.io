@@ -5,6 +5,7 @@ import "../../styles/components/aquarium.css";
   <header class="aquarium-header">
     <a class="aquarium-back" href="/games/">← GAMES</a>
     <div class="aquarium-header-actions">
+      <button class="aquarium-small-button" type="button" data-game-sound aria-pressed="false" disabled>SOUND OFF</button>
       <button class="aquarium-small-button" type="button" data-action="mono" aria-pressed="false">MONO</button>
       <button class="aquarium-small-button" type="button" data-action="ambient" aria-pressed="false">AMBIENT</button>
       <button class="aquarium-small-button" type="button" data-action="motion" aria-pressed="false">PAUSE MOTION</button>
@@ -47,6 +48,7 @@ import "../../styles/components/aquarium.css";
 
   <div class="aquarium-tank">
     <canvas class="aquarium-canvas" data-tank aria-hidden="true"></canvas>
+    <button type="button" class="aquarium-ambient-sound" data-game-sound aria-pressed="false" disabled>SOUND OFF</button>
     <button type="button" class="aquarium-exit-ambient" data-action="exit-ambient" hidden>EXIT AMBIENT · ESC</button>
     <div class="aquarium-no-canvas" data-no-canvas hidden>Canvas is not available. You can still care for your tank below.</div>
     <div class="aquarium-placement" data-placement hidden>
@@ -188,7 +190,7 @@ import "../../styles/components/aquarium.css";
       <summary>Care &amp; saved tank</summary>
       <p>Feed hungry creatures, keep the water clean and leave room for new life. Eggs and livebearing broods reserve space until they hatch or are born. Newborns are tiny; remains slowly decompose or can be removed by cleaning. Healthy mature pairs of some species inherit colors, patterns, fin shapes and body sizes. Old age, starvation and poor water may lead to deaths.</p>
       <p>Plants and algae grow in light and compete for nutrients. Uneaten food and shed vegetation break down into nutrients. Shrimp and snails graze naturally; other fish still need feeding. Mature plants can spread when they have room. Trim dense growth or clean excess algae and detritus when needed.</p>
-      <p>The aquarium runs on its own 24-hour clock. Ambient hides the controls without pausing life. Time continues while you are away, capped at 180 simulated days per long absence. This is a simplified fictional ecosystem, not real aquarium care advice. Periodic automatic backups recover damaged saves when possible. Export a JSON backup to protect against browser data loss.</p>
+      <p>The aquarium runs on its own 24-hour clock. Ambient hides the controls without pausing life. Time continues while you are away, capped at 180 simulated days per long absence. This is a simplified fictional ecosystem, not real aquarium care advice. Sound is optional: enable it for soft water ambience and small care-action sounds. It stays off in background tabs. Periodic automatic backups recover damaged saves when possible. Export a JSON backup to protect against browser data loss.</p>
       <div class="aquarium-input-row">
         <button type="button" data-action="export">EXPORT SAVE</button>
         <button type="button" data-action="import">IMPORT SAVE</button>

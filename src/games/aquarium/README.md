@@ -88,3 +88,13 @@ node --test src/games/aquarium/tests/*.test.mjs
 npm run test:games
 make verify
 ```
+
+### Sound
+
+Sound is off by default and uses the existing arcade audio toggle
+(`tiendu-aquarium-sound`). Enable it to hear a locally synthesized, seamless
+water loop and quiet feeding, cleaning, planting, adding and hatching cues.
+The same toggle is available in full-screen Ambient mode. No recordings,
+network requests or audio dependencies are required. Audio stops when muted
+or hidden, and resumes when permitted by the browser. Existing saves are
+unchanged; sound is a client preference.
