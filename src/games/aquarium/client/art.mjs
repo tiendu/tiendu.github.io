@@ -32,17 +32,24 @@ export function mixColor(a, b, amount) {
 // Geometry is cached by bounded appearance states, independent of resident
 // ID and random simulation state. Limit memory even in long-lived tanks.
 const artCache = new Map();
-const MAX_ART_CACHE = 384;
+const MAX_ART_CACHE = 512;
+const RELATIVE_SIZE = { neon:.86, endler:.82, guppy:.94, betta:1, angelfish:1.04, cory:.90, shrimp:.70, snail:.73, kuhli:.94, oto:.85, gourami:1, amano:.76, clam:.75 };
+export function perspectiveScale(fish,motion={}) {
+  if(!Number.isFinite(motion.z))return 1;
+  const depth=Math.round(Math.max(0,Math.min(1,motion.z))*5)/5;
+  return Math.round((.78+.24*depth)*(RELATIVE_SIZE[fish.species]??1)*(motion.viewScale??1)*20)/20;
+}
 export function fishArt(fish, motion = {}, now = null) {
   const stage = stageOf(fish), genes = normalizeGenes(fish.genes, fish.id);
   const wave = Math.sin(motion.tail ?? motion.phase ?? fish.id);
   const pose = wave > 0.35 ? 1 : wave < -0.35 ? -1 : 0;
   const turning = (motion.turn || 0) > 0.65;
   const fry = Number.isFinite(now) && isFry(fish, now);
-  const key = [fish.species, stage, genes.size, genes.fins, genes.pattern, pose, turning, fry].join(":");
+  const scale = perspectiveScale(fish,motion);
+  const key = [fish.species, stage, genes.size, genes.fins, genes.pattern, pose, turning, fry,scale].join(":");
   let shape = artCache.get(key);
   if (!shape) {
-    shape = sculptFish(fish.species, stage, genes, pose, turning, fry);
+    shape = sculptFish(fish.species, stage, genes, pose, turning, fry,scale);
     Object.freeze(shape.lines);
     for (const row of shape.materials) Object.freeze(row);
     Object.freeze(shape.materials);
@@ -87,8 +94,9 @@ export function fishGlyphColor(fish, art, base, glyph, x, y) {
 
 export function substrateAt(x, cols, rows, seed) {
   const nx = x / Math.max(1, cols - 1);
-  const wave = Math.sin(nx * Math.PI * 3.2 + seed) * 0.7 + Math.sin(nx * Math.PI * 6.4 + seed * 0.33) * 0.35;
-  return rows - 3 - Math.max(0, Math.round(wave + 0.35));
+  const wave = Math.sin(nx * Math.PI * 3.2 + seed) * 1.1 + Math.sin(nx * Math.PI * 6.4 + seed * 0.33) * 0.42;
+  // A rolling bed, shared by geometry, waste and creature motion.
+  return Math.max(0, rows - 3 - Math.max(0, Math.round(wave + .50)));
 }
 
 export function monochromeColor(color) {

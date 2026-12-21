@@ -33,6 +33,8 @@ export class TankMotion {
     if (cols > 0 && rows > 0 && detailCols > 0 && detailRows > 0) {
       this.cols = cols; this.rows = rows;
       this.detailCols = detailCols; this.detailRows = detailRows;
+      this.viewScale = detailCols < 150 ? .95 : 1;
+      for(const p of this.fish.values())p.viewScale=this.viewScale;
     }
   }
 
@@ -56,7 +58,7 @@ export class TankMotion {
       if (this.fish.has(f.id)) continue;
       const [low, high] = fishBand(f.species);
       this.fish.set(f.id, { x: clamp(f.x, 0.08, 0.92), y: clamp(f.y, low, high),
-        dir: f.dir, meals: 0, forage: null, nibbleUntil: 0, nextWasteAt: this.elapsed + wasteDelay(f.id), wasteCount: 0, phase: f.id * 1.73, tail: f.id * 1.73, turn: 0, vx: 0, vy: 0, z: 0.2 + (Math.sin(f.id * 12.3) + 1) * 0.3, behavior: "Swimming" });
+        dir: f.dir, viewScale:this.viewScale??1, meals: 0, forage: null, nibbleUntil: 0, nextWasteAt: this.elapsed + wasteDelay(f.id), wasteCount: 0, phase: f.id * 1.73, tail: f.id * 1.73, turn: 0, vx: 0, vy: 0, z: 0.2 + (Math.sin(f.id * 12.3) + 1) * 0.3, behavior: "Swimming" });
     }
     const pellets = new Set(state.food.map(f => f.id));
     for (const id of this.food.keys()) if (!pellets.has(id)) this.food.delete(id);
@@ -202,7 +204,7 @@ export class TankMotion {
       const speed = SPECIES[species].speed * (resting ? 0.23 : 0.72);
       // A shared cruising center leads the shoal. Formation slots are stable
       // for an individual, and turn together on either end of the aquarium.
-      const footprints = members.map(f => fishArt(f, { tail: 0, turn: 0 }));
+      const footprints = members.map(f => fishArt(f, { ...this.fish.get(f.id), tail: 0, turn: 0 }));
       const slotWidth = Math.max(0.068, ...footprints.map(art => (art.width + 2) / this.detailCols));
       const slotHeight = Math.max(0.065, ...footprints.map(art => (art.height + 1) / this.detailRows));
       const columns = Math.min(5, Math.max(2, Math.floor(0.62 / slotWidth)), Math.ceil(Math.sqrt(members.length * 1.6)));
@@ -218,8 +220,9 @@ export class TankMotion {
       members.forEach((f, index) => {
         const col = index % columns;
         const row = Math.floor(index / columns);
-        const xOffset = (col - (columns - 1) / 2) * slotWidth * school.dir;
-        const yOffset = (row - (rows - 1) / 2) * slotHeight + (col % 2 ? 0.024 : -0.024);
+        const wave = Math.sin(this.elapsed*.34+f.id*1.41);
+        const xOffset = ((col - (columns - 1) / 2) * slotWidth + wave*.012) * school.dir;
+        const yOffset = (row - (rows - 1) / 2) * slotHeight + (col % 2 ? 0.024 : -0.024) + wave*.018;
         result.set(f.id, { x: clamp(school.x + xOffset, 0.07, 0.93),
           y: clamp(school.y + yOffset, 0.16, 0.84), dir: school.dir, speed });
       });
@@ -269,7 +272,8 @@ export class TankMotion {
       const speed = def.speed * (stage === 0 ? 1.12 : 1) / Math.sqrt(sizeFactor(f)) * (0.45 + f.health / 180);
       if (!def.speed) { p.y = 0.91; p.behavior = "Filtering"; p.tail += dt * 0.8; continue; }
       p.behavior = isCrawler ? "Grazing" : resting ? "Resting" : "Swimming";
-      p.z = clamp(p.z + Math.sin(this.elapsed * 0.19 + p.phase) * dt * 0.009, 0.12, 0.88);
+      const depthTarget = .50 + .32*Math.sin(this.elapsed*.075+p.phase);
+      p.z = clamp(p.z + (depthTarget-p.z)*dt*.20, .12, .88);
       let target = null, nearest = Infinity;
 
       if (wantsFood(f)) {
@@ -345,7 +349,35 @@ export class TankMotion {
         } else if (intruder) {
           interest = previous.get(intruder.id); p.behavior = "Chasing";
         }
+        // Habitat interactions are visual movement only. Real feeding jobs
+        // above always take precedence; no additional nutrients are granted.
+        if ((!interest || p.behavior==="Exploring" || (f.species==="kuhli"&&p.behavior==="Hiding")) && !resting && pulse > -.15) {
+          const closest = (items) => items.reduce((best,a)=>!best||Math.abs(a.x-p.x)<Math.abs(best.x-p.x)?a:best,null);
+          const wood = closest(state.decor.filter(d=>d.species==="wood"));
+          const cave = closest(state.decor.filter(d=>d.species==="cave"||d.species==="rock"));
+          const pad = closest(state.plants.filter(a=>PLANTS[a.species].layer==="surface"));
+          const leafy = closest(state.plants.filter(a=>PLANTS[a.species].layer==="bottom"&&a.growth>.4));
+          if((f.species==="shrimp"||f.species==="amano")&&wood){
+            interest={x:wood.x+.037*Math.sin(this.elapsed*.27+p.phase),y:.75+.045*Math.sin(this.elapsed*.22+p.phase)};
+            p.behavior="Climbing wood";
+          }else if(f.species==="snail"&&pulse>.40){
+            interest={x:p.phase%2>1?.075:.925,y:.36+.18*Math.sin(this.elapsed*.10+p.phase)};
+            p.behavior="On glass";
+          }else if(f.species==="kuhli"&&cave){
+            interest={x:cave.x,y:.85};p.behavior="Sheltering";
+          }else if(f.species==="betta"&&pad){
+            interest={x:pad.x,y:.17+.025*Math.sin(this.elapsed*.16+p.phase)};
+            p.behavior="Hovering";
+          }else if(f.species==="cory"){
+            interest={x:clamp(p.x+p.dir*.035,.07,.93),y:.84+.025*Math.sin(this.elapsed*.9+p.phase)};
+            p.behavior="Rummaging";
+          }else if(stage===0&&leafy&&!slot&&pulse>.50){
+            interest={x:leafy.x,y:.63};p.behavior="Sheltering";
+          }
+        }
         if (interest) {
+          if(p.behavior==="On glass")p.z+=(.88-p.z)*dt*.8;
+          else if(p.behavior==="Sheltering"||p.behavior==="Hiding") p.z += (.22-p.z)*dt*.55;
           desiredX = clamp((interest.x - p.x) * 0.65, -speed, speed);
           desiredY = clamp((interest.y - p.y) * 0.55, -speed, speed);
         }
@@ -379,7 +411,7 @@ export class TankMotion {
         if (p.dir !== dir) p.turn = 1;
         p.dir = dir;
       }
-      p.tail += dt * (resting ? 2.0 : 4.0 + Math.abs(p.vx) * 27);
+      p.tail += dt * (resting ? 1.15 : 2.0 + Math.abs(p.vx) * 32);
     }
     if (dt > 0) this.stepWaste(state, dt);
     return changed;

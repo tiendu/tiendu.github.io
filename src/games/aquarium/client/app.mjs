@@ -242,14 +242,22 @@ export function mountAquarium(root, audio = null) {
     if (stopped) return;
     if (!document.hidden) {
       if (renderer.resize()) redraw = true;
-      const interval = renderer.width < 600 ? 50 : 33;
-      if (redraw || (!paused && now - renderedAt >= interval)) {
-        const dt = frameTime ? Math.min(0.1, (now - frameTime) / 1000) : 0;
-        motion.setGrid(renderer.cols, renderer.rows, renderer.detailCols, renderer.detailRows);
-        if (!paused && renderer.ctx && motion.step(state, dt, simTime(state))) dirty = true;
+      const baseInterval = renderer.width < 600 ? 50 : 33;
+      // Motion and care continue on their own cadence; expensive paint is
+      // capped independently. Slow devices step the same elapsed time.
+      const interval = Math.max(baseInterval, Math.min(86, renderer.renderCost*1.12));
+      if (!paused && renderer.ctx && (!frameTime || now-frameTime>=28)) {
+        const dt = frameTime ? Math.min(0.1, (now-frameTime)/1000) : 0;
+        motion.setGrid(renderer.cols,renderer.rows,renderer.detailCols,renderer.detailRows);
+        if(motion.step(state,dt,simTime(state)))dirty=true;
+        frameTime=now;
+      }
+      if (redraw || (!paused && now-renderedAt>=interval)) {
         motion.sync(state);
-        renderer.draw(state, motion, !ambient && q("inspect-details").open ? selectedFish : null, false, simTime(state));
-        renderedAt = now; frameTime = now; redraw = false;
+        const start=performance.now();
+        renderer.draw(state,motion,!ambient&&q("inspect-details").open?selectedFish:null,false,simTime(state));
+        renderer.adaptRenderCost(performance.now()-start);
+        renderedAt=now;redraw=false;
       }
     }
     window.requestAnimationFrame(frame);

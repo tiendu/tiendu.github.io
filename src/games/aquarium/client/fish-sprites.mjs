@@ -155,7 +155,9 @@ function bodyAt(species, form, x, y, genes, noise) {
   // dark underside, a narrow specular glint, and shadow around the gill.
   const highlight=.22*Math.exp(-Math.pow((p+.36)*4.6,2))*Math.exp(-Math.pow((x-.58)*3.2,2));
   let light=.14+.65*z-.30*p+highlight+(noise-.5)*.06;
-  if (x>.74&&x<.80&&p>-.6&&p<.70) light-=.09;
+  // Curved gill line and shaded belly clarify the body contour.
+  const gill=.76+.025*Math.cos(p*2.9);
+  if (Math.abs(x-gill)<.018&&p>-.65&&p<.72) light-=.22;
   const mat=bodyMaterial(species,x,p,genes,noise);
   if(mat==="shadow") light*=.76;
   if(mat==="stripe") light=Math.min(1,light+.16);
@@ -192,11 +194,14 @@ function finAt(species,form,x,y,noise,genes) {
     const dx=x-f.anchor[0],dy=y-f.anchor[1],angle=Math.atan2(dy,dx);
     const rays=(Math.sin(angle*27+Math.hypot(dx,dy)*9)+1)/2;
     const dist=Math.hypot(dx,dy);
-    const light=.20+.31*rays+.22*(1-SAT(dist*2.4))-.10*Math.max(0,y)+.07*noise;
+    const light=.15+.38*rays+.17*(1-SAT(dist*2.4))-.10*Math.max(0,y)+.06*noise;
     let mat=f.material;
     if(species==="angelfish" && x>.35 && f.material==="fin" && ((x+y*.035)*12.7)%1<.18) mat="shadow";
     if(f.material==="tail"&&((genes.pattern===2&&noise>.66)|| (genes.pattern===1&&rays>.74))) mat="accent";
-    return sample(mat,light+ (rays>.88?.12:0));
+    const rayGlyph=rays>.93&&dist>.08
+      ? Math.abs(dy)<Math.abs(dx)*.22?"-":Math.abs(dx)<Math.abs(dy)*.18?"|":dx*dy>0?"\\":"/"
+      : null;
+    return sample(mat,light+(rays>.88?.12:0),rayGlyph);
   }
   return null;
 }
@@ -227,10 +232,10 @@ function trimVolume(grid, codes) {
 
 // Sampling is performed only once per cached stage/genes/pose combination.
 // Sub-cell sampling explicitly handles the small variable-coverage silhouette.
-export function sculptFish(species, stage, genes, pose, turning, fry) {
+export function sculptFish(species, stage, genes, pose, turning, fry, scale=1) {
   if (fry) return {lines:[" .:o="],width:5,height:1,materials:[[0,code("body",.55),code("body",.72),code("eye",1),code("body",.51)]]};
   const form=CREATURE_FORMS[species], size=[.56,.79,1][stage]*[.90,1,1.10][genes.size];
-  const baseW=form.width*size;
+  const baseW=form.width*size*scale;
   const stretch=[.82,.92,1][stage]*(1+(genes.fins-1)*.17)*(turning?.72:1);
   const foreshorten=turning&&form.tail>0?.81:1;
   const tail=form.tail;
@@ -245,7 +250,7 @@ export function sculptFish(species, stage, genes, pose, turning, fry) {
   const warpedY=(x,y)=>{
     if(species==="kuhli") return y-.049*Math.sin(x*8+pose*.8)*Math.sin(Math.PI*SAT(x));
     const flex=tail>0?Math.max(0,1-x/tail):0;
-    return (y-pose*.057*flex*flex)/(1+(genes.fins-1)*.12*flex);
+    return (y-pose*.057*flex*flex-(turning?.045*Math.sin(Math.PI*SAT(x)):0))/(1+(genes.fins-1)*.12*flex);
   };
   const at=(sx,sy,noise)=>{
     const x=fromX(sx/(baseW*foreshorten)),y=warpedY(x,minY+sy*dy);
@@ -260,7 +265,8 @@ export function sculptFish(species, stage, genes, pose, turning, fry) {
     if(!mid&&!neighbors.length)continue;
     const current=mid||neighbors[0],coverage=(neighbors.length+(mid?1:0))/5;
     const light=current.light;
-    const density=SAT((.30+.62*light)*Math.pow(coverage,.65)+(noise-.5)*.09);
+    const membrane=current.material==="fin"||current.material==="tail";
+    const density=SAT(((membrane?.19:.30)+(membrane?.57:.66)*light)*Math.pow(coverage,.74)+(noise-.5)*.055);
     const char=current.glyph&&coverage>=.4?current.glyph:DENSITY[Math.max(0,Math.min(DENSITY.length-1,Math.round(density*(DENSITY.length-1))))];
     grid[row][col]=char;
     codes[row][col]=code(current.material, light*(.57+.43*coverage));
@@ -270,6 +276,13 @@ export function sculptFish(species, stage, genes, pose, turning, fry) {
     // Invert the kuhli centerline for the eye so it follows swimming motion.
     const ey=Math.min(height-1,Math.max(0,Math.floor((form.eye[1]-minY+(species==="kuhli"?.049*Math.sin(form.eye[0]*8+pose*.8)*Math.sin(Math.PI*form.eye[0]):0))/dy)));
     grid[ey][ex]="o";codes[ey][ex]=code("eye",1);
+    if(baseW>=20 && species!=="snail" && species!=="shrimp" && species!=="amano"){
+      const mouthX=Math.min(width-1,Math.floor(toX(.985)*baseW*foreshorten));
+      const mouthY=Math.min(height-1,Math.max(0,Math.floor((.012-minY)/dy)));
+      if(grid[mouthY][mouthX]!==" "&&(mouthX!==ex||mouthY!==ey)){
+        grid[mouthY][mouthX]="-"; codes[mouthY][mouthX]=code("mouth",.85);
+      }
+    }
   }
   return trimVolume(grid,codes);
 }

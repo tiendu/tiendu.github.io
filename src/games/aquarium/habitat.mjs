@@ -3,6 +3,8 @@
 import { DAY, HOUR, SPECIES, PLANTS, DECOR, LEGACY_TIMINGS, LIMITS } from "./species.mjs";
 import { createAquarium, restoreAquarium, advance, clean, feed, random, record, addFish, addPlant, addDecor, carryingCapacity, pendingCount, quality, clamp } from "./model.mjs";
 
+import { aquascapeLayout, layoutWeight } from "./layout.mjs";
+
 export const ACTIVE_RATE = DAY / (10 * 60_000);
 export const AWAY_RATE = ACTIVE_RATE / 20;
 export const AWAY_MAX = DAY; // At most 10 active minutes per continuous absence.
@@ -23,6 +25,13 @@ function initialHabitat(s, realAt, simAt) {
 
 export function createHabitat(realNow = Date.now(), seed = Math.floor(Math.random() * 0x100000000)) {
   const s = createAquarium(realNow, seed, true);
+  const layout = aquascapeLayout(s);
+  const peaks = layout.peaks;
+  s.decor[0].x = peaks[0];
+  for (const [i,p] of s.plants.entries()) {
+    const center = peaks[i % peaks.length];
+    p.x = clamp(center + (i === 0 ? -.12 : i === 1 ? .09 : -.025) * (layout.flip ? -1 : 1), .08, .92);
+  }
   s.habitat = initialHabitat(s, realNow, realNow);
   return s;
 }
@@ -80,7 +89,13 @@ function habitatPlant(s, now) {
   if (!spots.length) return;
   const anchor = ["moss", "fern", "anubias"].includes(species) && s.decor.length
     ? s.decor[Math.floor(random(s) * s.decor.length)].x : null;
-  const x = anchor == null ? spots[Math.floor(random(s) * spots.length)] : spots.sort((a,b) => Math.abs(a-anchor)-Math.abs(b-anchor))[0];
+  const layout = aquascapeLayout(s);
+  const x = choice(s, spots.map(key => {
+    const suitability = layoutWeight(layout,key,def.layer === "surface" ? "surface" : "plant");
+    const near = anchor == null ? 1 : .25 + 3 * Math.exp(-(((key-anchor)/.16)**2) / 2);
+    const cluster = same.some(p => Math.abs(p.x-key)<.17) ? 1.35 : 1;
+    return { key, weight: suitability * near * cluster };
+  }));
   if (addPlant(s, species, x, now, 0.35 + random(s) * 0.18)) s.events[0].message = def.label + " took root.";
 }
 
@@ -88,8 +103,10 @@ function landscape(s, now) {
   if (s.decor.length >= 6) return; // Preserve open swimming space.
   const spots = [0.12, 0.27, 0.43, 0.58, 0.73, 0.88].filter(x => !s.decor.some(d => Math.abs(d.x - x) < 0.13));
   if (!spots.length) return;
-  const kind = choice(s, Object.keys(DECOR).map(key => ({ key, weight: s.decor.some(d => d.species === key) ? 1 : 2 })));
-  if (addDecor(s, kind, spots[Math.floor(random(s) * spots.length)], now)) record(s, DECOR[kind].label + " appeared in the landscape.", now);
+  const layout = aquascapeLayout(s);
+  const kind = choice(s, Object.keys(DECOR).map(key => ({ key, weight: (s.decor.some(d => d.species === key) ? 1 : 2) * (layout.name==="Rock garden"&&key==="rock"?2.5:layout.name==="Driftwood"&&key==="wood"?2.5:1) })));
+  const x = choice(s, spots.map(key => ({key,weight:layoutWeight(layout,key,"decor")})));
+  if (addDecor(s, kind, x, now)) record(s, DECOR[kind].label + " appeared in the landscape.", now);
 }
 
 export function habitatHour(s, now) {

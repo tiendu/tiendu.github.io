@@ -70,6 +70,36 @@ foliage, and plant vitality, algae and day/night light tint the materials.
 Foreground plants preserve nearby fish glyphs. Food, waste and algae cues
 retain their original ecological meaning and simulation coordinates.
 
+## Living world rendering (v4.0)
+
+The tank creation timestamp deterministically chooses one of five aquascape
+profiles (island, valley, forest, driftwood or rock garden). New habitats
+start around those centers, and autonomous plant and hardscape arrivals prefer
+their clusters. Existing saved anchors, species and growth stay intact.
+Epiphytes visually root onto the upper surface of nearby wood and rock.
+Three interleaved depth bands, responsive creature sizes, differentiated
+species proportions, translucent fin rays and smooth depth movement give the
+tank perspective without replacing ASCII with images or a 3D engine.
+
+The same continuous water light field produces sparse glyph light shafts,
+surface reflections, quantized caustic shimmer, blue nighttime and warmer
+twilight. Haze follows the existing water quality and glass film. Algae
+patches, yellowing and thinning stressed leaves, organic litter, pearling
+bubbles, shell remains and egg clusters visualize existing state. Cleaning
+eases the visible haze toward its new level; it does not delay the real care
+action. Creature movement suggests climbing, glass grazing, sheltering,
+rummaging and floating-pad hovering, while feeding and existing real grazing
+jobs always take priority. No new nutrient, oxygen or waste accounting is
+performed by these visual effects.
+
+Bounded caches retain shaded scenery marks, root anchors and fish palettes.
+Water light and foliage deformation update on slower, independent cadences.
+The controller separates motion and paint timing; high-cost frames
+automatically thin minor background/bed marks and reduce paint frequency.
+Fish silhouettes, touch targets, care and simulation clocks remain intact.
+The user-facing v4.0 is a visual/gameplay presentation release, not a new
+storage schema: save schema 4 and the existing storage key are retained.
+
 ## Time and persistence
 
 While the tab is visible, one aquarium day takes ten real minutes. Typical
