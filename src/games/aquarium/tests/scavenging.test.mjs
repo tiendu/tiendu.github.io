@@ -10,7 +10,7 @@ const T = 1760000000000;
 function tank(species, detritus = 80, algae = 0) {
   const s = createAquarium(T, 52);
   s.fish = []; s.plants = []; s.decor = [];
-  s.ecology.detritus = detritus; s.ecology.algae = algae;
+  s.ecology.detritus = detritus; s.ecology.algae = algae; s.ecology.biofilm=0;
   const f = addFish(s, species, T); f.hunger = 60; f.x = 0.5; f.y = 0.83;
   return { s, f };
 }

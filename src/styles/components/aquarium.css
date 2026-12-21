@@ -249,3 +249,16 @@ body.aquarium-ambient-active { overflow: hidden; }
 
 .aquarium :where([hidden]) { display: none !important; }
 .aquarium-ambient-sound:focus-visible { opacity: 1; }
+
+/* Ambient retains keyboard-accessible controls and wakes on touch or movement. */
+.aquarium-controls-idle .aquarium-exit-ambient,
+.aquarium-controls-idle .aquarium-ambient-sound { opacity: 0; pointer-events: none; }
+.aquarium-controls-idle .aquarium-exit-ambient:focus-visible,
+.aquarium-controls-idle .aquarium-ambient-sound:focus-visible { opacity: 1; pointer-events: auto; }
+.aquarium-exit-ambient, .aquarium-ambient-sound { transition: opacity .3s ease; }
+.aquarium-catalogue { margin: .8rem 0; }
+.aquarium-catalogue > summary { cursor:pointer; color:var(--aq-muted); }
+.aquarium-catalogue ul { margin-top:.5rem; }
+@media (prefers-reduced-motion: reduce) {
+  .aquarium-exit-ambient, .aquarium-ambient-sound { transition:none; }
+}

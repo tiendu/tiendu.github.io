@@ -29,7 +29,7 @@ function canvas(w, h) {
     getBoundingClientRect: () => ({ left: 0, top: 0, width: w, height: h }) };
 }
 
-test("all thirteen species have three distinct, progressively larger sculpted ASCII forms", () => {
+test("all species have three distinct, progressively larger sculpted ASCII forms", () => {
   assert.deepEqual(Object.keys(CREATURE_FORMS).sort(), Object.keys(SPECIES).sort());
   const unique = new Set();
   for (const species of Object.keys(SPECIES)) {
@@ -46,7 +46,7 @@ test("all thirteen species have three distinct, progressively larger sculpted AS
       assert.ok(glyphs(stages[stage]).length > glyphs(stages[stage - 1]).length, species);
     }
   }
-  assert.equal(unique.size, 39);
+  assert.equal(unique.size, Object.keys(SPECIES).length*3);
 });
 
 test("all genetic and motion variants preserve ASCII, the eye and bounded sprite geometry", () => {
@@ -147,7 +147,7 @@ test("mixed-resolution rendering is read-only, scales on resize, and selects the
       r.resize(); m.setGrid(r.cols, r.rows, r.detailCols, r.detailRows);
       r.draw(s, m, s.fish.at(-1).id, false, now + 13 * HOUR);
       assert.equal(JSON.stringify(s), snapshot);
-      assert.equal(r.hits.length, 13);
+      assert.equal(r.hits.length, Object.keys(SPECIES).length);
       assert.ok(c.calls.some(call => call.font.startsWith("600 ")));
       assert.ok(c.calls.some(call => call.font.startsWith("400 ")));
       assert.ok(r.detailCells.filter(Boolean).length > 200);

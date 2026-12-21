@@ -1,10 +1,12 @@
 import { DAY, HOUR, LIMITS, SPECIES, PLANTS, DECOR, stageOf, personalityOf } from "./species.mjs";
 
 import { aquariumLight } from "./daylight.mjs";
-import { normalizeGenes, inheritGenes } from "./genetics.mjs";
+import { normalizeGenes, inheritGenes, normalizeLifestyle, inheritLifestyle, inheritedTemperament, metabolismFactor } from "./genetics.mjs";
 import { initialEcology, normalizeEcology, organicInput, cleanEcology, applyEcology, grazeNaturally } from "./ecology.mjs";
 
-export const SAVE_VERSION = 4;
+import { emptyJournal, normalizeJournal, observeResident, observePlant, observeDeath, observeVariant, noteJournal, updateJournal } from "./journal.mjs";
+
+export const SAVE_VERSION = 5;
 export const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 const finite = (v, fallback = 0) => Number.isFinite(v) ? v : fallback;
@@ -40,7 +42,9 @@ function makeFish(state, species, now, parents = null) {
   const color = inherited !== null && random(state) > 0.13
     ? inherited : Math.floor(random(state) * def.colors.length);
   return {
-    id, species, name: def.label + " " + id, temperament: personalityOf({ id }),
+    id, species, name: def.label + " " + id, temperament: inheritedTemperament(id,parents,personalityOf({id})),
+    lifestyle: inheritLifestyle(id,parents),
+    ...(parents?{lineage:parents.map(p=>p.id)}:{}),
     sex: random(state) < 0.5 ? "F" : "M",
     color, genes: inheritGenes(() => random(state), parents), bornAt: now, growthHours: 0, hunger: 28,
     health: 100, lastBredAt: now,
@@ -56,6 +60,7 @@ export function addFish(state, species, now = Date.now(), parents = null) {
   const fish = makeFish(state, species, now, parents);
   state.fish.push(fish);
   state.stats.added++;
+  observeResident(state,fish,now);
   record(state, "Added " + SPECIES[species].label.toLowerCase() + ".", now);
   return fish;
 }
@@ -71,6 +76,7 @@ export function addPlant(state, species, x, now = Date.now(), growth = 0.35) {
   if (state.plants.length >= LIMITS.plants) return null;
   const plant = makePlant(state, species, x, now, growth);
   state.plants.push(plant);
+  observePlant(state,plant,now);
   record(state, "Planted " + PLANTS[species].label.toLowerCase() + ".", now);
   return plant;
 }
@@ -86,7 +92,7 @@ export function addDecor(state, species, x, now = Date.now()) {
 export function createAquarium(now = Date.now(), seed = Math.floor(Math.random() * 0x100000000), sparse = false) {
   const state = {
     version: SAVE_VERSION, revision: 0, savedAt: now, monochrome: false, createdAt: now, lastTick: now, seed: seed >>> 0,
-    nextId: 1, waste: 7, ecology: initialEcology(7), fish: [], plants: [], decor: [], food: [], broods: [], carcasses: [], events: [],
+    nextId: 1, waste: 7, ecology: initialEcology(7), fish: [], plants: [], decor: [], food: [], broods: [], carcasses: [], events: [], journal: emptyJournal(),
     stats: { added: 0, born: 0, lost: 0, released: 0, sprouted: 0 },
   };
   for (const [species, x, growth] of (sparse ? [["grass", 0.16, 0.76], ["vallisneria", 0.78, 0.82], ["moss", 0.40, 0.6]] : [
@@ -113,6 +119,7 @@ export function createAquarium(now = Date.now(), seed = Math.floor(Math.random()
   }
   state.events = [];
   record(state, "Your aquarium is ready.", now);
+  updateJournal(state,now);
   return state;
 }
 
@@ -217,11 +224,12 @@ function settleExpiredFood(state, now) {
 }
 
 function parentSnapshot(f) {
-  return { id: f.id, color: f.color, genes: { ...f.genes }, generation: f.generation, ...(f.rare ? { rare: f.rare } : {}) };
+  return { id: f.id, color: f.color, genes: { ...f.genes }, temperament:personalityOf(f),lifestyle:normalizeLifestyle(f.lifestyle,f.id),generation: f.generation, ...(f.rare ? { rare: f.rare } : {}) };
 }
 
 function hatchBroods(state, now) {
   const pending = [];
+  let totalHatched=0;
   for (const brood of state.broods) {
     const mother = state.fish.find(f => f.id === brood.motherId);
     if (brood.kind !== "eggs" && !mother) {
@@ -239,16 +247,20 @@ function hatchBroods(state, now) {
       else if (random(state) < 0.015) baby.rare = random(state) < 0.5 ? "golden" : "albino";
       if (baby.rare) baby.name = (baby.rare === "golden" ? "Golden " : "Albino ") + baby.name;
       state.fish.push(baby);
+      observeResident(state,baby,now,true);
     }
-    state.stats.born += count;
+    state.stats.born += count;totalHatched+=count;
+    if(count)noteJournal(state,"birth",count+" "+SPECIES[brood.species].label.toLowerCase()+" born · generation "+(Math.max(...brood.parents.map(p=>p.generation))+1)+".",now);
     if (count) record(state, count + " " + SPECIES[brood.species].label.toLowerCase() + " offspring arrived.", now);
   }
   state.broods = pending;
+  if(totalHatched>=4)noteJournal(state,"birth","A mass hatching: "+totalHatched+" young residents.",now);
 }
 
 export function carryingCapacity(state) {
   const biomass = state.plants.reduce((sum, p) => sum + p.growth * (p.vitality ?? 100) / 100, 0);
-  return Math.min(LIMITS.fish, Math.max(5, Math.floor(5 + biomass * 0.83 + state.decor.length * 0.35)));
+  const resourcePenalty=Math.max(0,(55-state.ecology.oxygen)/18)+Math.max(0,(45-quality(state))/22);
+  return Math.min(LIMITS.fish, Math.max(5, Math.floor(5 + biomass * 0.83 + state.decor.length * 0.35-resourcePenalty)));
 }
 
 function tryBreeding(state, now) {
@@ -260,10 +272,14 @@ function tryBreeding(state, now) {
     const candidates = state.fish.filter(f => f.species === species && stageOf(f) === 2
       && f.health >= 85 && f.hunger <= 55 && now - f.lastBredAt >= def.breedDays * DAY
       && !state.broods.some(b => b.motherId === f.id));
-    const female = candidates.find(f => f.sex === "F");
-    const male = candidates.find(f => f.sex === "M");
+    const speciesTotal=state.fish.filter(f=>f.species===species).length+state.broods.filter(b=>b.species===species).reduce((n,b)=>n+b.count,0);
+    const cap=species==="ramshorn"?8:species==="crayfish"?4:species==="shrimp"?9:LIMITS.fish;
+    if(speciesTotal>=cap)continue;
+    if((species==="ramshorn"||species==="shrimp"||species==="crayfish")&&state.ecology.algae+state.ecology.biofilm+state.ecology.detritus<13)continue;
+    const female = def.hermaphrodite?candidates[0]:candidates.find(f => f.sex === "F");
+    const male = def.hermaphrodite?candidates.find(f=>f.id!==female?.id):candidates.find(f => f.sex === "M");
     if (!female || !male) continue;
-    const count = Math.min(def.brood, capacity - state.fish.length - pendingCount(state));
+    const count = Math.min(def.brood, cap-speciesTotal, capacity - state.fish.length - pendingCount(state));
     if (!count) break;
     female.lastBredAt = male.lastBredAt = now;
     const cover = [...state.plants, ...state.decor].sort((a, b) => Math.abs(a.x - female.x) - Math.abs(b.x - female.x))[0];
@@ -294,10 +310,12 @@ function propagatePlants(state, now) {
     // Avoid retrying a fully crowded patch every hour.
     parent.lastSpreadAt = now;
     if (x === undefined) continue;
-    state.plants.push(makePlant(state, parent.species, x, now, 0.20));
+    const sprout=makePlant(state,parent.species,x,now,.20);
+    state.plants.push(sprout);observePlant(state,sprout,now);
     state.ecology.nutrients = Math.max(0, state.ecology.nutrients - 1.5);
     state.stats.sprouted++;
     record(state, def.label + " propagated into a new patch.", now);
+    noteJournal(state,"growth",def.label+" propagated.",now);
     break;
   }
 }
@@ -309,26 +327,30 @@ function hourlyTick(state, now, onMeal) {
   const eco = applyEcology(state, aquariumLight(state, now).level);
   const water = quality(state);
   for (const plant of state.plants) {
-    const growthRate = (0.30 + 0.85 * eco.nutrientAvailability) * (0.64 + 0.62 * eco.light);
-    const stress = water < 32 || eco.oxygen < 20;
+    const growthRate = (0.17 + 0.98 * eco.nutrientAvailability) * (0.64 + 0.62 * eco.light);
+    const stress = water < 32 || eco.oxygen < 20 || (state.ecology.nutrients<.15&&eco.light>.5);
     plant.vitality = clamp((plant.vitality ?? 100) + (stress ? -1.9 : 0.9), 0, 100);
     plant.growth = clamp(plant.growth + (stress ? -0.009 : growthRate / (PLANTS[plant.species].days * 24)), 0.12, 1);
+    if(plant.species==="lily"&&plant.growth>.68&&plant.vitality>=75&&eco.light>.25&&!plant.bloomed){
+      plant.bloomed=true;noteJournal(state,"bloom","A water lily flower opened.",now);
+      record(state,"A water lily flower opened.",now);
+    }
   }
   for (const plant of state.plants.filter(p => p.vitality <= 0)) {
     organicInput(state, 2 + plant.growth * 3);
     record(state, PLANTS[plant.species].label + " withered.", now);
   }
   state.plants = state.plants.filter(p => p.vitality > 0);
-  // Dense cover and a mature biofilm provide a small supplementary natural diet.
+  // The existing dense-cover relief models tiny untracked organisms.
+  // Explicit algae, detritus and biofilm meals consume their real pools.
   const naturalFood = state.plants.reduce((sum, p) => sum + p.growth, 0);
-
 
   const survivors = [];
   for (const fish of state.fish) {
     const def = SPECIES[fish.species];
     // In the accelerated game, ordinary fish get hungry in a few minutes.
     const naturalRelief = Math.min(1.9, naturalFood * 0.13 + state.ecology.algae * 0.009);
-    fish.hunger = clamp(fish.hunger + Math.max(0.65, (5.2 - naturalRelief) * (def.cleaner ? 0.31 : 1)), 0, 100);
+    fish.hunger = clamp(fish.hunger + Math.max(0.65, (5.2 - naturalRelief) * (def.cleaner ? 0.31 : 1) * metabolismFactor(fish)), 0, 100);
     grazeNaturally(state, fish, onMeal);
     if (fish.hunger > 92) fish.health -= (fish.hunger - 92) / 8 * 2.8;
     if (water < 55) fish.health -= (55 - water) * 0.055;
@@ -342,6 +364,7 @@ function hourlyTick(state, now, onMeal) {
     const old = now - fish.bornAt >= def.lifespanDays * DAY;
     if (old || fish.health <= 0) {
       state.stats.lost++;
+      observeDeath(state,fish,now);
       if (state.carcasses.length >= LIMITS.carcasses) organicInput(state, state.carcasses.shift().mass);
       const mass = 3 + def.load * 2;
       state.carcasses.push({ id: nextId(state), species: fish.species, x: coord(fish.x), y: clamp(fish.y), dir: fish.dir, deathAt: now, mass });
@@ -352,6 +375,7 @@ function hourlyTick(state, now, onMeal) {
   hatchBroods(state, now);
   tryBreeding(state, now);
   propagatePlants(state, now);
+  updateJournal(state,now);
 }
 
 export function advance(state, now = Date.now(), afterTick = null, onMeal = null) {
@@ -388,7 +412,7 @@ function validId(id) {
 
 // Treat browser storage as untrusted. Retain only known fields and valid IDs.
 export function restoreAquarium(raw, now = Date.now()) {
-  if (!raw || (![1, 2, 3, SAVE_VERSION].includes(raw.version)) || !Number.isFinite(raw.createdAt)
+  if (!raw || (![1, 2, 3, 4, SAVE_VERSION].includes(raw.version)) || !Number.isFinite(raw.createdAt)
     || !Number.isFinite(raw.lastTick) || !Array.isArray(raw.fish) || !Array.isArray(raw.plants)
     || !Array.isArray(raw.decor) || !Array.isArray(raw.food)) return null;
   const createdAt = clamp(raw.createdAt, 0, now);
@@ -396,7 +420,7 @@ export function restoreAquarium(raw, now = Date.now()) {
     version: SAVE_VERSION, revision: clamp(Math.floor(finite(raw.revision)), 0, Number.MAX_SAFE_INTEGER - 1000), savedAt: clamp(finite(raw.savedAt, raw.lastTick), createdAt, now), monochrome: raw.monochrome === true, createdAt, lastTick: clamp(raw.lastTick, createdAt, now),
     seed: finite(raw.seed, 1) >>> 0, nextId: 1, waste: clamp(finite(raw.waste, 7), 0, 100),
     ecology: normalizeEcology(raw.ecology, clamp(finite(raw.waste, 7), 0, 100)),
-    fish: [], plants: [], decor: [], food: [], broods: [], carcasses: [], events: [],
+    fish: [], plants: [], decor: [], food: [], broods: [], carcasses: [], events: [], journal: emptyJournal(),
     stats: { added: 0, born: 0, lost: 0, released: 0, sprouted: 0 },
   };
   const ids = new Set();
@@ -410,7 +434,8 @@ export function restoreAquarium(raw, now = Date.now()) {
     if (!f || !own(SPECIES, f.species) || !accept(f)) continue;
     const def = SPECIES[f.species];
     state.fish.push({
-      id: f.id, species: f.species, temperament: personalityOf(f), name: typeof f.name === "string" && f.name.trim() ? f.name.trim().slice(0, 32) : def.label + " " + f.id,
+      id: f.id, species: f.species, temperament: personalityOf(f), lifestyle:normalizeLifestyle(f.lifestyle,f.id),
+      ...(Array.isArray(f.lineage)&&f.lineage.length===2&&f.lineage.every(validId)?{lineage:[...f.lineage]}:{}), name: typeof f.name === "string" && f.name.trim() ? f.name.trim().slice(0, 32) : def.label + " " + f.id,
       color: clamp(Math.floor(finite(f.color)), 0, def.colors.length - 1), genes: normalizeGenes(raw.version === 1 ? undefined : f.genes, f.id), sex: f.sex === "F" ? "F" : "M",
       bornAt: clamp(finite(f.bornAt, createdAt), Math.max(0, createdAt - def.lifespanDays * DAY), now),
       growthHours: clamp(finite(f.growthHours), 0, def.matureDays * 24),
@@ -424,7 +449,7 @@ export function restoreAquarium(raw, now = Date.now()) {
   for (const p of raw.plants.slice(0, LIMITS.plants)) {
     if (!p || !own(PLANTS, p.species) || !accept(p)) continue;
     state.plants.push({ id: p.id, species: p.species, x: coord(p.x), growth: clamp(finite(p.growth, 0.35), 0.12, 1), seed: clamp(finite(p.seed, 0.5)),
-      lastSpreadAt: clamp(finite(p.lastSpreadAt, state.lastTick), createdAt, now), vitality: clamp(finite(p.vitality, 100), 0, 100) });
+      lastSpreadAt: clamp(finite(p.lastSpreadAt, state.lastTick), createdAt, now), vitality: clamp(finite(p.vitality, 100), 0, 100), ...(p.bloomed===true?{bloomed:true}:{}) });
   }
   for (const d of raw.decor.slice(0, LIMITS.decor)) {
     if (!d || !own(DECOR, d.species) || !accept(d)) continue;
@@ -442,7 +467,7 @@ export function restoreAquarium(raw, now = Date.now()) {
     const laidAt = clamp(finite(b.laidAt, state.lastTick), createdAt, now);
     state.broods.push({ id: b.id, species: b.species, kind: def.reproduction, count, laidAt,
       hatchAt: laidAt + def.hatchHours * HOUR, x: coord(b.x), y: clamp(finite(b.y, 0.78)), motherId: b.motherId,
-      parents: b.parents.map(p => ({ id: p.id, color: clamp(Math.floor(finite(p.color)), 0, def.colors.length - 1), genes: normalizeGenes(p.genes, p.id), generation: clamp(Math.floor(finite(p.generation, 1)), 1, 1_000_000), ...(p.rare === "golden" || p.rare === "albino" ? { rare: p.rare } : {}) })) });
+      parents: b.parents.map(p => ({ id: p.id, color: clamp(Math.floor(finite(p.color)), 0, def.colors.length - 1), genes: normalizeGenes(p.genes, p.id), temperament:personalityOf(p), lifestyle:normalizeLifestyle(p.lifestyle,p.id), generation: clamp(Math.floor(finite(p.generation, 1)), 1, 1_000_000), ...(p.rare === "golden" || p.rare === "albino" ? { rare: p.rare } : {}) })) });
   }
   for (const b of (Array.isArray(raw.carcasses) ? raw.carcasses : []).slice(0, LIMITS.carcasses)) {
     if (!b || !own(SPECIES, b.species) || !Number.isFinite(b.mass) || b.mass <= 0 || !accept(b)) continue;
@@ -454,5 +479,6 @@ export function restoreAquarium(raw, now = Date.now()) {
   if (Array.isArray(raw.events)) state.events = raw.events.slice(0, 14)
     .filter(e => e && typeof e.message === "string" && Number.isFinite(e.time))
     .map(e => ({ message: e.message.slice(0, 180), time: clamp(e.time, createdAt, now) }));
+  state.journal=normalizeJournal(raw.journal,state,now);
   return state;
 }

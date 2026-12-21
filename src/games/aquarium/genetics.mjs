@@ -37,3 +37,26 @@ export function inheritGenes(rng, parents = null) {
 export function sizeFactor(fish) {
   return [0.85, 1, 1.15][normalizeGenes(fish.genes, fish.id).size];
 }
+
+// These small heritable metabolic and motion variations are separate from
+// the original cosmetic genes, so legacy skin/fins never get re-rolled.
+export const LIFESTYLE = Object.freeze({pace:["Gentle","Steady","Active"], metabolism:["Frugal","Balanced","Hungry"]});
+const geneHash = n => {let h=Math.imul(n|0,0x85ebca6b);h^=h>>>16;h=Math.imul(h,0xc2b2ae35);return (h^(h>>>13))>>>0;};
+export function normalizeLifestyle(raw,id) {
+  const h=geneHash(id);
+  return {pace:Number.isInteger(raw?.pace)?Math.max(0,Math.min(2,raw.pace)):h%3,
+    metabolism:Number.isInteger(raw?.metabolism)?Math.max(0,Math.min(2,raw.metabolism)):(h>>>11)%3};
+}
+export function inheritLifestyle(id,parents=null) {
+  if(!parents?.length)return normalizeLifestyle(null,id);
+  const h=geneHash(id+parents[0].id*37+parents[1].id*101), a=normalizeLifestyle(parents[0].lifestyle,parents[0].id), b=normalizeLifestyle(parents[1].lifestyle,parents[1].id);
+  return {pace:h%23===0?(h>>>9)%3:(h&1?a.pace:b.pace),metabolism:(h>>>8)%23===0?(h>>>19)%3:(h&4?a.metabolism:b.metabolism)};
+}
+export function inheritedTemperament(id,parents,fallback) {
+  if(!parents?.length)return fallback;
+  const h=geneHash(id+parents[0].id*71+parents[1].id*43);
+  const v=parents[h&1].temperament;
+  return h%19===0||!Number.isInteger(v)||v<0||v>3?fallback:v;
+}
+export const paceFactor=fish=>[.87,1,1.13][normalizeLifestyle(fish.lifestyle,fish.id).pace];
+export const metabolismFactor=fish=>[.94,1,1.06][normalizeLifestyle(fish.lifestyle,fish.id).metabolism];

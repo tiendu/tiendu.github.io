@@ -23,6 +23,11 @@ export function algaeDeposit(x, algae, terrainSeed) {
   return chance < algae / 105 ? (chance < algae / 190 ? ";" : ",") : "";
 }
 
+export function biofilmDeposit(x, film, terrainSeed) {
+  const chance=artHash(x*3.73+terrainSeed*113+842);
+  return chance<(film||0)/180?(chance<(film||0)/330?":":"."):"";
+}
+
 export function mixColor(a, b, amount) {
   const t = Math.max(0, Math.min(1, amount));
   const mix = i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t);
@@ -33,7 +38,7 @@ export function mixColor(a, b, amount) {
 // ID and random simulation state. Limit memory even in long-lived tanks.
 const artCache = new Map();
 const MAX_ART_CACHE = 512;
-const RELATIVE_SIZE = { neon:.86, endler:.82, guppy:.94, betta:1, angelfish:1.04, cory:.90, shrimp:.70, snail:.73, kuhli:.94, oto:.85, gourami:1, amano:.76, clam:.75 };
+const RELATIVE_SIZE = { neon:.86, endler:.82, guppy:.94, betta:1, angelfish:1.04, cory:.90, shrimp:.70, snail:.73, kuhli:.94, oto:.85, gourami:1, amano:.76, clam:.75, chili:.75, hillstream:.92, crayfish:.92, ramshorn:.72 };
 export function perspectiveScale(fish,motion={}) {
   if(!Number.isFinite(motion.z))return 1;
   const depth=Math.round(Math.max(0,Math.min(1,motion.z))*5)/5;
@@ -63,7 +68,7 @@ export function fishArt(fish, motion = {}, now = null) {
 const ACCENTS = {
   neon: "#fa686d", endler: "#ffac45", gourami: "#f1aa64",
   guppy: "#efc77e", betta: "#ca9ce8", cory: "#e3c49a",
-  shrimp: "#ffa69b", amano: "#d6e0c1", kuhli: "#e5ae68",
+  shrimp: "#ffa69b", amano: "#d6e0c1", kuhli: "#e5ae68", chili:"#fb6d5a", hillstream:"#e1cd96", crayfish:"#f4a35d", ramshorn:"#bf8061",
 };
 const STRIPES = { neon: "#69fbff", gourami: "#70cddd", endler: "#7be5b2" };
 

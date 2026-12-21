@@ -130,7 +130,7 @@ function cachedScene(cache,key,build,limit=160) {
 export function plantScenery(plant, grid) {
   const {sx,sy,rows,aspect}=grid;
   const g=Math.max(.05,Math.round(sceneUnit(plant.growth)*16)/16),seed=plant.seed;
-  const key=[plant.species,seed,g,sx.toFixed(3),sy.toFixed(3),rows,aspect.toFixed(3)].join(":");
+  const key=[plant.species,seed,g,plant.showBloom??true,sx.toFixed(3),sy.toFixed(3),rows,aspect.toFixed(3)].join(":");
   return cachedScene(plantCache,key,()=>{
     const b=new SceneryBrush(aspect,seed);
     const rand=(i,j=0)=>sceneNoise(seed,i,j);
@@ -168,6 +168,19 @@ export function plantScenery(plant, grid) {
         }
         b.stroke([X(-1.5),0],[X(1.4),-Y(.15)],.8,.44,"root");
         for(const [a,c,w,bend] of leaves)b.leaf(a,c,w,"body",bend);
+        break;
+      }
+      case "marimo":{
+        const n=1+Math.floor(g*2);
+        for(let i=0;i<n;i++){
+          const r=(.9+g*1.85)*(.75+rand(i,6)*.30);
+          const cx=X((i-(n-1)/2)*(2.2+g*.7)+(rand(i,7)-.5)*.8);
+          b.ellipse(cx,-Y(r*.74),X(r),Y(r*.87),"body",.24);
+          for(let j=0;j<Math.ceil(9+g*17);j++){
+            const x=Math.round(cx+(rand(j,i+11)-.5)*X(r*2)),y=Math.round(-Y(r*1.65*rand(j,i+23)));
+            if(b.cells.has(x+","+y))b.mark(x,y,.39+rand(j,i+37)*.39,"tip",rand(j,i+41)>.65?"*":":");
+          }
+        }
         break;
       }
       case "moss":{
@@ -250,7 +263,7 @@ export function plantScenery(plant, grid) {
         b.ellipse(-r*.16,0,r,h,"body",.05,true);
         b.leaf([-.6,0],[-r*.90,-h*.25],.40,"vein");
         b.leaf([-.4,0],[-r*.52,h*.67],.34,"vein");
-        if(g>.68){
+        if(g>.68&&plant.showBloom!==false){
           const cx=X(.4),cy=-Y(.60);
           for(let i=0;i<7;i++){
             const a=(i-3)*.40;

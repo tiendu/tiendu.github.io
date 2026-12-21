@@ -38,7 +38,7 @@ test("v1 aquarium saves migrate without losing creatures, names, IDs or layout",
   for (const plant of v1.plants) delete plant.lastSpreadAt;
   v1.fish[0].name = "Blue";
   const migrated = restoreAquarium(v1, T);
-  assert.equal(migrated.version, 4);
+  assert.equal(migrated.version, 5);
   assert.equal(migrated.seed, v1.seed);
   assert.equal(migrated.nextId, v1.nextId);
   assert.deepEqual(migrated.fish.map(({ genes, temperament, ...f }) => f), v1.fish);
@@ -53,7 +53,7 @@ test("v1 aquarium saves migrate without losing creatures, names, IDs or layout",
   assert.equal(loaded.state.fish[0].name, "Blue");
   assert.ok(saveAquarium(storage, loaded.state));
   assert.equal(m.get(LEGACY_STORAGE_KEY), JSON.stringify(v1), "v1 key remains a backup");
-  assert.equal(JSON.parse(m.get(STORAGE_KEY)).version, 4);
+  assert.equal(JSON.parse(m.get(STORAGE_KEY)).version, 5);
 });
 
 test("bad new ecosystem fields are clamped; invalid v4 without a backup is protected even when v1 exists", () => {
@@ -137,6 +137,7 @@ test("light grows algae, plants compete, and grazer consumption is finite", () =
   const shrimp = addFish(planted, "shrimp", T);
   shrimp.hunger = 50;
   planted.ecology.algae = 0.01;
+  planted.ecology.biofilm = 0;
   planted.ecology.detritus = 0.01;
   const eaten = grazeNaturally(planted, shrimp);
   assert.ok(eaten > 0 && eaten <= 0.02 + 1e-9);

@@ -1,9 +1,9 @@
 import { SPECIES, PLANTS, stageOf, personalityOf, DAY } from "../species.mjs";
 import { clamp, wantsFood, eatFood, decayFood } from "../model.mjs";
 import { aquariumLight } from "../daylight.mjs";
-import { sizeFactor } from "../genetics.mjs";
+import { sizeFactor, paceFactor } from "../genetics.mjs";
 import { currentAt } from "./flow.mjs";
-import { artHash, fishArt, substrateAt, sedimentMarks, algaeDeposit } from "./art.mjs";
+import { artHash, fishArt, substrateAt, sedimentMarks, algaeDeposit, biofilmDeposit } from "./art.mjs";
 
 export const MAX_VISIBLE_WASTE = 48;
 const wasteDelay = id => 3 + artHash(id * 19) * 9;
@@ -105,14 +105,14 @@ export class TankMotion {
 
   // Animate an actual hourly meal, never invent additional food/health.
   // One bounded job per resident; offline and paused simulation need no jobs.
-  noteMeal({ id, algae, detritus }) {
-    const p = this.fish.get(id);
-    if (!p || !(algae > 0 || detritus > 0)) return;
-    const ratio = detritus / (algae + detritus);
-    const first = artHash(id * 31 + ++p.meals * 19) < ratio ? "detritus" : "algae";
-    const kinds = [first, first === "detritus" ? "algae" : "detritus"]
-      .filter(kind => (kind === "detritus" ? detritus : algae) > 0);
-    p.forage = { kinds, expires: this.elapsed + 20, target: null, nextSearch: this.elapsed };
+  noteMeal({ id, algae=0, detritus=0, biofilm=0 }) {
+    const p=this.fish.get(id);
+    const portions=[["detritus",detritus],["algae",algae],["biofilm",biofilm]].filter(([,n])=>n>0);
+    if(!p||!portions.length)return;
+    let pick=artHash(id*31+ ++p.meals*19)*portions.reduce((sum,[,n])=>sum+n,0);
+    const first=portions.findIndex(([,n])=>(pick-=n)<0);
+    const head=portions.splice(first<0?portions.length-1:first,1)[0];
+    p.forage={kinds:[head,...portions].map(([k])=>k),expires:this.elapsed+20,target:null,nextSearch:this.elapsed};
   }
 
   isGrazed(kind, x) {
@@ -124,7 +124,7 @@ export class TankMotion {
     const x = col / Math.max(1, this.cols - 1);
     if (this.isGrazed(kind, x)) return null;
     const marks = kind === "detritus" ? sedimentMarks(col, state.ecology.detritus, seed) : null;
-    if (marks ? !(marks.top || marks.above || marks.buried) : !algaeDeposit(col, state.ecology.algae, seed)) return null;
+    if (marks ? !(marks.top || marks.above || marks.buried) : !(kind==="biofilm"?biofilmDeposit(col,state.ecology.biofilm,seed):algaeDeposit(col,state.ecology.algae,seed))) return null;
     return { kind, x, y: clamp((substrateAt(col, this.cols, this.rows, seed) - 1) / Math.max(1, this.rows - 1), 0.11, 0.94) };
   }
 
@@ -201,7 +201,7 @@ export class TankMotion {
         this.schools.set(species, school);
       }
       const resting = this.light.level < 0.25;
-      const speed = SPECIES[species].speed * (resting ? 0.23 : 0.72);
+      const speed = SPECIES[species].speed * members.reduce((sum,f)=>sum+paceFactor(f),0)/members.length * (resting ? 0.23 : 0.72);
       // A shared cruising center leads the shoal. Formation slots are stable
       // for an individual, and turn together on either end of the aquarium.
       const footprints = members.map(f => fishArt(f, { ...this.fish.get(f.id), tail: 0, turn: 0 }));
@@ -269,7 +269,7 @@ export class TankMotion {
       const stage = stageOf(f);
       const isCrawler = Boolean(def.cleaner);
       const resting = this.light.level < 0.25 && !isCrawler;
-      const speed = def.speed * (stage === 0 ? 1.12 : 1) / Math.sqrt(sizeFactor(f)) * (0.45 + f.health / 180);
+      const speed = def.speed * paceFactor(f) * (stage === 0 ? 1.12 : 1) / Math.sqrt(sizeFactor(f)) * (0.45 + f.health / 180);
       if (!def.speed) { p.y = 0.91; p.behavior = "Filtering"; p.tail += dt * 0.8; continue; }
       p.behavior = isCrawler ? "Grazing" : resting ? "Resting" : "Swimming";
       const depthTarget = .50 + .32*Math.sin(this.elapsed*.075+p.phase);
@@ -284,7 +284,7 @@ export class TankMotion {
         }
       }
 
-      const naturalTarget = !target && (def.scavenge || def.graze) ? this.forageTarget(state, p) : null;
+      const naturalTarget = !target && (def.scavenge || def.graze || def.biofilm) ? this.forageTarget(state, p) : null;
       let desiredX, desiredY;
       if (target) {
         p.behavior = "Feeding";
@@ -299,7 +299,7 @@ export class TankMotion {
         }
       } else if (naturalTarget) {
         const dx = naturalTarget.x - p.x, dy = naturalTarget.y - p.y;
-        p.behavior = naturalTarget.kind === "detritus" ? "Scavenging waste" : "Grazing algae";
+        p.behavior = naturalTarget.kind === "detritus" ? "Scavenging waste" : naturalTarget.kind === "biofilm" ? "Grazing biofilm" : "Grazing algae";
         if (Math.abs(dx) < Math.max(0.024, 1.2 / this.cols) && Math.abs(dy) < Math.max(0.04, 1.1 / this.rows)) {
           this.finishForage(p, naturalTarget);
           desiredX = desiredY = 0;
@@ -309,7 +309,7 @@ export class TankMotion {
           desiredY = speed * 1.2 * dy / distance;
         }
       } else if (p.nibbleUntil > this.elapsed) {
-        p.behavior = p.nibbleKind === "detritus" ? "Scavenging waste" : "Grazing algae";
+        p.behavior = p.nibbleKind === "detritus" ? "Scavenging waste" : p.nibbleKind === "biofilm" ? "Grazing biofilm" : "Grazing algae";
         desiredX = desiredY = 0;
       } else {
         const slot = schoolSlots.get(f.id);
@@ -357,10 +357,14 @@ export class TankMotion {
           const cave = closest(state.decor.filter(d=>d.species==="cave"||d.species==="rock"));
           const pad = closest(state.plants.filter(a=>PLANTS[a.species].layer==="surface"));
           const leafy = closest(state.plants.filter(a=>PLANTS[a.species].layer==="bottom"&&a.growth>.4));
-          if((f.species==="shrimp"||f.species==="amano")&&wood){
+          if(f.species==="hillstream"&&cave){
+            interest={x:cave.x,y:.80};p.behavior="On rock";
+          }else if(f.species==="crayfish"&&(cave||wood)){
+            interest={x:(cave||wood).x,y:.88};p.behavior="Foraging";
+          }else if((f.species==="shrimp"||f.species==="amano")&&wood){
             interest={x:wood.x+.037*Math.sin(this.elapsed*.27+p.phase),y:.75+.045*Math.sin(this.elapsed*.22+p.phase)};
             p.behavior="Climbing wood";
-          }else if(f.species==="snail"&&pulse>.40){
+          }else if((f.species==="snail"||f.species==="ramshorn")&&pulse>.40){
             interest={x:p.phase%2>1?.075:.925,y:.36+.18*Math.sin(this.elapsed*.10+p.phase)};
             p.behavior="On glass";
           }else if(f.species==="kuhli"&&cave){

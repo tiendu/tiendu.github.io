@@ -60,6 +60,7 @@ import "../../styles/components/aquarium.css";
             <div><dt>Personality / behavior</dt><dd data-inspect-behavior></dd></div>
             <div><dt>Brood</dt><dd data-inspect-brood></dd></div>
             <div><dt>Traits</dt><dd data-inspect-traits></dd></div>
+            <div><dt>Parents</dt><dd data-inspect-lineage></dd></div>
           </dl>
           <form data-rename-form class="aquarium-rename">
             <label for="aquarium-name">Name (optional)</label>
@@ -73,7 +74,16 @@ import "../../styles/components/aquarium.css";
     </details>
     <details class="aquarium-details">
       <summary>Tank journal</summary>
-      <ul data-journal></ul>
+      <p class="aquarium-quiet" data-naturalist-summary></p>
+      <details class="aquarium-catalogue">
+        <summary>Species observed</summary>
+        <ul data-discoveries></ul>
+      </details>
+      <ul data-observations></ul>
+      <details class="aquarium-catalogue">
+        <summary>Recent activity</summary>
+        <ul data-journal></ul>
+      </details>
       <p class="aquarium-quiet" data-totals></p>
     </details>
     <details class="aquarium-details">
@@ -85,6 +95,9 @@ import "../../styles/components/aquarium.css";
         <div><dt>Glass growth</dt><dd data-glass></dd></div>
         <div><dt>Nutrients</dt><dd data-nutrients></dd></div>
         <div><dt>Detritus</dt><dd data-detritus></dd></div>
+        <div><dt>Microbes</dt><dd data-microbes></dd></div>
+        <div><dt>Biofilm</dt><dd data-biofilm></dd></div>
+        <div><dt>Season</dt><dd data-season></dd></div>
       </dl>
       <p>Life and the landscape develop on their own. Feed occasionally, clean cloudy water, and watch new creatures arrive. One tank day is ten minutes while viewing; time is 20× slower away and limited to one tank day per absence. Motion pause freezes the animation, not the clock.</p>
       <p>This is a fictional ecosystem, not real aquarium care advice. Your tank is saved locally; export a backup to keep it outside this browser.</p>

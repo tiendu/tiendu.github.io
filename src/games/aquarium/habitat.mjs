@@ -3,6 +3,7 @@
 import { DAY, HOUR, SPECIES, PLANTS, DECOR, LEGACY_TIMINGS, LIMITS } from "./species.mjs";
 import { createAquarium, restoreAquarium, advance, clean, feed, random, record, addFish, addPlant, addDecor, carryingCapacity, pendingCount, quality, clamp } from "./model.mjs";
 
+import { observeVariant, noteJournal } from "./journal.mjs";
 import { aquascapeLayout, layoutWeight } from "./layout.mjs";
 
 export const ACTIVE_RATE = DAY / (10 * 60_000);
@@ -12,9 +13,9 @@ const actionGap = 1.2 * HOUR; // 30 real seconds.
 const PREREQUISITES = {
   guppy: 0, neon: 0, shrimp: 0.3, snail: 0.3, endler: 0.5,
   cory: 0.7, oto: 0.7, amano: 0.9, betta: 1, kuhli: 1.4,
-  gourami: 2, clam: 2, angelfish: 2.5,
+  gourami: 2, clam: 2, angelfish: 2.5, chili: .5, ramshorn: .8, hillstream: 1.5, crayfish: 2.2,
 };
-const PLANT_AGE = { grass: 0, moss: 0, vallisneria: 0, duckweed: 0.25, frogbit: 0.4, anubias: 0.5, fern: 0.6, rotala: 1, ludwigia: 1.2, lily: 1.8 };
+const PLANT_AGE = { grass: 0, moss: 0, vallisneria: 0, duckweed: 0.25, frogbit: 0.4, anubias: 0.5, fern: 0.6, rotala: 1, ludwigia: 1.2, lily: 1.8, marimo: 1 };
 const hoursAfter = (s, now, min, max) => now + Math.round(min + random(s) * (max - min)) * HOUR;
 
 function initialHabitat(s, realAt, simAt) {
@@ -49,7 +50,10 @@ function choice(s, options) {
 function arrival(s, now, recovering = false) {
   const age = (now - s.habitat.since) / DAY;
   const counts = Object.fromEntries(Object.keys(SPECIES).map(k => [k, s.fish.filter(f => f.species === k).length]));
-  const available = Object.keys(SPECIES).filter(k => (recovering ? ["neon", "guppy", "shrimp"].includes(k) : age >= PREREQUISITES[k]) && counts[k] < 5);
+  const available = Object.keys(SPECIES).filter(k => (recovering ? ["neon", "guppy", "shrimp"].includes(k) : age >= PREREQUISITES[k]) && counts[k] < (k==="crayfish"?3:5)
+    && (k!=="hillstream"||s.ecology.oxygen>=61&&s.decor.some(d=>d.species==="rock"||d.species==="cave"))
+    && (k!=="ramshorn"||s.ecology.biofilm+s.ecology.algae+s.ecology.detritus>=13)
+    && (k!=="crayfish"||quality(s)>=74&&s.decor.length>=2));
   if (!available.length) return false;
   const grazers = s.fish.filter(f => SPECIES[f.species].cleaner).length;
   const options = available.map(key => {
@@ -59,6 +63,7 @@ function arrival(s, now, recovering = false) {
     if (def.school && counts[key] === 1) weight *= 2.5;
     if (def.load >= 1.4 && s.fish.length < 5) weight *= 0.5;
     if (!counts[key] && PREREQUISITES[key] >= 1.4) weight *= 0.65;
+    if (!s.journal?.species[key])weight*=1.25;
     return { key, weight };
   });
   const species = choice(s, options);
@@ -70,6 +75,7 @@ function arrival(s, now, recovering = false) {
     fish.rare = random(s) < 0.5 ? "golden" : "albino";
     fish.name = (fish.rare === "golden" ? "Golden " : "Albino ") + fish.name;
   }
+  observeVariant(s,fish,now);
   s.events[0].message = (fish.rare ? fish.name : SPECIES[species].label) + " arrived in the tank.";
   return true;
 }
@@ -79,7 +85,7 @@ function habitatPlant(s, now) {
   const age = (now - s.habitat.since) / DAY;
   const surface = s.plants.filter(p => PLANTS[p.species].layer === "surface").length;
   const options = Object.keys(PLANTS).filter(k => age >= PLANT_AGE[k] && (PLANTS[k].layer !== "surface" || surface < 5))
-    .map(key => ({ key, weight: s.plants.some(p => p.species === key) ? 1 : 2.5 }));
+    .map(key => ({ key, weight: s.plants.some(p => p.species === key) ? 1 : s.journal?.plants[key] ? 2.5 : 4.5 }));
   const species = choice(s, options);
   if (!species) return;
   const def = PLANTS[species], same = s.plants.filter(p => PLANTS[p.species].layer === def.layer);
@@ -87,7 +93,7 @@ function habitatPlant(s, now) {
   const spots = Array.from({ length: 15 }, (_, i) => 0.08 + i * 0.06)
     .filter(x => !same.some(p => Math.abs(p.x - x) < (def.layer === "surface" ? 0.13 : 0.072)));
   if (!spots.length) return;
-  const anchor = ["moss", "fern", "anubias"].includes(species) && s.decor.length
+  const anchor = ["moss", "fern", "anubias", "marimo"].includes(species) && s.decor.length
     ? s.decor[Math.floor(random(s) * s.decor.length)].x : null;
   const layout = aquascapeLayout(s);
   const x = choice(s, spots.map(key => {
@@ -117,6 +123,7 @@ export function habitatHour(s, now) {
     else {
       if (h.recoveryAt === null) h.recoveryAt = hoursAfter(s, now, 3, 6);
       if (now >= h.recoveryAt && arrival(s, now, true)) {
+        noteJournal(s,"recovery","Life returned after the tank recovered.",now);
         h.recoveryAt = null;
         h.nextFishAt = hoursAfter(s, now, 5, 12);
       }
@@ -195,7 +202,7 @@ function migrateLegacy(raw, now) {
 }
 
 export function restoreHabitat(raw, realNow = Date.now()) {
-  if (!raw || ![1, 2, 3, 4].includes(raw.version)) return null;
+  if (!raw || ![1, 2, 3, 4, 5].includes(raw.version)) return null;
   let s, h;
   if (raw.version < 4) {
     const { migrated, anchor } = migrateLegacy(raw, realNow);

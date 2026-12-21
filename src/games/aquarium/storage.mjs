@@ -1,12 +1,14 @@
 import { SAVE_VERSION } from "./model.mjs";
 import { createHabitat, restoreHabitat, advanceClock } from "./habitat.mjs";
-export const STORAGE_KEY = "aquarium-v4";
+export const STORAGE_KEY = "aquarium-v5";
+export const V4_STORAGE_KEY = "aquarium-v4";
+export const V4_BACKUP_KEY = "aquarium-v4-backup";
 export const V3_STORAGE_KEY = "aquarium-v3";
 export const V3_BACKUP_KEY = "aquarium-v3-backup";
 export const PREVIOUS_STORAGE_KEY = "aquarium-v2";
 export const LEGACY_STORAGE_KEY = "aquarium-v1";
-export const BACKUP_STORAGE_KEY = "aquarium-v4-backup";
-export const BROKEN_STORAGE_KEY = "aquarium-v4-damaged";
+export const BACKUP_STORAGE_KEY = "aquarium-v5-backup";
+export const BROKEN_STORAGE_KEY = "aquarium-v5-damaged";
 const BACKUP_INTERVAL = 15 * 60 * 1000;
 
 function parseSave(raw, now) {
@@ -23,16 +25,20 @@ export function latestAquarium(storage, now = Date.now()) {
 export function loadAquarium(storage, now = Date.now()) {
   try {
     if (!storage) throw new Error("unavailable");
-    const current = storage.getItem(STORAGE_KEY);
-    const previous = current == null ? storage.getItem(V3_STORAGE_KEY) : null;
-    const raw = current ?? previous ?? storage.getItem(PREVIOUS_STORAGE_KEY) ?? storage.getItem(LEGACY_STORAGE_KEY);
-    if (raw == null) return { state: createHabitat(now), warning: "" };
-    let state = parseSave(raw, now);
-    if (!state && (current != null || previous != null) && !futureSave(raw)) {
-      state = parseSave(storage.getItem(current != null ? BACKUP_STORAGE_KEY : V3_BACKUP_KEY), now);
-      if (state) {
-        advanceClock(state, now, false);
-        return { state, warning: "Recovered your tank from its automatic backup.", recovered: true };
+    const candidates=[{key:STORAGE_KEY,backup:BACKUP_STORAGE_KEY},{key:V4_STORAGE_KEY,backup:V4_BACKUP_KEY},
+      {key:V3_STORAGE_KEY,backup:V3_BACKUP_KEY},{key:PREVIOUS_STORAGE_KEY},{key:LEGACY_STORAGE_KEY}];
+    let source=null,raw=null;
+    for(const candidate of candidates){
+      const value=storage.getItem(candidate.key);
+      if(value!=null){source=candidate;raw=value;break;}
+    }
+    if(raw==null)return {state:createHabitat(now),warning:""};
+    let state=parseSave(raw,now);
+    if(!state&&source.backup&&!futureSave(raw)){
+      state=parseSave(storage.getItem(source.backup),now);
+      if(state){
+        advanceClock(state,now,false);
+        return {state,warning:"Recovered your tank from its automatic backup.",recovered:true};
       }
     }
     if (!state) return { state: createHabitat(now), warning: "Your saved tank could not be read. Export this session or explicitly reset the saved tank.", protectedSave: true };

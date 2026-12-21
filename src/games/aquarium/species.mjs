@@ -64,6 +64,28 @@ export const SPECIES = Object.freeze({
     speed: 0.052, load: 0.3, cleaner: 0.14, graze: 0.50, scavenge: 0.35, breedDays: 0,
     colors: ["#9abeb3", "#b7bda5", "#b3c7d2"],
   },
+  chili: {
+    label: "Chili rasbora", layer: "mid", matureDays: 1.8, lifespanDays: 16,
+    speed: 0.123, load: 0.35, school: true, breedDays: 2.6, brood: 2, reproduction: "eggs", hatchHours: 5,
+    colors: ["#eb675e", "#f39a71", "#d75f72"],
+  },
+  hillstream: {
+    label: "Hillstream loach", layer: "bottom", matureDays: 2.8, lifespanDays: 26,
+    speed: 0.061, load: 0.55, cleaner: 0.11, graze: 0.32, scavenge: 0.08, biofilm: 0.28, breedDays: 0,
+    colors: ["#c8bf92", "#a5ae91", "#c2a77f"],
+  },
+  crayfish: {
+    label: "Dwarf crayfish", layer: "bottom", matureDays: 2.8, lifespanDays: 23,
+    speed: 0.045, load: 0.85, cleaner: 0.06, scavenge: 0.37, graze: 0.06, biofilm: 0.12,
+    breedDays: 3.8, brood: 2, reproduction: "carried", hatchHours: 9,
+    colors: ["#e88951", "#e4b478", "#9eb4c2"],
+  },
+  ramshorn: {
+    label: "Ramshorn snail", layer: "bottom", matureDays: 1.5, lifespanDays: 18,
+    speed: 0.019, load: 0.19, cleaner: 0.16, graze: 0.31, scavenge: 0.18, biofilm: 0.30,
+    breedDays: 1.6, brood: 3, reproduction: "eggs", hatchHours: 6, hermaphrodite: true,
+    colors: ["#d29282", "#cdad79", "#a096bc"],
+  },
   clam: {
     label: "Freshwater clam", layer: "bottom", matureDays: 3, lifespanDays: 30,
     speed: 0, load: 0.15, cleaner: 0.12, filter: 0.18, breedDays: 0,
@@ -74,14 +96,15 @@ export const SPECIES = Object.freeze({
 export const PLANTS = Object.freeze({
   grass: { label: "Dwarf hairgrass", layer: "bottom", days: 1.7, spreadDays: 2.4, absorb: 0.075, color: "#85a956" },
   vallisneria: { label: "Vallisneria", layer: "bottom", days: 2.8, spreadDays: 3.9, absorb: 0.10, color: "#649b78" },
-  anubias: { label: "Anubias", layer: "bottom", days: 4.2, absorb: 0.055, color: "#52865d" },
+  anubias: { label: "Anubias", layer: "bottom", days: 4.2, spreadDays: 6.0, absorb: 0.055, color: "#52865d" },
   moss: { label: "Java moss", layer: "bottom", days: 2.2, spreadDays: 3.0, absorb: 0.085, color: "#829d51" },
   frogbit: { label: "Amazon frogbit", layer: "surface", days: 2.0, spreadDays: 2.1, absorb: 0.10, color: "#a2b76d" },
   duckweed: { label: "Duckweed", layer: "surface", days: 1.1, spreadDays: 1.5, absorb: 0.075, color: "#a6c77c" },
   lily: { label: "Water lily", layer: "surface", days: 3.9, absorb: 0.09, color: "#a5ba75" },
   ludwigia: { label: "Red Ludwigia", layer: "bottom", days: 3.4, spreadDays: 4.5, absorb: 0.09, color: "#b16e61" },
   rotala: { label: "Rotala", layer: "bottom", days: 2.8, spreadDays: 4.2, absorb: 0.10, color: "#b7a36e" },
-  fern: { label: "Java fern", layer: "bottom", days: 4.2, absorb: 0.075, color: "#6b9f68" },
+  marimo: { label: "Marimo", layer: "bottom", days: 4.8, spreadDays: 6.0, absorb: 0.048, color: "#749e67" },
+  fern: { label: "Java fern", layer: "bottom", days: 4.2, spreadDays: 5.8, absorb: 0.075, color: "#6b9f68" },
 });
 
 export const DECOR = Object.freeze({

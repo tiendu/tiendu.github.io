@@ -1,11 +1,13 @@
 import { PLANTS, DECOR, SPECIES, HOUR } from "../species.mjs";
 import { clamp, quality } from "../model.mjs";
 import { aquariumLight } from "../daylight.mjs";
-import { fishArt, fishColors, substrateAt, sedimentMarks, algaeDeposit, mixColor, monochromeColor } from "./art.mjs";
+import { fishArt, fishColors, substrateAt, sedimentMarks, algaeDeposit, biofilmDeposit, mixColor, monochromeColor } from "./art.mjs";
 
 import { plantScenery, decorScenery, gravelScenery, sceneryColors } from "./scenery.mjs";
 import { currentAt } from "./flow.mjs";
 import { sceneryDepth } from "../layout.mjs";
+import { seasonFor } from "../journal.mjs";
+import { distantScenery } from "./backdrop.mjs";
 import { waterPalette, waterRays, causticLevel, submergedColor } from "./water.mjs";
 
 const MIRROR = { "<": ">", ">": "<", "[": "]", "]": "[", "(": ")", ")": "(", "{": "}", "}": "{", "/": "\\", "\\": "/", "'": "'" };
@@ -217,9 +219,10 @@ export class AsciiTank {
     const scale=floating?1:z<.3?.77:z>.65?1.07:.91;
     const g={...this.sceneGrid,sx:sx*scale,sy:sy*scale,rows:Math.round(this.detailRows*scale)};
     const slot=causticLevel(plant.x,base/this.detailRows,this.sceneTime,this.sceneLight.level,this.sceneLight.haze);
-    const key=[plant.species,plant.seed,cx,base,Math.round(plant.growth*16),vitality,pose,this.lightKey,slot,this.sceneDensity].join(":");
+    const showBloom=plant.species==="lily"&&plant.bloomed===true&&this.sceneLight.level>.28&&vitality>=65;
+    const key=[plant.species,plant.seed,cx,base,showBloom,Math.round(plant.growth*16),vitality,pose,this.lightKey,slot,this.sceneDensity].join(":");
     const marks=this.sceneMarks("plant:"+plant.id,key,()=>{
-      const shape=plantScenery(plant,g);
+      const shape=plantScenery({...plant,showBloom},g);
       const palette=this.sceneShade(def.color,z,{plant:true,vitality},slot);
       const wilt=this.sceneShade("#b4a15e",z,{plant:true,vitality:75},slot);
       const flow=currentAt(plant.x,.5,pose).x*60, phase=plant.seed*9;
@@ -243,21 +246,21 @@ export class AsciiTank {
 
   ground(x) { return substrateAt(x,this.cols,this.rows,this.terrainSeed||0); }
 
-  decor(item, algae=0) {
+  decor(item, algae=0, biofilm=0) {
     const {sx,sy}=this.sceneGrid, z=sceneryDepth(item,false,true);
     const cx=Math.round(item.x*(this.detailCols-1)), base=Math.floor(this.ground(cx/sx)*sy);
     const slot=causticLevel(item.x,base/this.detailRows,this.sceneTime,this.sceneLight.level,this.sceneLight.haze);
-    const level=Math.round(algae/10)*10;
-    const key=[item.species,item.seed,cx,base,level,this.lightKey,slot,this.sceneDensity].join(":");
+    const level=Math.round(algae/10)*10, film=Math.round(biofilm/10)*10;
+    const key=[item.species,item.seed,cx,base,level,film,this.lightKey,slot,this.sceneDensity].join(":");
     this.paintScene(this.sceneMarks("decor:"+item.id,key,()=>{
       const shape=decorScenery(item,this.sceneGrid);
       const palette=this.sceneShade(DECOR[item.species].color,z,{algae:level},slot);
-      const green=this.sceneShade("#779751",z,{},slot), marks=[];
+      const green=this.sceneShade("#779751",z,{},slot), filmShade=this.sceneShade("#789e87",z,{},slot), marks=[];
       for(const m of shape){
         if(this.sceneDensity<1&&".,:;".includes(m.char)&&hash(m.x*17+m.y*31+item.seed)<1-this.sceneDensity)continue;
         const patch=Math.sin(m.x*.27+item.seed*7)*Math.cos(m.y*.42+m.x*.13);
         const covered=level>8&&patch>.68-level*.006&&hash(m.x*27+m.y*53+item.seed)<level*.009;
-        marks.push({x:cx+m.x,y:base+m.y,cell:{char:covered?(m.char==="."?":":m.char):m.char,color:covered?green(m.code):palette(m.code)}});
+        marks.push({x:cx+m.x,y:base+m.y,cell:{char:covered?(m.char==="."?":":m.char):m.char,color:covered?green(m.code):film>12&&m.y<0&&hash(m.x*19+m.y*91+item.seed)<film*.006?filmShade(m.code):palette(m.code)}});
       }
       return marks;
     }));
@@ -308,7 +311,7 @@ export class AsciiTank {
     }
     this.lastSceneT=t;this.lastCreatedAt=state.createdAt;
     const water = quality(state);
-    const light = aquariumLight(state, now);
+    const light = {...aquariumLight(state, now),season:seasonFor(state,now)};
     const targetHaze=clamp((100-water)/125+(state.ecology.glass||0)/160,0,.85);
     const cleanProgress=Number.isFinite(this.cleanStarted)?clamp((t-this.cleanStarted)/1.6):1;
     const haze=Number.isFinite(this.cleanHaze)&&cleanProgress<1
@@ -319,7 +322,7 @@ export class AsciiTank {
     this.water=waterPalette(light,haze);
     const binLight=Math.round(light.level*8)/8,binHaze=Math.round(haze*8)/8;
     this.sceneLight=waterPalette({...light,level:binLight},binHaze);
-    this.lightKey=[light.phase,binLight,binHaze].join(":");
+    this.lightKey=[light.phase,light.season,binLight,binHaze].join(":");
     this.terrainSeed = (Math.floor(state.createdAt / 1000) % 101) / 11;
     this.assembleRoots(state);
     const ctx = this.ctx;
@@ -331,6 +334,8 @@ export class AsciiTank {
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, this.width, this.height);
 
+    const background=this.sceneMarks("backdrop",[state.createdAt,this.cols,this.rows,this.lightKey].join(":"),()=>distantScenery(state,this.cols,this.rows,this.sceneLight));
+    for(const m of background)this.put(m.x,m.y,m.char,m.color);
     // Dim, slow drifting water particles; keep empty water genuinely empty.
     for (let i = 0; i < Math.floor(this.cols * this.rows * (1 / 47 + haze * 0.08)); i++) {
       const x = Math.floor((hash(i + 102) * this.cols + Math.sin(t * 0.13 + i) * 1.7 + this.cols) % this.cols);
@@ -370,6 +375,11 @@ export class AsciiTank {
       if (marks.top) this.put(x, ground, marks.top, WASTE_BROWN);
       if (marks.buried) this.put(x, ground + 1, marks.buried, WASTE_DARK);
       if (marks.above) this.put(x, ground - 1, marks.above, WASTE_BROWN);
+    }
+    for(let x=0;x<this.cols;x++){
+      const mark=biofilmDeposit(x,state.ecology.biofilm,this.terrainSeed);
+      const y=this.ground(x)-1;
+      if(mark&&!motion.isGrazed("biofilm",x/Math.max(1,this.cols-1))&&!this.cells[y*this.cols+x]&&!this.detailCoverage[y*this.cols+x])this.put(x,y,mark,"#709b83");
     }
     for (const particle of motion.waste) {
       const x = Math.round(particle.x * (this.cols - 1));
@@ -435,7 +445,7 @@ export class AsciiTank {
       const bottom = this.ground(x) - 1, start = clamp(Math.round((body.y ?? 0.6) * this.rows), 2, bottom);
       const y = Math.round(start + (bottom - start) * clamp((now - body.deathAt) / HOUR));
       const color = mixColor("#333e36", "#a39c85", Math.min(1, body.mass / (3 + SPECIES[body.species].load * 2)));
-      const line = body.species==="snail"?"(@)_":body.species==="clam"?"(==)":body.mass > 1.7 ? "><==x>" : "..:";
+      const line = (body.species==="snail"||body.species==="ramshorn")?"(@)_":body.species==="clam"?"(==)":body.mass > 1.7 ? "><==x>" : "..:";
       const display = body.dir < 0 ? mirrorLine(line) : line;
       const dx = Math.round(x * this.detailScaleX - line.length / 2);
       const dy = Math.round(y * this.detailScaleY);
@@ -475,7 +485,7 @@ export class AsciiTank {
     let middleDone=false,frontDone=false;
     const drawMiddle=()=>{
       if(middleDone)return;middleDone=true;
-      for(const item of state.decor)this.decor(item,state.ecology.algae);
+      for(const item of state.decor)this.decor(item,state.ecology.algae,state.ecology.biofilm);
       for(const p of rooted)if(this.plantDepth(p)>=.30&&this.plantDepth(p)<.65)this.plant(p,t);
     };
     const drawFront=()=>{

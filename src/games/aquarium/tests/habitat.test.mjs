@@ -75,7 +75,7 @@ test("v3 long-lived residents migrate without an offline aging shock", () => {
   assert.equal(simTime(state), T);
   assert.equal(state.habitat.realAt, now);
   assert.ok(saveAquarium(storage, state, { now }));
-  assert.equal(JSON.parse(storage.getItem(STORAGE_KEY)).version, 4);
+  assert.equal(JSON.parse(storage.getItem(STORAGE_KEY)).version, 5);
   assert.equal(JSON.parse(storage.getItem(V3_STORAGE_KEY)).version, 3);
 });
 

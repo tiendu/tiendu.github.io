@@ -105,7 +105,7 @@ test("v2 migration preserves names, genetics, layout, legacy key and stable pers
   v2.fish[0].name = "Old friend";
   storage.setItem(PREVIOUS_STORAGE_KEY, JSON.stringify(v2));
   const { state } = loadAquarium(storage, T);
-  assert.equal(state.version, 4);
+  assert.equal(state.version, 5);
   assert.equal(state.fish[0].name, "Old friend");
   assert.deepEqual(state.fish.map(({ temperament, bornAt, growthHours, lastBredAt, ...f }) => f), v2.fish.map(({ bornAt, growthHours, lastBredAt, ...f }) => f));
   assert.deepEqual(state.plants, v2.plants);
@@ -134,7 +134,7 @@ test("backup rotation, damaged-save recovery, stale tabs and future version prot
   assert.ok(loadAquarium(storage, T + HOUR).protectedSave);
   assert.equal(saveAquarium(storage, s, { now: T + HOUR }), false);
   assert.ok(saveAquarium(storage, createAquarium(T + HOUR), { replace: true, now: T + HOUR }));
-  assert.equal(JSON.parse(storage.getItem(STORAGE_KEY)).version, 4);
+  assert.equal(JSON.parse(storage.getItem(STORAGE_KEY)).version, 5);
 });
 
 test("current, new ASCII silhouettes, behavior and stationary clam remain bounded", () => {

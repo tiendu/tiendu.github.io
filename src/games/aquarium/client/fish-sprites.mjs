@@ -74,6 +74,28 @@ export const CREATURE_FORMS = Object.freeze({
     [line([[.80,-.063],[.91,-.23],[1.11,-.3]],"ray"),line([[.81,-.05],[.94,-.16],[1.12,-.12]],"ray"),
       line([[.77,.018],[.82,.18],[.9,.23]],"ray"),line([[.66,.038],[.70,.19],[.76,.26]],"ray"),
       line([[.55,.06],[.56,.212],[.63,.25]],"ray"),line([[.40,.09],[.40,.21],[.46,.26]],"ray")]),
+  chili: creature(29, [-.22,.22], .28, [.86,-.024],
+    [[.23,-.02,.02],[.37,-.042,.042],[.57,-.095,.09],[.73,-.103,.098],[.88,-.065,.061],[.98,-.012,.014]],
+    [fin([.29,0],[[.29,0],[.03,-.13],[.115,0],[.03,.13]]),
+      fin([.62,-.062],[[.49,-.053],[.58,-.17],[.68,-.07]]),
+      fin([.72,.044],[[.47,.042],[.55,.14],[.73,.06]])]),
+  hillstream: creature(40, [-.26,.30], .26, [.87,-.036],
+    [[.24,-.025,.03],[.39,-.04,.05],[.55,-.077,.096],[.71,-.115,.138],[.86,-.125,.134],[.96,-.066,.094],[.99,-.024,.047]],
+    [fin([.27,0],[[.27,0],[.035,-.15],[.12,0],[.035,.15]]),
+      fin([.72,.026],[[.93,.06],[.91,.17],[.77,.245],[.55,.25],[.39,.16],[.52,.085]],"fin"),
+      fin([.75,-.04],[[.94,-.045],[.88,-.172],[.72,-.24],[.51,-.19],[.40,-.075]],"fin")]),
+  crayfish: creature(41, [-.34,.34], .14, [.65,-.07],
+    [[.13,.025,.104],[.27,-.038,.095],[.40,-.09,.09],[.53,-.13,.085],[.64,-.11,.067],[.72,-.055,.018]],
+    [fin([.17,.04],[[.18,.02],[.026,-.085],[.005,.06],[.045,.16],[.175,.10]],"tail"),
+      fin([.65,-.045],[[.6,-.08],[.74,-.144],[.81,-.25],[.92,-.30],[1.035,-.246],[.96,-.218],[.89,-.22],[.94,-.145],[.83,-.145],[.76,-.09]],"accent"),
+      fin([.65,.05],[[.62,.02],[.75,.106],[.80,.215],[.92,.29],[1.035,.20],[.94,.182],[.88,.21],[.94,.11],[.84,.09],[.75,.04]],"accent")],
+    [line([[.68,-.045],[.88,-.095],[1.12,-.04]],"ray"),
+      line([[.68,-.06],[.9,-.19],[1.12,-.16]],"ray"),
+      line([[.60,.062],[.57,.21],[.72,.29]],"ray"),
+      line([[.50,.069],[.45,.21],[.54,.29]],"ray"),
+      line([[.39,.073],[.34,.21],[.42,.27]],"ray")]),
+  ramshorn: creature(31, [-.55,.17], 0, [.88,-.038], [],
+    [],[line([[.87,-.038],[.89,-.18],[.98,-.245]],"ray"),line([[.92,-.04],[1.03,-.16]],"ray")]),
   clam: creature(26, [-.37,.19], 0, null, []),
 });
 
@@ -123,6 +145,15 @@ function bodyMaterial(species,x,p,genes,noise) {
     if (p>-.42 && p<.05 && x<.90) material="stripe";
     else if (p>.05 && x<.67) material="accent";
     else if (p<-.4) material="back";
+  } else if (species==="chili") {
+    if (Math.abs(p+.03)<.32&&x<.84) material="shadow";
+    else if(p<.53&&p>-.74) material="accent";
+  } else if (species==="hillstream") {
+    if(noise>.61||((x+p*.035)*14)%1<.19)material="shadow";
+    else if(noise<.18)material="accent";
+  } else if (species==="crayfish") {
+    if(x<.51&&((x+p*.018)*15)%1<.23)material="shadow";
+    else if(p>.30)material="accent";
   } else if (species==="angelfish") {
     const band = ((x+p*.026)*12.7)%1;
     if (band<.21 && x<.93) material="shadow";
@@ -165,11 +196,12 @@ function bodyAt(species, form, x, y, genes, noise) {
 }
 
 function shellAt(species,x,y,pose) {
-  if (species==="snail") {
+  if (species==="snail"||species==="ramshorn") {
     // Foot/head are a low curved surface beneath a raised, coiled shell.
-    const dx=(x-.40)/.36,dy=(y+.075)/.269, r=Math.hypot(dx,dy);
+    const flat=species==="ramshorn";
+    const dx=(x-.40)/(flat?.37:.36),dy=(y+(flat?.205:.075))/(flat?.335:.269), r=Math.hypot(dx,dy);
     if(r<=1){
-      const z=Math.sqrt(1-r*r), theta=Math.atan2(dy,dx), spiral=(r*2.3+theta/(2*Math.PI)+3)%1;
+      const z=Math.sqrt(1-r*r), theta=Math.atan2(dy,dx), spiral=(r*(flat?2.9:2.3)+theta/(2*Math.PI)+3)%1;
       const mat=spiral<.20&&r>.12?"shadow":"shell";
       return sample(mat,.26+.60*z-.26*dy+(spiral<.10?.11:0));
     }
@@ -239,7 +271,7 @@ export function sculptFish(species, stage, genes, pose, turning, fry, scale=1) {
   const stretch=[.82,.92,1][stage]*(1+(genes.fins-1)*.17)*(turning?.72:1);
   const foreshorten=turning&&form.tail>0?.81:1;
   const tail=form.tail;
-  const extent=species==="shrimp"||species==="amano"?1.13:species==="cory"||species==="kuhli"?1.075:species==="snail"?1.03:1.0;
+  const extent=species==="shrimp"||species==="amano"||species==="crayfish"?1.13:species==="cory"||species==="kuhli"?1.075:species==="snail"||species==="ramshorn"?1.05:1.0;
   const toX=x=>x<tail?x*stretch:tail*stretch+x-tail;
   const fromX=x=>x<tail*stretch?x/stretch:tail+x-tail*stretch;
   const width=Math.max(9,Math.ceil(toX(extent)*baseW*foreshorten));
@@ -254,7 +286,7 @@ export function sculptFish(species, stage, genes, pose, turning, fry, scale=1) {
   };
   const at=(sx,sy,noise)=>{
     const x=fromX(sx/(baseW*foreshorten)),y=warpedY(x,minY+sy*dy);
-    const b=species==="snail"||species==="clam"?shellAt(species,x,y,pose):bodyAt(species,form,x,y,genes,noise);
+    const b=species==="snail"||species==="ramshorn"||species==="clam"?shellAt(species,x,y,pose):bodyAt(species,form,x,y,genes,noise);
     return b||finAt(species,form,x,y,noise,genes)||rayAt(form,x,y,dy,pose);
   };
   for(let row=0;row<height;row++)for(let col=0;col<width;col++){
@@ -276,7 +308,7 @@ export function sculptFish(species, stage, genes, pose, turning, fry, scale=1) {
     // Invert the kuhli centerline for the eye so it follows swimming motion.
     const ey=Math.min(height-1,Math.max(0,Math.floor((form.eye[1]-minY+(species==="kuhli"?.049*Math.sin(form.eye[0]*8+pose*.8)*Math.sin(Math.PI*form.eye[0]):0))/dy)));
     grid[ey][ex]="o";codes[ey][ex]=code("eye",1);
-    if(baseW>=20 && species!=="snail" && species!=="shrimp" && species!=="amano"){
+    if(baseW>=20 && species!=="snail" && species!=="ramshorn" && species!=="crayfish" && species!=="shrimp" && species!=="amano"){
       const mouthX=Math.min(width-1,Math.floor(toX(.985)*baseW*foreshorten));
       const mouthY=Math.min(height-1,Math.max(0,Math.floor((.012-minY)/dy)));
       if(grid[mouthY][mouthX]!==" "&&(mouthX!==ex||mouthY!==ey)){

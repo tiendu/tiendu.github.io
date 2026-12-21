@@ -5,11 +5,13 @@ import { mixColor, artHash } from "./art.mjs";
 export function waterPalette(light, haze) {
   const twilight = light.phase==="Dawn" || light.phase==="Dusk";
   const n = light.level;
-  const sky = twilight ? "#304842" : "#183b40";
+  const seasonSky={Spring:"#213f3c",Summer:"#1b4145",Autumn:"#414332",Winter:"#1b3249"};
+  const seasonBeam={Spring:"#9ed3ab",Summer:"#a3ddd0",Autumn:"#c5b77b",Winter:"#85adc9"};
+  const sky = twilight ? "#304842" : seasonSky[light.season]??"#183b40";
   const top = mixColor(mixColor("#0a182a",sky,n), "#3b482c", haze*.72);
   const mid = mixColor(mixColor("#091321","#10292b",n), "#293722", haze*.80);
   const bed = mixColor(mixColor("#070d18","#101d1b",n), "#252d19", haze*.80);
-  const beam = mixColor(twilight?"#a9a56d":"#8bcac1","#607340",haze*.65);
+  const beam = mixColor(twilight?"#a9a56d":seasonBeam[light.season]??"#8bcac1","#607340",haze*.65);
   return {top,mid,bed,beam,night:n<.25,level:n,haze};
 }
 

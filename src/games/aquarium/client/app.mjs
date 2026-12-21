@@ -1,10 +1,12 @@
-import { DAY, HOUR, SPECIES, STAGE_LABELS, stageOf, TEMPERAMENTS, personalityOf, isFry } from "../species.mjs";
+import { DAY, HOUR, SPECIES, PLANTS, STAGE_LABELS, stageOf, TEMPERAMENTS, personalityOf, isFry } from "../species.mjs";
 import { dayNumber, quality, renameFish } from "../model.mjs";
 import { createHabitat, restoreHabitat, advanceClock, simTime, canClean, canFeed, feedHabitat, cleanHabitat } from "../habitat.mjs";
 import { loadAquarium, saveAquarium, latestAquarium, STORAGE_KEY } from "../storage.mjs";
 import { TankMotion } from "./motion.mjs";
 import { aquariumLight } from "../daylight.mjs";
-import { TRAITS, normalizeGenes } from "../genetics.mjs";
+import { TRAITS, LIFESTYLE, normalizeGenes, normalizeLifestyle } from "../genetics.mjs";
+import { seasonFor } from "../journal.mjs";
+import { updateWaterAmbience } from "./water-ambience.mjs";
 import { AsciiTank } from "./renderer.mjs";
 
 export function mountAquarium(root, audio = null) {
@@ -20,8 +22,9 @@ export function mountAquarium(root, audio = null) {
   const saved = loadAquarium(storage);
   let state = saved.state;
   let protectedSave = Boolean(saved.protectedSave), dirty = true, redraw = true;
-  let selectedFish = state.fish[0]?.id ?? null, lastSaveAt = 0, lastJournal = "", lastClock = "", lastList = "";
+  let selectedFish = state.fish[0]?.id ?? null, lastSaveAt = 0, lastJournal = "", lastNaturalist = "", lastClock = "", lastList = "";
   let motion = new TankMotion(), ambient = false, stopped = false, frameTime = 0, renderedAt = 0;
+  let ambientInput=0, controlsIdle=false, fullscreenOwned=false, soundActivity=0, soundPan=0;
   const canvas = q("tank"), renderer = new AsciiTank(canvas);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   let paused = reduced.matches || !renderer.ctx;
@@ -71,7 +74,8 @@ export function mountAquarium(root, audio = null) {
     const hungry = state.fish.filter(f => f.hunger >= 65).length;
     setText("appetite", !state.fish.length ? "Waiting for life" : hungry ? (hungry === 1 ? "1 hungry" : hungry + " hungry") : "Content");
     setText("quality", water + "%");
-    for (const pool of ["oxygen", "glass", "algae", "nutrients", "detritus"]) setText(pool, Math.round(e[pool]) + "%");
+    for (const pool of ["oxygen", "glass", "algae", "nutrients", "detritus", "microbes", "biofilm"]) setText(pool, Math.round(e[pool]) + "%");
+    setText("season", seasonFor(state,now));
     disable("feed", !canFeed(state));
     disable("clean", !canClean(state));
     disable("ambient", !renderer.ctx);
@@ -105,7 +109,9 @@ export function mountAquarium(root, audio = null) {
       const brood = state.broods.find(b => b.motherId === fish.id);
       setText("inspect-brood", brood ? (brood.kind === "live" ? "Expecting" : "Eggs") + " · " + Math.max(0, Math.ceil((brood.hatchAt - now) / HOUR)) + "h" : "—");
       const genes = normalizeGenes(fish.genes, fish.id);
-      setText("inspect-traits", [TRAITS.pattern[genes.pattern], TRAITS.fins[genes.fins], TRAITS.size[genes.size]].join(" · "));
+      const lifestyle=normalizeLifestyle(fish.lifestyle,fish.id);
+      setText("inspect-traits", [TRAITS.pattern[genes.pattern], TRAITS.fins[genes.fins], TRAITS.size[genes.size],LIFESTYLE.pace[lifestyle.pace],LIFESTYLE.metabolism[lifestyle.metabolism]].join(" · "));
+      setText("inspect-lineage",fish.lineage?.length?fish.lineage.map(id=>state.fish.find(f=>f.id===id)?.name??"#"+id).join(" + "):"Not recorded");
       const input = q("name");
       if (input.dataset.fish !== String(fish.id) || document.activeElement !== input) { input.value = fish.name; input.dataset.fish = String(fish.id); }
     }
@@ -116,6 +122,22 @@ export function mountAquarium(root, audio = null) {
         const li = document.createElement("li"), time = document.createElement("time");
         time.textContent = "D" + dayNumber(state, event.time) + " " + aquariumLight(state, event.time).clock;
         li.append(time, document.createTextNode(event.message)); return li;
+      }));
+    }
+    const naturalistSignature=JSON.stringify(state.journal);
+    if(naturalistSignature!==lastNaturalist){
+      lastNaturalist=naturalistSignature;
+      const j=state.journal, species=Object.entries(j.species), plants=Object.entries(j.plants);
+      const oldest=j.oldest?" · Oldest: "+j.oldest.name+" ("+(j.oldest.hours/24).toFixed(1)+"d)":"";
+      setText("naturalist-summary",species.length+" / "+Object.keys(SPECIES).length+" creature species · "+plants.length+" / "+Object.keys(PLANTS).length+" plants"+oldest);
+      q("discoveries").replaceChildren(...[
+        ...species.map(([key,r])=>SPECIES[key].label+" · First D"+dayNumber(state,r.first)+" · Gen "+r.generation+" · "+r.born+" born · "+r.lost+" lost"+(r.variants.length?" · "+r.variants.join(", "):"")),
+        ...plants.map(([key,r])=>PLANTS[key].label+" · First D"+dayNumber(state,r.first)+" · "+r.seen+" observed")
+      ].map(label=>{const li=document.createElement("li");li.textContent=label;return li;}));
+      q("observations").replaceChildren(...j.history.slice(0,12).map(event=>{
+        const li=document.createElement("li"), time=document.createElement("time");
+        time.textContent="D"+dayNumber(state,event.time)+" "+aquariumLight(state,event.time).clock;
+        li.append(time,document.createTextNode(event.message));return li;
       }));
     }
     setText("totals", "Arrived " + state.stats.added + " · Born " + state.stats.born + " · Lost " + state.stats.lost + " · Sprouted " + state.stats.sprouted);
@@ -134,9 +156,21 @@ export function mountAquarium(root, audio = null) {
     button.setAttribute("aria-pressed", String(paused)); frameTime = 0; redraw = true;
   }
 
+  function wakeAmbient(){
+    ambientInput=performance.now();
+    if(controlsIdle){controlsIdle=false;root.classList.toggle("aquarium-controls-idle",false);}
+  }
   function setAmbient(next) {
     if (!renderer.ctx || ambient === next) return;
-    ambient = next;
+    ambient = next;wakeAmbient();
+    if(ambient&&typeof root.requestFullscreen==="function"){
+      try { Promise.resolve(root.requestFullscreen()).then(()=>{
+        fullscreenOwned=document.fullscreenElement===root;
+        if(fullscreenOwned&&!ambient){fullscreenOwned=false;void Promise.resolve(document.exitFullscreen?.()).catch(()=>{});}
+      }).catch(()=>{}); } catch { /* CSS ambient mode is always available. */ }
+    }else if(!ambient&&document.fullscreenElement===root){
+      fullscreenOwned=false;try{void Promise.resolve(document.exitFullscreen?.()).catch(()=>{});}catch{}
+    }
     root.classList.toggle("aquarium-is-ambient", ambient);
     document.body.classList.toggle("aquarium-ambient-active", ambient);
     const enter = actions("ambient")[0], exit = actions("exit-ambient")[0];
@@ -162,6 +196,9 @@ export function mountAquarium(root, audio = null) {
     if (simTime(state) !== oldTime) dirty = true;
     if (hours) redraw = true;
     motion.sync(state); renderControls();
+    soundActivity*=.72;soundPan*=.82;
+    updateWaterAmbience({water:quality(state),oxygen:state.ecology.oxygen,light:aquariumLight(state,simTime(state)).level,
+      activity:Math.min(1,state.food.length/35+soundActivity),pan:soundPan});
     if (state.events[0] !== old && state.events[0]) notify(state.events[0].message);
     if (!silent && active && hours === 1) {
       if (state.stats.born > births) sound("aquariumHatch");
@@ -174,6 +211,7 @@ export function mountAquarium(root, audio = null) {
     tick();
     const count = feedHabitat(state, x);
     if (count) {
+      soundActivity=.7;soundPan=(x-.5)*1.2;
       changed("Food is sinking. Watch the creatures gather.");
       sound("aquariumFeed", Math.min(1, count / 16));
     } else notify(state.fish.length ? "Let the last feeding settle." : "New life will arrive when the tank is healthy.");
@@ -207,6 +245,7 @@ export function mountAquarium(root, audio = null) {
       case "clean":
         tick();
         if (cleanHabitat(state)) {
+          soundActivity=.95;
           if (!paused) renderer.beginCleanWave(motion.elapsed);
           changed("Debris removed. The water is gradually clearing.");
           sound("aquariumClean");
@@ -223,14 +262,19 @@ export function mountAquarium(root, audio = null) {
     }
   });
   canvas.addEventListener("click", event => {
-    if (ambient) return;
+    if (ambient) {wakeAmbient();return;}
     const id = renderer.hit(event);
     if (id !== null && state.fish.some(f => f.id === id)) {
       selectedFish = id; q("inspect-details").open = true;
       redraw = true; renderControls(); sound("aquariumTap");
     } else dropFood(renderer.coordinates(event).x);
   });
-  root.addEventListener("keydown", event => { if (event.key === "Escape" && ambient) setAmbient(false); });
+  root.addEventListener("keydown", event => {if(ambient)wakeAmbient();if (event.key === "Escape" && ambient) setAmbient(false);});
+  for(const name of ["pointermove","pointerdown","focusin"])root.addEventListener(name,()=>{if(ambient)wakeAmbient();});
+  document.addEventListener("fullscreenchange",()=>{
+    if(document.fullscreenElement===root)fullscreenOwned=true;
+    else if(fullscreenOwned){fullscreenOwned=false;if(ambient)setAmbient(false);}
+  });
   q("fish-list").addEventListener("change", () => { selectedFish = Number(q("fish-list").value); renderControls(); redraw = true; });
   q("rename-form").addEventListener("submit", event => {
     event.preventDefault();
@@ -241,6 +285,8 @@ export function mountAquarium(root, audio = null) {
   function frame(now) {
     if (stopped) return;
     if (!document.hidden) {
+      const idle=ambient&&now-ambientInput>3500;
+      if(idle!==controlsIdle){controlsIdle=idle;root.classList.toggle("aquarium-controls-idle",idle);}
       if (renderer.resize()) redraw = true;
       const baseInterval = renderer.width < 600 ? 50 : 33;
       // Motion and care continue on their own cadence; expensive paint is

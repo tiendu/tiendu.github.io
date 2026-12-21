@@ -66,7 +66,7 @@ function mockController() {
   Object.assign(canvas, { clientWidth: 374, clientHeight: 388, getContext: () => ctx,
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 374, height: 388 }) });
   doc = { activeElement: null, body: new MockNode("body"), createElement: tag => new MockNode(tag),
-    createTextNode: text => ({ textContent: text }), addEventListener() {} };
+    createTextNode: text => ({ textContent: text }), listeners:{}, addEventListener(name,handler){(this.listeners[name]??=[]).push(handler);}, emit(name){for(const fn of this.listeners[name]??[])fn();} };
   const now = Date.now();
   const legacy = createAquarium(now, 7);
   legacy.version = 1;
@@ -93,7 +93,7 @@ test("controller migrates a saved tank, shows genes & ecosystem metrics, toggles
     assert.equal(field("residents").textContent, "9 creatures · 8 plants");
     assert.match(field("algae").textContent, /^\d+%$/);
     assert.match(field("tank-time").textContent, /\d\d:\d\d/);
-    assert.equal(JSON.parse(values.get(STORAGE_KEY)).version, 4);
+    assert.equal(JSON.parse(values.get(STORAGE_KEY)).version, 5);
     assert.equal(JSON.parse(values.get(STORAGE_KEY)).fish[0].name, "Legacy");
     assert.equal(JSON.parse(values.get(LEGACY_STORAGE_KEY)).version, 1);
     assert.ok(field("inspect-traits").textContent);
@@ -145,4 +145,26 @@ test("aquarium sound cues follow successful care actions without affecting saves
     delete globalThis.window;
     delete globalThis.document;
   }
+});
+
+test("native fullscreen entry and browser exit synchronize ambient, with no extra care controls",async()=>{
+  const originalWindow=globalThis.window,originalDocument=globalThis.document;
+  try{
+    const {root,field,click,doc,frame}=mockController();
+    let requested=0,exited=0;
+    root.requestFullscreen=()=>{requested++;doc.fullscreenElement=root;doc.emit("fullscreenchange");return Promise.resolve();};
+    doc.exitFullscreen=()=>{exited++;doc.fullscreenElement=null;doc.emit("fullscreenchange");return Promise.resolve();};
+    mountAquarium(root);
+    assert.ok(field("naturalist-summary").textContent.includes("17"));
+    assert.ok(field("discoveries").children.length>=5);
+    assert.ok(field("biofilm").textContent.endsWith("%"));
+    click("ambient");await Promise.resolve();
+    assert.equal(requested,1);assert.equal(doc.fullscreenElement,root);
+    frame(performance.now()+5000);assert.ok(root.classList.contains("aquarium-controls-idle"));
+    root.emit("pointermove");assert.ok(!root.classList.contains("aquarium-controls-idle"));
+    doc.fullscreenElement=null;doc.emit("fullscreenchange");
+    assert.ok(!root.classList.contains("aquarium-is-ambient"));
+    click("ambient");await Promise.resolve();click("exit-ambient");
+    assert.equal(exited,1);
+  }finally{globalThis.window=originalWindow;globalThis.document=originalDocument;}
 });

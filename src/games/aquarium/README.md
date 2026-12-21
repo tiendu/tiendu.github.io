@@ -98,7 +98,7 @@ The controller separates motion and paint timing; high-cost frames
 automatically thin minor background/bed marks and reduce paint frequency.
 Fish silhouettes, touch targets, care and simulation clocks remain intact.
 The user-facing v4.0 is a visual/gameplay presentation release, not a new
-storage schema: save schema 4 and the existing storage key are retained.
+storage schema: v4.0 retained save schema 4 and its storage key.
 
 ## Time and persistence
 
@@ -117,9 +117,9 @@ recovery and care cooldowns. `model.mjs`, `ecology.mjs`, `species.mjs`,
 transitions. The browser controller and canvas renderer keep animation separate
 from biological time.
 
-`storage.mjs` writes schema-4 under `aquarium-v4`. Schema 1–3 migrate without
+`storage.mjs` now writes schema 5 under `aquarium-v5`. Schemas 1–4 migrate without
 discarding resident names, layout, IDs, genes or prior events. Old age,
-growth and breeding progress are scaled to the shorter life cycle; old wall
+growth and breeding progress from schemas 1–3 are scaled to the shorter life cycle; old wall
 time is not charged on the first migration. Legacy keys remain available.
 Automatic backup and damaged-save protection are retained, along with JSON
 import/export. Multi-tab synchronization is best-effort, not a transactional
@@ -139,3 +139,45 @@ node --test src/games/aquarium/tests/*.test.mjs
 npm run test:games
 make verify
 ```
+
+## Natural selection (v5.0 / save schema 5)
+
+The primary care loop remains Feed and Clean. There are 17 creature species
+and 11 plant types; chili rasboras, hillstream loaches, dwarf crayfish,
+ramshorn snails and marimo can arrive independently as the habitat matures.
+They have their own original shaded printable-ASCII anatomy. Hillstream
+loaches prefer oxygenated tanks with hardscape; ramshorn snails need natural
+food, crayfish shelter and better water. No purchase or placement menu.
+
+Microbial biomass grows with oxygen, detritus and available surfaces.
+It modifies mineralization, with a modest oxygen cost. Biofilm grows from
+the dissolved nutrient pool and returns organic material through decay.
+Grazers consume a finite amount of biofilm as well as the existing algae,
+detritus or suspended nutrient pools. Cleaning removes some film but leaves
+most living microbes. Visible grazing marks and substrate patches are
+presentation only. Plants compete for nutrients and light; the habitat's
+carrying capacity falls slightly in poor conditions. Ramshorn reproduction
+does not depend on a male/female pairing; it requires two compatible mature
+healthy snails, room and food. Species-specific caps guard against crowding.
+
+Inherited pace, metabolism and temperament supplement the existing cosmetic
+genes. Mutations remain possible. Descendants remember their parent IDs;
+the collapsed journal retains species/plant observations, first-seen dates,
+births, deaths, highest generation, rare morphs, the oldest recorded resident,
+and the 64 latest notable observations. Legacy saves cannot reconstruct past
+unrecorded events: the journal starts with the residents present at migration.
+Seasonal colors change every four tank days. Lily blossoms, oxygen stress,
+algae blooms, mature biofilm, large hatchings, snail colonies and recovering
+habitats reflect actual simulated conditions rather than random rewards.
+
+Subtle seeded distant silhouettes sit behind the existing three-depth
+aquascape. Sound is still optional; a single procedural looping water source
+changes timbre and level with water quality, oxygen, time and feeding activity,
+with stereo panning where supported. Ambient mode requests native fullscreen
+where available and always offers the CSS fallback; sound and exit controls
+fade after inactivity and return on movement, tap or keyboard focus.
+
+The simulated clock has not changed (10 active minutes per day, 20× slower
+away, at most one day of catch-up). Schema 5 reads schemas 1–4, preserves
+the v4 localStorage keys and backups, and writes only the new v5 keys.
+All new presentation effects are independent of the ecological clock.
