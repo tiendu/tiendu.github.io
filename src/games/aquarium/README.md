@@ -39,6 +39,25 @@ without animation. No save-format change or additional controls. Residents
 can die from age, hunger or poor water. A viable empty tank schedules fresh
 arrivals after a short recovery interval rather than requiring a restart.
 
+## Character artwork
+
+All 13 species have original anatomical cross-sections, fin membranes,
+and markings. Three growth stages change body size and tail proportions,
+plus a tiny newborn form. A cached, deterministic 2.5D ASCII sculptor
+samples elliptical body surfaces, directional light, translucent fin rays,
+shell ribs/spirals, and species-specific color patterns. A printable ASCII
+density ramp (`.,:;-+=*#%@`) and quantized material colors create apparent
+volume, without images, Unicode blocks, or pixel rectangles. Fine glyphs
+are approximately 2.3–2.7× denser horizontally and slightly tighter vertically
+than the scenery grid. A 4.8 CSS pixel minimum, a larger floor at low device
+pixel ratios, heavier strokes, and night lighting preserve the character art.
+Size, fin, and pattern genes alter the surface; tails, antennae, loach
+undulation, and clam valves animate, and turning foreshortens swimmers.
+Both layers share a single canvas and coordinate system. Creature selection,
+school spacing, separation, foreground foliage and glass algae use the
+displayed geometry. The geometry cache is bounded. No new dependencies,
+controls, biological rules, timing, or save-schema changes.
+
 ## Time and persistence
 
 While the tab is visible, one aquarium day takes ten real minutes. Typical

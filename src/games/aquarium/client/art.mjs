@@ -1,4 +1,5 @@
-import { SPECIES, stageOf } from "../species.mjs";
+import { SPECIES, stageOf, isFry } from "../species.mjs";
+import { sculptFish, VOLUME_MATERIALS, VOLUME_LEVELS } from "./fish-sprites.mjs";
 import { normalizeGenes } from "../genetics.mjs";
 
 export function artHash(n) {
@@ -28,86 +29,60 @@ export function mixColor(a, b, amount) {
   return "#" + [1, 3, 5].map(i => mix(i).toString(16).padStart(2, "0")).join("");
 }
 
-export function fishArt(fish, motion) {
-  const stage = stageOf(fish);
-  const genes = normalizeGenes(fish.genes, fish.id);
-  const phase = Math.sin(motion.tail ?? motion.phase ?? fish.id);
-  const turn = motion.turn || 0;
-  const species = fish.species;
-  let lines = SPECIES[species].sprites[stage].slice();
-  const eyeRow = lines.findIndex(line => line.includes("o") || line.includes("@"));
-  const center = Math.max(0, eyeRow);
-  const extra = stage === 0 ? 0 : genes.size - 1;
-
-  if (["guppy", "betta", "endler"].includes(species) && stage > 0) {
-    // Independent body and fin geometry, with three tail-articulation poses.
-    const betta = species === "betta", endler = species === "endler";
-    const finWidth = Math.max(1, (betta ? 3 : endler ? 1 : 2) + genes.fins + (stage === 2 ? 1 : 0));
-    const bodyWidth = Math.max(1, (stage === 2 ? 2 : 1) + extra);
-    const tail = phase > 0.45 ? ")" : phase < -0.45 ? "}" : ">";
-    const middleFin = betta ? ")" : endler ? ">" : "}";
-    const mid = tail + middleFin.repeat(Math.max(0, finWidth - 1)) + "<" + (endler ? "#" : "=").repeat(bodyWidth) + "o>";
-    const upper = phase > 0.35 ? "/".repeat(finWidth) : "\\".repeat(finWidth);
-    const lower = phase < -0.35 ? "\\".repeat(finWidth) : "/".repeat(finWidth);
-    lines = [upper + (betta ? " /--" : " /"), mid, lower + (betta ? " \\__" : " \\")];
-    if (betta && stage === 2 && genes.fins >= 1) {
-      // Betta's elongated dorsal/anal fins and flowing tail, unlike the
-      // triangular fan of guppies and the tiny fork of Endlers.
-      lines.unshift(" " + "~".repeat(Math.max(1, finWidth - 1)) + "  /");
-      lines.push(" " + "~".repeat(Math.max(1, finWidth - 1)) + "  ~");
-    }
-  } else {
-    const row = lines[center];
-    if (stage > 0 && extra > 0) {
-      lines[center] = row.replace(/([o@])/, (_, eye) => (species === "angelfish" ? "#" : species === "shrimp" ? "(" : species === "cory" || species === "snail" ? ":" : "=") + eye);
-    } else if (stage > 0 && extra < 0) {
-      lines[center] = row.replace(/([=#:(])\1(?=[o@])/, "$1");
-    }
-    if (species === "neon") {
-      if (phase > 0.45) lines[center] = lines[center].replace(/^></, "}<");
-      if (stage > 0) {
-        lines.push("  " + "-".repeat(Math.max(1, lines[center].length - 3)));
-        if (genes.fins === 2 && stage === 2) lines.unshift("  /");
-      }
-    } else if (species === "angelfish" || species === "cory") {
-      if (stage === 2 && genes.fins === 0 && lines.length > 3) { lines.shift(); lines.pop(); }
-      if (stage === 2 && genes.fins === 2) { lines.unshift("   /"); if (species === "angelfish") lines.push("   \\"); }
-      if (phase > 0.45 && lines.length > 1) {
-        lines[0] = lines[0].replace("/", "|");
-        lines[lines.length - 1] = lines[lines.length - 1].replace("\\", "|");
-      }
-    } else if (species === "oto" && stage > 0) {
-      lines = ["  /\\", (phase > 0.4 ? "}<" : "><") + ":".repeat(Math.max(1, 2 + extra)) + "o_", "   -"];
-    } else if (species === "shrimp" || species === "amano") {
-      if (phase > 0.2) lines[center] = lines[center].replace(/^~/, "-");
-      if (lines.length > 1 && phase < 0) lines[lines.length - 1] = species === "amano" ? "  ,','," : genes.fins === 2 ? "  ''' " : "  '' ";
-    } else if (species === "kuhli" && stage > 0) {
-      const length = stage === 2 ? 9 + extra : 6;
-      const rows = Array.from({ length: 3 }, () => Array(length + 2).fill(" "));
-      for (let x = 0; x < length; x++) {
-        const wave = Math.sin(x * 0.85 + (motion.tail ?? fish.id));
-        const y = 1 + Math.round(wave * 0.75 * Math.min(1, (length - x - 1) / 2));
-        rows[y][x] = x === 0 ? "~" : x % 2 ? ":" : "~";
-        if (x > 0 && y !== 1 && x % 2 === 0) rows[1][x] = ".";
-      }
-      rows[1][length] = "o"; rows[1][length + 1] = ">";
-      lines = rows.map(row => row.join(""));
-    } else if (species === "gourami" && stage > 0) {
-      const width = stage === 2 ? 4 + extra : 3;
-      lines = ["  /" + "-".repeat(width) + "\\", (phase > 0 ? "}<" : "><") + "#".repeat(width) + "o>", "  \\" + "_".repeat(width) + "/", "    " + (phase > 0 ? "/ |" : "| \\")];
-    } else if (species === "clam" && stage > 0) {
-      lines = phase > 0 ? [" /^^\\", "(_||_)"] : ["  __", "(_||_)"];
-    } else if (species === "snail" && stage > 0 && genes.fins === 2) {
-      lines.unshift("  \\ /");
-    }
+// Geometry is cached by bounded appearance states, independent of resident
+// ID and random simulation state. Limit memory even in long-lived tanks.
+const artCache = new Map();
+const MAX_ART_CACHE = 384;
+export function fishArt(fish, motion = {}, now = null) {
+  const stage = stageOf(fish), genes = normalizeGenes(fish.genes, fish.id);
+  const wave = Math.sin(motion.tail ?? motion.phase ?? fish.id);
+  const pose = wave > 0.35 ? 1 : wave < -0.35 ? -1 : 0;
+  const turning = (motion.turn || 0) > 0.65;
+  const fry = Number.isFinite(now) && isFry(fish, now);
+  const key = [fish.species, stage, genes.size, genes.fins, genes.pattern, pose, turning, fry].join(":");
+  let shape = artCache.get(key);
+  if (!shape) {
+    shape = sculptFish(fish.species, stage, genes, pose, turning, fry);
+    Object.freeze(shape.lines);
+    for (const row of shape.materials) Object.freeze(row);
+    Object.freeze(shape.materials);
+    Object.freeze(shape);
+    if (artCache.size >= MAX_ART_CACHE) artCache.delete(artCache.keys().next().value);
+    artCache.set(key, shape);
   }
+  return { ...shape, pattern: genes.pattern, color: SPECIES[fish.species].colors[fish.color] };
+}
 
-  // During a direction change, narrow the silhouette briefly as the tail
-  // follows the body; the mirror operation handles the new heading.
-  if (turn > 0.65 && species !== "snail" && species !== "clam") {
-    lines = lines.map(line => line.length > 3 ? line.slice(1) : line);
-  }
-  return { lines, pattern: genes.pattern, color: SPECIES[species].colors[fish.color] };
+const ACCENTS = {
+  neon: "#fa686d", endler: "#ffac45", gourami: "#f1aa64",
+  guppy: "#efc77e", betta: "#ca9ce8", cory: "#e3c49a",
+  shrimp: "#ffa69b", amano: "#d6e0c1", kuhli: "#e5ae68",
+};
+const STRIPES = { neon: "#69fbff", gourami: "#70cddd", endler: "#7be5b2" };
+
+// Quantized normals give each material a restrained palette of nine
+// luminance levels. Compute only the colors actually used by this sprite.
+export function fishColors(fish, base) {
+  const accent = fish.rare ? mixColor(base, "#f7e6c5", .48) : ACCENTS[fish.species] ?? mixColor(base, "#ece0b9", .42);
+  const colors = {
+    body: base, back: mixColor(base,"#305260",.30), belly: mixColor(base,"#e7e5d4",.61),
+    fin: mixColor(base,"#9ab8bf",.22), tail: mixColor(base,accent,.32), accent,
+    stripe: fish.rare ? mixColor(base,"#fff0c9",.35) : STRIPES[fish.species] ?? mixColor(base,"#9adad0",.45),
+    shadow: mixColor(base,"#23303b",.63), ray: mixColor(base,"#dfd9bc",.34),
+    shell: mixColor(base,"#e2cfa5",.20), eye: "#f8ebd6", mouth: "#597277",
+  };
+  const palette = [];
+  return materialCode => {
+    if (palette[materialCode]) return palette[materialCode];
+    const material=VOLUME_MATERIALS[Math.floor(materialCode / VOLUME_LEVELS)] ?? "body";
+    const light=(materialCode % VOLUME_LEVELS)/(VOLUME_LEVELS-1);
+    if(material==="eye") return palette[materialCode]=colors.eye;
+    const shaded=mixColor("#20313b",colors[material],.40+.60*light);
+    return palette[materialCode]=mixColor(shaded,"#fff4db",Math.max(0,light-.65)*.64);
+  };
+}
+export function fishGlyphColor(fish, art, base, glyph, x, y) {
+  return fishColors(fish,base)(art.materials[y]?.[x] ?? 0);
 }
 
 export function rockArt(seed) {

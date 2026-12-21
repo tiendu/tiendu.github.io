@@ -245,7 +245,7 @@ export function mountAquarium(root, audio = null) {
       const interval = renderer.width < 600 ? 50 : 33;
       if (redraw || (!paused && now - renderedAt >= interval)) {
         const dt = frameTime ? Math.min(0.1, (now - frameTime) / 1000) : 0;
-        motion.setGrid(renderer.cols, renderer.rows);
+        motion.setGrid(renderer.cols, renderer.rows, renderer.detailCols, renderer.detailRows);
         if (!paused && renderer.ctx && motion.step(state, dt, simTime(state))) dirty = true;
         motion.sync(state);
         renderer.draw(state, motion, !ambient && q("inspect-details").open ? selectedFish : null, false, simTime(state));

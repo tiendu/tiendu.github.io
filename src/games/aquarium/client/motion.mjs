@@ -3,7 +3,7 @@ import { clamp, wantsFood, eatFood, decayFood } from "../model.mjs";
 import { aquariumLight } from "../daylight.mjs";
 import { sizeFactor } from "../genetics.mjs";
 import { currentAt } from "./flow.mjs";
-import { artHash, substrateAt, sedimentMarks, algaeDeposit } from "./art.mjs";
+import { artHash, fishArt, substrateAt, sedimentMarks, algaeDeposit } from "./art.mjs";
 
 export const MAX_VISIBLE_WASTE = 48;
 const wasteDelay = id => 3 + artHash(id * 19) * 9;
@@ -24,11 +24,16 @@ export class TankMotion {
     this.elapsed = 0;
     this.cols = 100;
     this.rows = 28;
+    this.detailCols = 270;
+    this.detailRows = 85;
     this.light = { level: 1, phase: "Day" };
   }
 
-  setGrid(cols, rows) {
-    if (cols > 0 && rows > 0) { this.cols = cols; this.rows = rows; }
+  setGrid(cols, rows, detailCols = Math.floor(cols * 2.7), detailRows = Math.floor(rows * 3.05)) {
+    if (cols > 0 && rows > 0 && detailCols > 0 && detailRows > 0) {
+      this.cols = cols; this.rows = rows;
+      this.detailCols = detailCols; this.detailRows = detailRows;
+    }
   }
 
   sync(state) {
@@ -197,7 +202,9 @@ export class TankMotion {
       const speed = SPECIES[species].speed * (resting ? 0.23 : 0.72);
       // A shared cruising center leads the shoal. Formation slots are stable
       // for an individual, and turn together on either end of the aquarium.
-      const slotWidth = Math.max(0.068, 6.7 / this.cols);
+      const footprints = members.map(f => fishArt(f, { tail: 0, turn: 0 }));
+      const slotWidth = Math.max(0.068, ...footprints.map(art => (art.width + 2) / this.detailCols));
+      const slotHeight = Math.max(0.065, ...footprints.map(art => (art.height + 1) / this.detailRows));
       const columns = Math.min(5, Math.max(2, Math.floor(0.62 / slotWidth)), Math.ceil(Math.sqrt(members.length * 1.6)));
       const rows = Math.ceil(members.length / columns);
       const halfWidth = (columns - 1) * slotWidth / 2;
@@ -212,7 +219,7 @@ export class TankMotion {
         const col = index % columns;
         const row = Math.floor(index / columns);
         const xOffset = (col - (columns - 1) / 2) * slotWidth * school.dir;
-        const yOffset = (row - (rows - 1) / 2) * 0.065 + (col % 2 ? 0.024 : -0.024);
+        const yOffset = (row - (rows - 1) / 2) * slotHeight + (col % 2 ? 0.024 : -0.024);
         result.set(f.id, { x: clamp(school.x + xOffset, 0.07, 0.93),
           y: clamp(school.y + yOffset, 0.16, 0.84), dir: school.dir, speed });
       });
@@ -245,8 +252,8 @@ export class TankMotion {
     // Read a snapshot so separation is independent of fish iteration order.
     const previous = new Map(state.fish.map(f => {
       const p = this.fish.get(f.id);
-      const lines = SPECIES[f.species].sprites[stageOf(f)];
-      return [f.id, { x: p.x, y: p.y, w: (Math.max(...lines.map(line => line.length)) + 2) / this.cols, h: lines.length / this.rows }];
+      const art = fishArt(f, p, now);
+      return [f.id, { x: p.x, y: p.y, w: (art.width + 2) / this.detailCols, h: art.height / this.detailRows }];
     }));
     const shelters = [
       ...state.plants.filter(p => PLANTS[p.species].layer === "bottom" && p.growth > 0.35).map(p => ({ x: p.x, y: 0.78 - p.growth * 0.16 })),

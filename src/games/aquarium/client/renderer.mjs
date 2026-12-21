@@ -1,7 +1,7 @@
-import { PLANTS, DECOR, SPECIES, HOUR, isFry } from "../species.mjs";
+import { PLANTS, DECOR, SPECIES, HOUR } from "../species.mjs";
 import { clamp, quality } from "../model.mjs";
 import { aquariumLight } from "../daylight.mjs";
-import { fishArt, rockArt, woodArt, caveArt, substrateAt, sedimentMarks, algaeDeposit, mixColor, monochromeColor } from "./art.mjs";
+import { fishArt, fishColors, rockArt, woodArt, caveArt, substrateAt, sedimentMarks, algaeDeposit, mixColor, monochromeColor } from "./art.mjs";
 
 import { currentAt } from "./flow.mjs";
 
@@ -10,7 +10,6 @@ const SAND = ".,:;_";
 const DIM_LEAF = "#385941";
 const DARK_LEAF = "#294735";
 const WATER_FOAM = "#43635d";
-const EYE = "#f5ead9";
 const WASTE_BROWN = "#d39a68";
 const WASTE_DARK = "#a47652";
 
@@ -54,6 +53,28 @@ export class AsciiTank {
     this.left = (width - this.cols * this.cellW) / 2;
     this.top = (height - this.rows * this.cellH) / 2;
     this.cells = new Array(this.cols * this.rows);
+    // Fine glyphs share exactly the same physical tank as the coarse scenery.
+    // Fine rows are slightly tighter, preserving smooth curved surfaces.
+    // A mobile font floor keeps single characters distinguishable.
+    this.detailFontSize = Math.max(4.8, 5.7 / dpr, this.fontSize / 2.7);
+    const density = this.fontSize / this.detailFontSize;
+    this.detailCols = Math.max(1, Math.floor(this.cols * density));
+    this.detailRows = Math.max(1, Math.floor(this.rows * density * 1.13));
+    this.detailScaleX = this.detailCols / this.cols;
+    this.detailScaleY = this.detailRows / this.rows;
+    this.detailCellW = this.cols * this.cellW / this.detailCols;
+    this.detailCellH = this.rows * this.cellH / this.detailRows;
+    this.detailCells = new Array(this.detailCols * this.detailRows);
+    this.detailCoverage = new Uint8Array(this.cells.length);
+    this.protectedCoarse = new Uint8Array(this.cells.length);
+    this.detailToCoarse = new Int32Array(this.detailCells.length);
+    this.coarseDetails = Array.from({ length: this.cells.length }, () => []);
+    for (let dy = 0; dy < this.detailRows; dy++) for (let dx = 0; dx < this.detailCols; dx++) {
+      const index = dy * this.detailCols + dx;
+      const coarse = Math.floor((dy + 0.5) / this.detailScaleY) * this.cols + Math.floor((dx + 0.5) / this.detailScaleX);
+      this.detailToCoarse[index] = coarse;
+      this.coarseDetails[coarse].push(index);
+    }
     return true;
   }
 
@@ -61,29 +82,49 @@ export class AsciiTank {
     x = Math.round(x); y = Math.round(y);
     if (y < 0 || y >= this.rows) return;
     for (const char of text) {
-      if (char !== " " && x >= 0 && x < this.cols) this.cells[y * this.cols + x] = { char, color };
+      if (char !== " " && x >= 0 && x < this.cols) {
+        const index = y * this.cols + x;
+        if (!this.respectFish || !this.protectedCoarse[index]) {
+          if (this.detailCoverage[index]) {
+            for (const fine of this.coarseDetails[index]) this.detailCells[fine] = undefined;
+            this.detailCoverage[index] = 0;
+            this.protectedCoarse[index] = 0;
+          }
+          this.cells[index] = { char, color };
+        }
+      }
       x++;
     }
   }
 
-  sprite(x, y, lines, color, flip = false, fish = null) {
+  sprite(x, y, lines, color, flip = false) {
     const width = Math.max(...lines.map(line => line.length));
     for (let i = 0; i < lines.length; i++) {
-      let line = lines[i].padEnd(width, " ");
-      if (flip) line = mirrorLine(line);
-      for (let j = 0; j < line.length; j++) {
-        const c = line[j];
-        if (c === " ") continue;
-        let tint = color;
-        if (fish) {
-          const body = /[=#:()@]/.test(c);
-          if (c === "o") tint = EYE;
-          else if (fish.species === "neon" && c === "-") tint = "#e57d74";
-          else if (body && fish.pattern === 1 && j % 2 === 0) tint = mixColor(color, "#e4dec0", 0.40);
-          else if (body && fish.pattern === 2 && (i + j * 3) % 4 === 0) tint = mixColor(color, "#536969", 0.65);
-          else if (c === "#" || c === "@") tint = mixColor(color, "#e4dbc7", 0.25);
-        }
-        this.put(x + j, y + i, c, tint);
+      const line = lines[i].padEnd(width, " ");
+      this.put(x, y + i, flip ? mirrorLine(line) : line, color);
+    }
+  }
+
+  putDetail(x, y, char, color, protect = false) {
+    if (char === " " || x < 0 || x >= this.detailCols || y < 0 || y >= this.detailRows) return;
+    const index = y * this.detailCols + x;
+    const coarse = this.detailToCoarse[index];
+    this.cells[coarse] = undefined;
+    if (!this.detailCells[index]) this.detailCoverage[coarse]++;
+    this.detailCells[index] = { char, color };
+    if (protect) this.protectedCoarse[coarse] = 1;
+  }
+
+  detailSprite(x, y, art, color, flip, fish, protect) {
+    const palette = fishColors(fish, color);
+    for (let i = 0; i < art.height; i++) {
+      const line = art.lines[i].padEnd(art.width, " ");
+      const display = flip ? mirrorLine(line) : line;
+      for (let j = 0; j < display.length; j++) {
+        if (display[j] === " ") continue;
+        const sourceX = flip ? art.width - j - 1 : j;
+        this.putDetail(x + j, y + i, display[j],
+          palette(art.materials[i][sourceX]), protect);
       }
     }
   }
@@ -197,6 +238,10 @@ export class AsciiTank {
     this.resize();
     if (!this.ctx || !this.cols || !this.rows) return;
     this.cells.fill(undefined);
+    this.detailCells.fill(undefined);
+    this.detailCoverage.fill(0);
+    this.protectedCoarse.fill(0);
+    this.respectFish = false;
     this.hits = [];
     const t = motion.elapsed;
     const water = quality(state);
@@ -297,7 +342,11 @@ export class AsciiTank {
       const bottom = this.ground(x) - 1, start = clamp(Math.round((body.y ?? 0.6) * this.rows), 2, bottom);
       const y = Math.round(start + (bottom - start) * clamp((now - body.deathAt) / HOUR));
       const color = mixColor("#333e36", "#a39c85", Math.min(1, body.mass / (3 + SPECIES[body.species].load * 2)));
-      this.sprite(x - 2, y, [body.mass > 1.7 ? "><-x>" : "..:"], color, body.dir < 0);
+      const line = body.mass > 1.7 ? "><==x>" : "..:";
+      const display = body.dir < 0 ? mirrorLine(line) : line;
+      const dx = Math.round(x * this.detailScaleX - line.length / 2);
+      const dy = Math.round(y * this.detailScaleY);
+      for (let j = 0; j < display.length; j++) this.putDetail(dx + j, dy, display[j], color);
     }
     for (const brood of state.broods) {
       if (brood.kind !== "eggs") continue;
@@ -305,52 +354,61 @@ export class AsciiTank {
       this.put(x - 1, y, "ooo".slice(0, brood.count + 1), "#d3c58e");
     }
     const occupied = [];
+    const sx = this.detailScaleX, sy = this.detailScaleY;
     const ordered = [...state.fish].sort((a, b) => (a.id === selectedId) - (b.id === selectedId) || (motion.fish.get(a.id)?.z ?? 0.5) - (motion.fish.get(b.id)?.z ?? 0.5));
+    const top = Math.ceil(2 * sy);
+    const bottomAt = (x, w) => Math.floor(Math.min(this.ground(x / sx), this.ground((x + w / 2) / sx), this.ground((x + w - 1) / sx)) * sy);
     const fitSprite = (x, y, w, h) => {
-      const fits = (px, py) => !occupied.some(r => px < r.x + r.w + 1 && px + w + 1 > r.x && py < r.y + r.h && py + h > r.y);
+      const overlap = (px, py) => occupied.reduce((sum, r) => sum +
+        Math.max(0, Math.min(px + w + 1, r.x + r.w + 1) - Math.max(px, r.x)) *
+        Math.max(0, Math.min(py + h, r.y + r.h) - Math.max(py, r.y)), 0);
       const bounded = (dx, dy) => {
-        const px = clamp(x + dx, 0, Math.max(0, this.cols - w));
-        return { x: px, y: clamp(y + dy, 2, Math.max(2, this.ground(px + w / 2) - h)) };
+        const px = clamp(x + dx, 0, Math.max(0, this.detailCols - w));
+        return { x: px, y: clamp(y + dy, top, Math.max(top, bottomAt(px, w) - h)) };
       };
-      for (let distance = 0; distance <= 4; distance++) {
-        for (const [dx, dy] of distance === 0 ? [[0, 0]] : [[0, -distance], [0, distance], [-distance, 0], [distance, 0], [-distance, -distance], [distance, -distance]]) {
-          const p = bounded(dx, dy);
-          if (fits(p.x, p.y)) return p;
+      let best = bounded(0, 0), score = overlap(best.x, best.y);
+      if (score === 0) return best;
+      for (let d = 1; d <= Math.ceil(4 * Math.max(sx, sy)); d++) {
+        for (const [dx, dy] of [[0, -d], [0, d], [-d, 0], [d, 0], [-d, -d], [d, -d], [-d, d], [d, d]]) {
+          const p = bounded(dx, dy), next = overlap(p.x, p.y);
+          if (next === 0) return p;
+          if (next < score) { best = p; score = next; }
         }
       }
-      return bounded(0, 0);
+      return best;
     };
     for (const f of ordered) {
       const pos = motion.fish.get(f.id);
       if (!pos) continue;
-      const art = fishArt(f, pos);
-      const lines = isFry(f, now) ? ["~o"] : art.lines;
-      const width = Math.max(...lines.map(line => line.length));
-      const baseX = clamp(Math.round(pos.x * (this.cols - 1) - width / 2), 0, Math.max(0, this.cols - width));
-      const baseY = clamp(Math.round(pos.y * (this.rows - 1) - lines.length / 2), 2, Math.max(2, this.ground(baseX + width / 2) - lines.length));
-      const { x, y } = fitSprite(baseX, baseY, width, lines.length);
-      occupied.push({ x, y, w: width, h: lines.length });
+      const art = fishArt(f, pos, now);
+      const { width, height } = art;
+      const baseX = Math.round(pos.x * (this.detailCols - 1) - width / 2);
+      const baseY = Math.round(pos.y * (this.detailRows - 1) - height / 2);
+      const { x, y } = fitSprite(baseX, baseY, width, height);
+      occupied.push({ x, y, w: width, h: height });
       const baseColor = f.rare === "golden" ? "#e3c576" : f.rare === "albino" ? "#e4d5c5" : art.color;
       const faded = mixColor(baseColor, "#777e6b", Math.round((100 - f.health) / 10) * 0.085);
       const color = mixColor(faded, "#305758", Math.round((1 - (pos.z ?? 0.5)) * 5) * 0.06 + haze * 0.22);
+      const protect = f.id === selectedId || (pos.z ?? 0.5) >= 0.58;
       if (f.id === selectedId) {
-        this.put(x - 1, y + Math.floor(lines.length / 2), "[", "#f9d6a3");
-        this.put(x + width, y + Math.floor(lines.length / 2), "]", "#f9d6a3");
+        this.putDetail(x - 1, y + Math.floor(height / 2), "[", "#f9d6a3", true);
+        this.putDetail(x + width, y + Math.floor(height / 2), "]", "#f9d6a3", true);
       }
-      this.sprite(x, y, lines, color, pos.dir < 0, { species: f.species, pattern: art.pattern });
-      if (state.broods.some(b => b.kind === "carried" && b.motherId === f.id)) this.put(x + Math.floor(width / 2), y + lines.length, "oo", "#d3c58e");
-      this.hits.push({ id: f.id, x: x - 1, y: y - 1, w: width + 2, h: lines.length + 2 });
+      this.detailSprite(x, y, art, color, pos.dir < 0, f, protect);
+      if (state.broods.some(b => b.kind === "carried" && b.motherId === f.id)) {
+        const bx = x + Math.floor(width / 2);
+        if (y + height < bottomAt(x, width)) for (let j = 0; j < 2; j++) this.putDetail(bx + j, y + height, "o", "#d3c58e", protect);
+      }
+      // Touch targets remain in the original coordinate system, with padding.
+      const hx = Math.max(-1, x / sx - 0.75), hy = Math.max(0, y / sy - 0.75);
+      this.hits.push({ id: f.id, x: hx, y: hy,
+        w: Math.min(this.cols + 1, (x + width) / sx + 0.75) - hx,
+        h: Math.min(this.rows, (y + height) / sy + 0.75) - hy });
     }
 
-    // Near foliage masks distant swimmers, but never selected/near sprites.
-    const nearCells = new Map();
-    for (const hit of this.hits) {
-      if (hit.id !== selectedId && (motion.fish.get(hit.id)?.z ?? 0.5) < 0.58) continue;
-      for (let y = Math.max(0, hit.y); y < Math.min(this.rows, hit.y + hit.h); y++)
-        for (let x = Math.max(0, hit.x); x < Math.min(this.cols, hit.x + hit.w); x++) nearCells.set(y * this.cols + x, this.cells[y * this.cols + x]);
-    }
+    // Coarse foreground glyphs mask distant detail cells, never near fish.
+    this.respectFish = true;
     for (const plant of state.plants) if (plant.seed >= 0.78 && PLANTS[plant.species].layer === "bottom") this.plant(plant, t);
-    for (const [index, cell] of nearCells) if (cell) this.cells[index] = cell;
 
     // A stable, patchy ASCII film forms on the glass rather than replacing
     // every glyph. Selected fish and the cleaning wave stay legible.
@@ -362,10 +420,11 @@ export class AsciiTank {
         const density = (glass - 9) / 100 * (0.12 + edge * 0.22 + Math.max(0, patch) * 0.28);
         if (hash(x * 73 + y * 251) >= density) continue;
         const index = y * this.cols + x;
-        if (this.cells[index] && (nearCells.has(index) || glass < 55)) continue;
+        if ((this.cells[index] || this.detailCoverage[index]) && (this.protectedCoarse[index] || glass < 55)) continue;
         this.put(x, y, glass > 62 && patch > 0.5 ? ";" : ".", mixColor("#34492b", "#6b8540", glass / 130));
       }
     }
+    this.respectFish = false;
     if (Number.isFinite(this.cleanStarted)) {
       const progress = (t - this.cleanStarted) / 1.15;
       if (progress >= 0 && progress < 1) {
@@ -374,22 +433,27 @@ export class AsciiTank {
       }
     }
 
-    ctx.font = this.fontSize + "px " + this.fontFamily;
     ctx.textBaseline = "middle";
-    // Group glyphs by color to avoid changing context state for each glyph.
-    const groups = new Map();
-    for (let index = 0; index < this.cells.length; index++) {
-      const cell = this.cells[index];
-      if (!cell) continue;
-      if (!groups.has(cell.color)) groups.set(cell.color, []);
-      groups.get(cell.color).push([index, cell.char]);
-    }
-    for (const [color, items] of groups) {
-      ctx.fillStyle = tint(mixColor("#152032", color, 0.52 + illumination * 0.48));
-      for (const [index, char] of items) {
-        ctx.fillText(char, this.left + index % this.cols * this.cellW, this.top + (Math.floor(index / this.cols) + 0.5) * this.cellH);
+    const paint = (cells, cols, cellW, cellH, font, brightness, weight = 400) => {
+      ctx.font = weight + " " + font + "px " + this.fontFamily;
+      ctx.textAlign = "center";
+      const groups = new Map();
+      for (let index = 0; index < cells.length; index++) {
+        const cell = cells[index];
+        if (!cell) continue;
+        if (!groups.has(cell.color)) groups.set(cell.color, []);
+        groups.get(cell.color).push([index, cell.char]);
       }
-    }
+      for (const [color, items] of groups) {
+        ctx.fillStyle = tint(mixColor("#152032", color, brightness));
+        for (const [index, char] of items) {
+          ctx.fillText(char, this.left + (index % cols + 0.5) * cellW, this.top + (Math.floor(index / cols) + 0.5) * cellH);
+        }
+      }
+    };
+    paint(this.cells, this.cols, this.cellW, this.cellH, this.fontSize, 0.52 + illumination * 0.48);
+    // Fish retain readable highlights at night without brightening the scenery.
+    paint(this.detailCells, this.detailCols, this.detailCellW, this.detailCellH, this.detailFontSize, 0.90 + illumination * 0.10, 600);
   }
 
   coordinates(event) {

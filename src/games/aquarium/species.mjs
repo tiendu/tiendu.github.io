@@ -8,109 +8,67 @@ export const SPECIES = Object.freeze({
     label: "Guppy", layer: "mid", matureDays: 2, lifespanDays: 16,
     speed: 0.112, load: 0.8, breedDays: 2.5, brood: 2, reproduction: "live", hatchHours: 6,
     colors: ["#e4bc73", "#e4797d", "#8fc7cb", "#bca1e5", "#92cb97"],
-    sprites: [
-      ["}/o>"],
-      ["\\  ", "}>o>", "/  "],
-      ["\\     ", "}>==o>", "/     "],
-    ],
   },
   neon: {
     label: "Neon tetra", layer: "mid", matureDays: 2.4, lifespanDays: 21,
     speed: 0.15, load: 0.55, breedDays: 3.2, brood: 2, reproduction: "eggs", hatchHours: 5, school: true,
     colors: ["#57d9eb", "#7cc4ff", "#83efca"],
-    sprites: [
-      ["><o>"],
-      ["><=o>"],
-      ["><==o>"],
-    ],
   },
   betta: {
     label: "Betta", layer: "upper", matureDays: 3, lifespanDays: 25,
     speed: 0.065, load: 1.6, breedDays: 0, brood: 0,
     colors: ["#df707b", "#a29ae8", "#6098ef", "#ef9f69", "#87c9c6"],
-    sprites: [
-      ["}>o>"],
-      ["\\\   ", "}))=o>", "///   "],
-      ["\\\\    ", "}))==o>", "////   "],
-    ],
   },
   angelfish: {
     label: "Angelfish", layer: "mid", matureDays: 3, lifespanDays: 30,
     speed: 0.075, load: 2.0, breedDays: 4, brood: 1, reproduction: "eggs", hatchHours: 8,
     colors: ["#ddd5b7", "#e3a25b", "#a8b9c9"],
-    sprites: [
-      [" / ", "<o>", " \\ "],
-      ["  /|", "><=o>", "  \\|"],
-      ["   /|", "  /#|", "><##o>", "  \\#|", "   \\|"],
-    ],
   },
   cory: {
     label: "Corydoras", layer: "bottom", matureDays: 2.7, lifespanDays: 24,
     speed: 0.085, load: 0.85, scavenge: 0.065, breedDays: 3.4, brood: 2, reproduction: "eggs", hatchHours: 6,
     colors: ["#c2ab91", "#b3bdbe", "#e1cba3"],
-    sprites: [
-      ["<.o>"],
-      ["  /\\ ", "><:o_"],
-      ["   /\\ ", "><::o_", "   /  "],
-    ],
   },
   shrimp: {
     label: "Cherry shrimp", layer: "bottom", matureDays: 1.7, lifespanDays: 12,
     speed: 0.052, load: 0.25, cleaner: 0.13, graze: 0.45, scavenge: 0.30, breedDays: 2.5, brood: 2, reproduction: "carried", hatchHours: 6,
     colors: ["#ee776e", "#f6b16c", "#e9d77c", "#8ebfe7"],
-    sprites: [
-      ["~o"],
-      ["~(o'"],
-      ["~((o'", "  ,, "],
-    ],
   },
   snail: {
     label: "Nerite snail", layer: "bottom", matureDays: 3, lifespanDays: 28,
     speed: 0.014, load: 0.25, cleaner: 0.15, graze: 0.52, scavenge: 0.20, breedDays: 0, brood: 0,
     colors: ["#d4b27a", "#b5a28a", "#a6bea3"],
-    sprites: [
-      ["@_"],
-      ["(@)_"],
-      [" /@\\ ", "(_@)_"],
-    ],
   },
   kuhli: {
     label: "Kuhli loach", layer: "bottom", matureDays: 3, lifespanDays: 28,
     speed: 0.085, load: 0.7, scavenge: 0.16, breedDays: 0,
     colors: ["#c9a26e", "#d2b38a", "#b98865"],
-    sprites: [["~o>"], ["~:~:o>"], ["~:~:~:~o>"]],
   },
   oto: {
     label: "Otocinclus", layer: "bottom", matureDays: 2.5, lifespanDays: 24,
     speed: 0.066, load: 0.5, cleaner: 0.10, graze: 0.40, scavenge: 0.10, breedDays: 0,
     colors: ["#b8bfa0", "#b5a17e", "#bad1bc"],
-    sprites: [["<o_"], ["><:o_"], ["  /\\", "><::o_", "   -"]],
   },
   endler: {
     label: "Endler", layer: "mid", matureDays: 1.5, lifespanDays: 15,
     speed: 0.13, load: 0.55, school: true, breedDays: 2.2, brood: 2, reproduction: "live", hatchHours: 5,
     colors: ["#f3ab64", "#76d8ac", "#ef8479", "#b5a4ec"],
-    sprites: [["}<o>"], ["}=o>"], ["}/", "}>#o>", "}\\"]],
   },
   gourami: {
     label: "Dwarf gourami", layer: "upper", matureDays: 3, lifespanDays: 27,
     speed: 0.065, load: 1.4, breedDays: 3.5, brood: 2, reproduction: "eggs", hatchHours: 7,
     colors: ["#e79c78", "#80c6da", "#d8a1a9"],
-    sprites: [["<o>"], [" /--", "><#o>", "  \\,"], ["  /---\\", "><##=o>", "  \\__/","    | |"]],
   },
   amano: {
     label: "Amano shrimp", layer: "bottom", matureDays: 2.5, lifespanDays: 22,
     speed: 0.052, load: 0.3, cleaner: 0.14, graze: 0.50, scavenge: 0.35, breedDays: 0,
     colors: ["#9abeb3", "#b7bda5", "#b3c7d2"],
-    sprites: [["~o"], ["~(:o'"], ["~(:((o--", "  ,,,,"]],
   },
   clam: {
     label: "Freshwater clam", layer: "bottom", matureDays: 3, lifespanDays: 30,
     speed: 0, load: 0.15, cleaner: 0.12, filter: 0.18, breedDays: 0,
     colors: ["#b8aa83", "#a9b3a2", "#c3ac9a"],
-    sprites: [["(_)"], [" /\\", "(__)"], [" /^^\\", "(_||_)"]],
   },
-
 });
 
 export const PLANTS = Object.freeze({
