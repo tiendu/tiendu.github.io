@@ -295,7 +295,18 @@ export function sculptFish(species, stage, genes, pose, turning, fry, scale=1) {
     // Supersample the edges so thin fins/antennae taper rather than jump.
     const neighbors=[at(col+.22,row+.25,noise),at(col+.78,row+.25,noise),at(col+.22,row+.75,noise),at(col+.78,row+.75,noise)].filter(Boolean);
     if(!mid&&!neighbors.length)continue;
-    const current=mid||neighbors[0],coverage=(neighbors.length+(mid?1:0))/5;
+    let current=mid||neighbors[0];
+    const coverage=(neighbors.length+(mid?1:0))/5;
+    // At wide camera distances a neon's two bands may occupy less than
+    // one glyph each. Preserve their colors from the supersampled surface
+    // instead of letting the center sample erase the red flank.
+    if(species==="neon"&&baseW<18){
+      const accent=neighbors.find(n=>n.material==="accent");
+      const stripe=neighbors.find(n=>n.material==="stripe");
+      const y=minY+(row+.5)*dy, x=fromX((col+.5)/(baseW*foreshorten));
+      if(accent&&x<.68&&y>.025)current=accent;
+      else if(stripe&&y<=.025&&["body","back","belly","stripe"].includes(current.material))current=stripe;
+    }
     const light=current.light;
     const membrane=current.material==="fin"||current.material==="tail";
     const density=SAT(((membrane?.19:.30)+(membrane?.57:.66)*light)*Math.pow(coverage,.74)+(noise-.5)*.055);

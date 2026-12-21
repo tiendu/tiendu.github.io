@@ -4,6 +4,7 @@ import { aquariumLight } from "../daylight.mjs";
 import { fishArt, fishColors, substrateAt, sedimentMarks, algaeDeposit, biofilmDeposit, mixColor, monochromeColor } from "./art.mjs";
 
 import { plantScenery, decorScenery, gravelScenery, sceneryColors } from "./scenery.mjs";
+import { normalizeView, viewScaleFor } from "./view.mjs";
 import { currentAt } from "./flow.mjs";
 import { sceneryDepth } from "../layout.mjs";
 import { seasonFor } from "../journal.mjs";
@@ -37,6 +38,18 @@ export class AsciiTank {
     this.fishPaletteCache = new Map();
     this.renderCost=0;
     this.sceneDensity=1;
+    this.viewMode="normal";
+    this.normalViewScale=1;
+    this.viewScale=1;
+  }
+
+  setViewMode(mode) {
+    const next=normalizeView(mode);
+    if(next===this.viewMode)return false;
+    this.viewMode=next;
+    this.viewScale=viewScaleFor(this.width,next);
+    this.rootKey=null;
+    return true;
   }
 
   resize() {
@@ -47,6 +60,8 @@ export class AsciiTank {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (this.width === width && this.height === height && this.dpr === dpr) return false;
     this.width = width; this.height = height; this.dpr = dpr;
+    this.normalViewScale=viewScaleFor(width);
+    this.viewScale=viewScaleFor(width,this.viewMode);
     this.canvas.width = Math.round(width * dpr);
     this.canvas.height = Math.round(height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -177,15 +192,34 @@ export class AsciiTank {
 
   plantDepth(plant) {return this.rootAnchor(plant)? .51 : sceneryDepth(plant,PLANTS[plant.species].layer==="surface");}
 
+  // Scale the actual ASCII geometry, not the canvas or world coordinates.
+  // Use the identical hardscape grid for roots and the visible decoration.
+  decorGrid(item) {
+    const scale=clamp(.50+.35*this.viewScale,.68,1.06);
+    const {sx,sy}=this.sceneGrid;
+    return {...this.sceneGrid,sx:sx*scale*(item.species==="wood"?.96:1),
+      sy:sy*scale*(item.species==="cave"?.94:1)};
+  }
+
+  plantGrid(plant,z,floating) {
+    const {sx,sy}=this.sceneGrid,view=clamp(.60+.40*this.viewScale,.78,1.16);
+    const tall=["vallisneria","fern","ludwigia","rotala"].includes(plant.species);
+    const widthScale=floating?view:(z<.30?.76:z>.65?.91:.87)*view;
+    const heightScale=floating?view:tall?(z<.30?1.02:z>.65?.77:.90)*view:
+      (plant.species==="grass"?(z>.65?.68:.82):z<.30?.82:z>.65?.84:.90)*view;
+    return {...this.sceneGrid,sx:sx*widthScale,sy:sy*heightScale,
+      rows:floating?this.detailRows:Math.round(this.detailRows*heightScale)};
+  }
+
   assembleRoots(state) {
     const {sx,sy}=this.sceneGrid;
-    const rootKey=[this.detailCols,this.detailRows,this.terrainSeed,...state.decor.map(d=>[d.id,d.species,d.x,d.seed].join(":")),"|",...state.plants.map(p=>[p.id,p.species,p.x].join(":"))].join(";");
+    const rootKey=[this.detailCols,this.detailRows,this.terrainSeed,this.viewScale,...state.decor.map(d=>[d.id,d.species,d.x,d.seed].join(":")),"|",...state.plants.map(p=>[p.id,p.species,p.x].join(":"))].join(";");
     if(this.rootKey===rootKey)return;
     this.rootKey=rootKey;
     const beds=state.decor.map(d=>{
       const x=Math.round(d.x*(this.detailCols-1)),base=Math.floor(this.ground(x/sx)*sy);
       const tops=new Map();
-      for(const m of decorScenery(d,this.sceneGrid)){
+      for(const m of decorScenery(d,this.decorGrid(d))){
         if(!tops.has(m.x)||tops.get(m.x)>m.y)tops.set(m.x,m.y);
       }
       return {x,base,tops};
@@ -216,11 +250,10 @@ export class AsciiTank {
     const pose=Math.floor(time*5)/5;
     // Distant plants are smaller and less prominent; surface roots keep
     // their real attachment point. Scale growth geometry before placement.
-    const scale=floating?1:z<.3?.77:z>.65?1.07:.91;
-    const g={...this.sceneGrid,sx:sx*scale,sy:sy*scale,rows:Math.round(this.detailRows*scale)};
+    const g=this.plantGrid(plant,z,floating);
     const slot=causticLevel(plant.x,base/this.detailRows,this.sceneTime,this.sceneLight.level,this.sceneLight.haze);
     const showBloom=plant.species==="lily"&&plant.bloomed===true&&this.sceneLight.level>.28&&vitality>=65;
-    const key=[plant.species,plant.seed,cx,base,showBloom,Math.round(plant.growth*16),vitality,pose,this.lightKey,slot,this.sceneDensity].join(":");
+    const key=[plant.species,plant.seed,cx,base,this.viewScale,showBloom,Math.round(plant.growth*16),vitality,pose,this.lightKey,slot,this.sceneDensity].join(":");
     const marks=this.sceneMarks("plant:"+plant.id,key,()=>{
       const shape=plantScenery({...plant,showBloom},g);
       const palette=this.sceneShade(def.color,z,{plant:true,vitality},slot);
@@ -251,9 +284,9 @@ export class AsciiTank {
     const cx=Math.round(item.x*(this.detailCols-1)), base=Math.floor(this.ground(cx/sx)*sy);
     const slot=causticLevel(item.x,base/this.detailRows,this.sceneTime,this.sceneLight.level,this.sceneLight.haze);
     const level=Math.round(algae/10)*10, film=Math.round(biofilm/10)*10;
-    const key=[item.species,item.seed,cx,base,level,film,this.lightKey,slot,this.sceneDensity].join(":");
+    const key=[item.species,item.seed,cx,base,this.viewScale,level,film,this.lightKey,slot,this.sceneDensity].join(":");
     this.paintScene(this.sceneMarks("decor:"+item.id,key,()=>{
-      const shape=decorScenery(item,this.sceneGrid);
+      const shape=decorScenery(item,this.decorGrid(item));
       const palette=this.sceneShade(DECOR[item.species].color,z,{algae:level},slot);
       const green=this.sceneShade("#779751",z,{},slot), filmShade=this.sceneShade("#789e87",z,{},slot), marks=[];
       for(const m of shape){
@@ -282,6 +315,33 @@ export class AsciiTank {
       }
       return marks;
     }));
+  }
+
+  // Cast a soft, glyph-only contact shadow over existing bed marks. Paint
+  // before waste/food/algae/roots so no biological cue is hidden by a shadow.
+  contactShadows(state,motion,now) {
+    const shades=new Map();
+    for(const fish of state.fish) {
+      const p=motion.fish.get(fish.id);
+      if(!p||p.y<.72)continue;
+      const art=fishArt(fish,{...p,viewScale:this.viewScale},now);
+      const cx=Math.round(p.x*(this.detailCols-1));
+      const radius=Math.max(2,Math.round(art.width*.46));
+      const strength=clamp((p.y-.72)/.22)*(.18+.25*(p.z??.5));
+      for(let dx=-radius;dx<=radius;dx++){
+        const x=cx+dx;if(x<0||x>=this.detailCols)continue;
+        const y=Math.floor(this.ground(x/this.detailScaleX)*this.detailScaleY);
+        for(let dy=0;dy<3;dy++){
+          const index=(y+dy)*this.detailCols+x,cell=this.detailCells[index];
+          if(!cell)continue;
+          const amount=Math.round(strength*(1-Math.abs(dx)/(radius+1))*(1-dy/3)*8)/8;
+          if(amount<=0)continue;
+          const key=cell.color+":"+amount;
+          if(!shades.has(key))shades.set(key,mixColor(cell.color,this.water.bed,amount));
+          this.detailCells[index]={char:cell.char,color:shades.get(key)};
+        }
+      }
+    }
   }
 
   // A budget reduces low-contrast scenery detail, never fish, food or
@@ -356,6 +416,7 @@ export class AsciiTank {
       if(illumination>.35&&wave>.82&&x%5===0)this.putDetail(x,y+2,".",mixColor(this.water.mid,ripple,.35));
     }
     this.substrate(state);
+    this.contactShadows(state,motion,now);
     // Leaf litter is a secondary, restrained cue to the existing detritus
     // pool. It cannot add waste or grant a second feeding event.
     const litter=Math.min(6,Math.floor(state.ecology.detritus/12));
@@ -395,7 +456,7 @@ export class AsciiTank {
     // and plants, then foreground leaves, are interleaved by depth.
     for(const p of [...surface,...rooted.filter(p=>this.plantDepth(p)<.30)])this.plant(p,t);
     for(const p of surface){
-      const x=Math.round(p.x*this.detailCols),r=Math.round((2+p.growth*3)*this.detailScaleX);
+      const x=Math.round(p.x*this.detailCols),r=Math.round((2+p.growth*3)*this.detailScaleX*clamp(.60+.40*this.viewScale,.78,1.16));
       const y=Math.round(this.detailScaleY*1.3);
       for(let dx=-r;dx<=r;dx++){
         const flicker=Math.sin(dx*.51+t*.7+p.seed*9);
@@ -498,8 +559,8 @@ export class AsciiTank {
       const z=pos.z??.5;
       if(z>=.48||f.id===selectedId)drawMiddle();
       if(z>=.73||f.id===selectedId)drawFront();
-      this.spriteZ=z;
-      const art = fishArt(f, {...pos,viewScale:this.detailCols<150?.95:1}, now);
+      this.spriteZ=f.id===selectedId?Math.max(.75,z):z;
+      const art = fishArt(f, {...pos,viewScale:this.viewScale}, now);
       const { width, height } = art;
       const baseX = Math.round(pos.x * (this.detailCols - 1) - width / 2);
       const baseY = Math.round(pos.y * (this.detailRows - 1) - height / 2);
@@ -507,7 +568,7 @@ export class AsciiTank {
       occupied.push({ x, y, w: width, h: height,z });
       const baseColor = f.rare === "golden" ? "#e3c576" : f.rare === "albino" ? "#e4d5c5" : art.color;
       const faded = mixColor(baseColor, "#777e6b", Math.round((100 - f.health) / 10) * 0.085);
-      const color = mixColor(faded, "#305758", Math.round((1 - (pos.z ?? 0.5)) * 5) * 0.06 + haze * 0.22);
+      const color = mixColor(faded, "#305758", Math.round((1 - (this.spriteZ ?? 0.5)) * 5) * 0.025 + haze * 0.15);
       const protect = f.id === selectedId || (pos.z ?? 0.5) >= 0.58;
       if (f.id === selectedId) {
         this.putDetail(x - 1, y + Math.floor(height / 2), "[", "#f9d6a3", true);
@@ -518,18 +579,25 @@ export class AsciiTank {
         const bx = x + Math.floor(width / 2);
         if (y + height < bottomAt(x, width)) for (let j = 0; j < 2; j++) this.putDetail(bx + j, y + height, "o", "#d3c58e", protect);
       }
-      // Touch targets remain in the original coordinate system, with padding.
-      const hx = Math.max(-1, x / sx - 0.75), hy = Math.max(0, y / sy - 0.75);
-      this.hits.push({ id: f.id, x: hx, y: hy,
-        w: Math.min(this.cols + 1, (x + width) / sx + 0.75) - hx,
-        h: Math.min(this.rows, (y + height) / sy + 0.75) - hy });
+      // The visible bounds get priority; a separate forgiving ~24px
+      // region makes tiny fish accessible without stealing nearby fish taps.
+      const core={x:x/sx,y:y/sy,w:width/sx,h:height/sy};
+      const padX=Math.max(.65,(24/this.cellW-core.w)/2);
+      const padY=Math.max(.65,(24/this.cellH-core.h)/2);
+      const hx=Math.max(-1,core.x-padX),hy=Math.max(0,core.y-padY);
+      this.hits.push({id:f.id,x:hx,y:hy,core,
+        w:Math.min(this.cols+1,core.x+core.w+padX)-hx,
+        h:Math.min(this.rows,core.y+core.h+padY)-hy});
     }
 
     drawMiddle();drawFront();
     this.spriteZ=null;
     this.respectFish=true;
     for (const [id, pellet] of motion.food) {
-      this.put(pellet.x * (this.cols - 1), pellet.y * (this.rows - 1), id % 2 ? "*" : "+", "#f6c07a");
+      // Fine glyphs, not coarse scenery cells: food no longer looks as
+      // large as a shrimp. Keep the real pellet coordinate and color.
+      const x=Math.round(pellet.x*(this.detailCols-1)),y=Math.round(pellet.y*(this.detailRows-1));
+      if(!this.detailCells[y*this.detailCols+x])this.putDetail(x,y,id%3===0?"+":id%3===1?"*":":","#f6c07a");
     }
 
     // A stable, patchy ASCII film forms on the glass rather than replacing
@@ -601,6 +669,18 @@ export class AsciiTank {
 
   hit(event) {
     const { col, row } = this.coordinates(event);
-    return [...this.hits].reverse().find(h => col >= h.x && col <= h.x + h.w && row >= h.y && row <= h.y + h.h)?.id ?? null;
+    const inside=r=>col>=r.x&&col<=r.x+r.w&&row>=r.y&&row<=r.y+r.h;
+    // Prefer actual displayed bounds over padding, in front-to-back order.
+    // If only padded targets overlap, choose the closest visible center.
+    const front=[...this.hits].reverse();
+    const exact=front.find(h=>inside(h.core??h));
+    if(exact)return exact.id;
+    let best=null,distance=Infinity;
+    for(const h of front)if(inside(h)){
+      const c=h.core??h;
+      const d=Math.hypot((col-c.x-c.w/2)*this.cellW,(row-c.y-c.h/2)*this.cellH);
+      if(d<distance){distance=d;best=h;}
+    }
+    return best?.id??null;
   }
 }

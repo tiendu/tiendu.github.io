@@ -2,8 +2,37 @@ import { SPECIES, PLANTS, stageOf, personalityOf, DAY } from "../species.mjs";
 import { clamp, wantsFood, eatFood, decayFood } from "../model.mjs";
 import { aquariumLight } from "../daylight.mjs";
 import { sizeFactor, paceFactor } from "../genetics.mjs";
+import { viewScaleFor } from "./view.mjs";
 import { currentAt } from "./flow.mjs";
 import { artHash, fishArt, substrateAt, sedimentMarks, algaeDeposit, biofilmDeposit } from "./art.mjs";
+
+// Deterministic locomotion profiles affect animation only; food seeking
+// and finite ecological pools retain their existing accounting.
+const SWIM_STYLE = Object.freeze({
+  betta:{rhythm:.38,glide:.85,burst:.16,response:2.0,stroke:1.35},
+  gourami:{rhythm:.36,glide:.83,burst:.20,response:2.2,stroke:1.4},
+  angelfish:{rhythm:.44,glide:.86,burst:.18,response:2.3,stroke:1.7},
+  guppy:{rhythm:1.30,glide:.43,burst:1.05,response:5.4,stroke:2.8},
+  endler:{rhythm:1.18,glide:.66,burst:.52,response:4.3,stroke:2.9},
+  neon:{rhythm:.94,glide:.78,burst:.37,response:4.0,stroke:3.0},
+  chili:{rhythm:1.15,glide:.76,burst:.40,response:4.4,stroke:3.1},
+  cory:{rhythm:1.15,glide:.40,burst:.80,response:4.6,stroke:2.0},
+  kuhli:{rhythm:.85,glide:.56,burst:.65,response:3.6,stroke:2.8},
+  shrimp:{rhythm:1.41,glide:.31,burst:1.22,response:6.0,stroke:2.1,hop:true},
+  amano:{rhythm:1.30,glide:.36,burst:1.05,response:5.6,stroke:2.0,hop:true},
+  crayfish:{rhythm:.75,glide:.44,burst:.65,response:4.0,stroke:1.8},
+  snail:{rhythm:.22,glide:.85,burst:.08,response:1.7,stroke:.65},
+  ramshorn:{rhythm:.24,glide:.85,burst:.08,response:1.7,stroke:.65},
+  oto:{rhythm:.82,glide:.45,burst:.70,response:4.2,stroke:2.0},
+  hillstream:{rhythm:.64,glide:.55,burst:.52,response:3.5,stroke:1.9},
+});
+const DEFAULT_SWIM=Object.freeze({rhythm:.50,glide:.8,burst:.25,response:3.3,stroke:2});
+export function swimProfile(species,time,phase=0){
+  const style=SWIM_STYLE[species]??DEFAULT_SWIM;
+  const pulse=(.5+.5*Math.sin(time*style.rhythm+phase))**4;
+  return {cruise:style.glide+style.burst*pulse,response:style.response,stroke:style.stroke,
+    hop:style.hop?Math.max(0,pulse-.72)*.20:0};
+}
 
 export const MAX_VISIBLE_WASTE = 48;
 const wasteDelay = id => 3 + artHash(id * 19) * 9;
@@ -26,14 +55,17 @@ export class TankMotion {
     this.rows = 28;
     this.detailCols = 270;
     this.detailRows = 85;
+    this.viewScale = 1;
     this.light = { level: 1, phase: "Day" };
   }
 
-  setGrid(cols, rows, detailCols = Math.floor(cols * 2.7), detailRows = Math.floor(rows * 3.05)) {
+  setGrid(cols, rows, detailCols = Math.floor(cols * 2.7), detailRows = Math.floor(rows * 3.05), normalScale = viewScaleFor(detailCols*3.1)) {
     if (cols > 0 && rows > 0 && detailCols > 0 && detailRows > 0) {
       this.cols = cols; this.rows = rows;
       this.detailCols = detailCols; this.detailRows = detailRows;
-      this.viewScale = detailCols < 150 ? .95 : 1;
+      // Always use the Normal projection for locomotion footprints.
+      // Toggling the camera must not alter schooling or feeding trajectories.
+      this.viewScale=normalScale;
       for(const p of this.fish.values())p.viewScale=this.viewScale;
     }
   }
@@ -58,7 +90,7 @@ export class TankMotion {
       if (this.fish.has(f.id)) continue;
       const [low, high] = fishBand(f.species);
       this.fish.set(f.id, { x: clamp(f.x, 0.08, 0.92), y: clamp(f.y, low, high),
-        dir: f.dir, viewScale:this.viewScale??1, meals: 0, forage: null, nibbleUntil: 0, nextWasteAt: this.elapsed + wasteDelay(f.id), wasteCount: 0, phase: f.id * 1.73, tail: f.id * 1.73, turn: 0, vx: 0, vy: 0, z: 0.2 + (Math.sin(f.id * 12.3) + 1) * 0.3, behavior: "Swimming" });
+        dir: f.dir, intentDir:f.dir, viewScale:this.viewScale??1, meals: 0, forage: null, nibbleUntil: 0, nextWasteAt: this.elapsed + wasteDelay(f.id), wasteCount: 0, phase: f.id * 1.73, tail: f.id * 1.73, turn: 0, vx: 0, vy: 0, z: 0.2 + (Math.sin(f.id * 12.3) + 1) * 0.3, behavior: "Swimming" });
     }
     const pellets = new Set(state.food.map(f => f.id));
     for (const id of this.food.keys()) if (!pellets.has(id)) this.food.delete(id);
@@ -201,7 +233,9 @@ export class TankMotion {
         this.schools.set(species, school);
       }
       const resting = this.light.level < 0.25;
-      const speed = SPECIES[species].speed * members.reduce((sum,f)=>sum+paceFactor(f),0)/members.length * (resting ? 0.23 : 0.72);
+      const swim=swimProfile(species,this.elapsed,school.phase);
+      const speed = SPECIES[species].speed * members.reduce((sum,f)=>sum+paceFactor(f),0)/members.length * (resting ? 0.23 : 0.76*swim.cruise);
+      const shoalDepth= .50+.27*Math.sin(this.elapsed*.069+school.phase);
       // A shared cruising center leads the shoal. Formation slots are stable
       // for an individual, and turn together on either end of the aquarium.
       const footprints = members.map(f => fishArt(f, { ...this.fish.get(f.id), tail: 0, turn: 0 }));
@@ -224,7 +258,7 @@ export class TankMotion {
         const xOffset = ((col - (columns - 1) / 2) * slotWidth + wave*.012) * school.dir;
         const yOffset = (row - (rows - 1) / 2) * slotHeight + (col % 2 ? 0.024 : -0.024) + wave*.018;
         result.set(f.id, { x: clamp(school.x + xOffset, 0.07, 0.93),
-          y: clamp(school.y + yOffset, 0.16, 0.84), dir: school.dir, speed });
+          y: clamp(school.y + yOffset, 0.16, 0.84), z:clamp(shoalDepth+(row-(rows-1)/2)*.085+(artHash(f.id*81)-.5)*.13,.12,.88), dir: school.dir, speed });
       });
     }
     return result;
@@ -256,7 +290,7 @@ export class TankMotion {
     const previous = new Map(state.fish.map(f => {
       const p = this.fish.get(f.id);
       const art = fishArt(f, p, now);
-      return [f.id, { x: p.x, y: p.y, w: (art.width + 2) / this.detailCols, h: art.height / this.detailRows }];
+      return [f.id, { x: p.x, y: p.y, z:p.z,w: (art.width + 2) / this.detailCols, h: art.height / this.detailRows }];
     }));
     const shelters = [
       ...state.plants.filter(p => PLANTS[p.species].layer === "bottom" && p.growth > 0.35).map(p => ({ x: p.x, y: 0.78 - p.growth * 0.16 })),
@@ -268,12 +302,13 @@ export class TankMotion {
       const [low, high] = fishBand(f.species);
       const stage = stageOf(f);
       const isCrawler = Boolean(def.cleaner);
+      const swim=swimProfile(f.species,this.elapsed,p.phase);
       const resting = this.light.level < 0.25 && !isCrawler;
       const speed = def.speed * paceFactor(f) * (stage === 0 ? 1.12 : 1) / Math.sqrt(sizeFactor(f)) * (0.45 + f.health / 180);
       if (!def.speed) { p.y = 0.91; p.behavior = "Filtering"; p.tail += dt * 0.8; continue; }
       p.behavior = isCrawler ? "Grazing" : resting ? "Resting" : "Swimming";
-      const depthTarget = .50 + .32*Math.sin(this.elapsed*.075+p.phase);
-      p.z = clamp(p.z + (depthTarget-p.z)*dt*.20, .12, .88);
+      const depthTarget = schoolSlots.get(f.id)?.z ?? (.50 + .38*Math.sin(this.elapsed*.078+p.phase));
+      p.z = clamp(p.z + (depthTarget-p.z)*dt*.34, .12, .88);
       let target = null, nearest = Infinity;
 
       if (wantsFood(f)) {
@@ -318,10 +353,10 @@ export class TankMotion {
           desiredX = clamp(slot.dir * slot.speed + (slot.x - p.x) * 1.35, -speed * 1.65, speed * 1.65);
           desiredY = (slot.y - p.y) * 1.55;
         } else {
-          if (p.x < 0.07) p.dir = 1;
-          if (p.x > 0.93) p.dir = -1;
-          const rhythm = Math.sin(this.elapsed * 0.31 + p.phase);
-          desiredX = speed * p.dir * (0.67 + 0.30 * rhythm) * (resting ? 0.20 : 1);
+          if (p.x < 0.08) p.intentDir = 1;
+          else if (p.x > 0.92) p.intentDir = -1;
+          else if(p.x>.13&&p.x<.87&&Math.abs(p.vx)>.008)p.intentDir=p.dir;
+          desiredX = speed * (p.intentDir??p.dir) * (resting ? 0.20 : swim.cruise);
           const preferred = resting ? Math.min(0.87, high + 0.10)
             : low + (high - low) * (0.40 + 0.30 * Math.sin(this.elapsed * 0.42 + p.phase));
           desiredY = (preferred - p.y) * (resting ? 0.28 : 0.42);
@@ -380,15 +415,17 @@ export class TankMotion {
           }
         }
         if (interest) {
-          if(p.behavior==="On glass")p.z+=(.88-p.z)*dt*.8;
+          if(p.behavior==="On glass")p.z+=(.95-p.z)*dt*.8;
           else if(p.behavior==="Sheltering"||p.behavior==="Hiding") p.z += (.22-p.z)*dt*.55;
           desiredX = clamp((interest.x - p.x) * 0.65, -speed, speed);
           desiredY = clamp((interest.y - p.y) * 0.55, -speed, speed);
+          if(!resting&&!slot)desiredX*=swim.cruise;
         }
         for (const other of state.fish) {
           if (other.id === f.id) continue;
           const q = previous.get(other.id);
           const dx = p.x - q.x, dy = p.y - q.y;
+          if(Math.abs(q.z-p.z)>.24)continue;
           const self = previous.get(f.id);
           const radiusX = (self.w + q.w) / 2 + 0.012;
           const radiusY = (self.h + q.h) / 2 + 0.012;
@@ -398,24 +435,25 @@ export class TankMotion {
             desiredY += Math.sign(dy || Math.cos(f.id)) * overlap * 0.13;
           }
         }
+        if(!resting&&swim.hop&&p.y>.68)desiredY-=swim.hop;
         if (p.x < 0.07) desiredX = Math.max(speed * 0.20, desiredX);
         if (p.x > 0.93) desiredX = Math.min(-speed * 0.20, desiredX);
       }
 
       const flow = currentAt(p.x, p.y, this.elapsed);
       if (!isCrawler) { desiredX += flow.x * 0.60; desiredY += flow.y * 0.5; }
-      const smoothing = Math.min(1, dt * 3.3);
+      const smoothing = 1-Math.exp(-dt*(target||naturalTarget?3.3:swim.response));
       p.vx += (desiredX - p.vx) * smoothing;
       p.vy += (desiredY - p.vy) * smoothing;
       p.x = clamp(p.x + p.vx * dt, 0.055, 0.945);
       p.y = clamp(p.y + p.vy * dt, 0.11, 0.94);
-      p.turn = Math.max(0, p.turn - dt * 3.5);
-      if (Math.abs(p.vx) > 0.008) {
+      p.turn = Math.max(0, p.turn - dt * 2.8);
+      if (Math.abs(p.vx) > Math.max(.003,Math.min(.012,speed*.19))) {
         const dir = p.vx < 0 ? -1 : 1;
         if (p.dir !== dir) p.turn = 1;
         p.dir = dir;
       }
-      p.tail += dt * (resting ? 1.15 : 2.0 + Math.abs(p.vx) * 32);
+      p.tail += dt * (resting ? .75+swim.stroke*.25 : swim.stroke + Math.abs(p.vx) * 26);
     }
     if (dt > 0) this.stepWaste(state, dt);
     return changed;

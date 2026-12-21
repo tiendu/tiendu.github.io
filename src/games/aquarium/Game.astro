@@ -19,7 +19,10 @@ import "../../styles/components/aquarium.css";
   </div>
 
   <div class="aquarium-monitor" aria-label="Tank condition">
-    <span data-residents>3 creatures · 3 plants</span>
+    <button type="button" class="aquarium-view" data-action="view" aria-label="Change viewing distance">
+      <span data-residents>3 creatures · 3 plants</span>
+      <span data-view-label>VIEW NORMAL</span>
+    </button>
     <span data-appetite>Content</span>
     <span class="aquarium-water-state" data-water-state data-condition="clear">Clear water</span>
   </div>

@@ -87,6 +87,13 @@
   border: 1px solid var(--aq-line); border-bottom: 0; background: #101a19;
   padding: 8px 10px; font-size: 11px; color: var(--aq-muted); flex-wrap: wrap;
 }
+.aquarium .aquarium-view {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  min-height: 32px; padding: 0; border: 0; background: transparent; color: inherit;
+  letter-spacing: 0; text-align: left;
+}
+.aquarium-view [data-view-label] { font-size: 9px; color: var(--aq-accent); letter-spacing: .035em; }
+.aquarium .aquarium-view:hover:not(:disabled) { background: transparent; color: var(--aq-accent); }
 .aquarium-water-state { color: #b9d49c; white-space: nowrap; }
 .aquarium-water-state[data-condition="cloudy"] { color: #d5bd79; }
 .aquarium-water-state[data-condition="polluted"] { color: #df9d85; }
@@ -188,7 +195,7 @@
   .aquarium { font-size: 13px; }
   .aquarium-header { margin-bottom: 12px; }
   .aquarium-heading { margin-bottom: 12px; }
-  .aquarium-canvas { height: clamp(315px, 46vh, 440px); }
+  .aquarium-canvas { height: clamp(315px, 47vh, 455px); }
   .aquarium-toolbar { gap: 4px; }
   .aquarium-toolbar button { font-size: 13px; min-height: 48px; padding: 8px; }
 }

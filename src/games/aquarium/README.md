@@ -181,3 +181,21 @@ The simulated clock has not changed (10 active minutes per day, 20× slower
 away, at most one day of catch-up). Schema 5 reads schemas 1–4, preserves
 the v4 localStorage keys and backups, and writes only the new v5 keys.
 All new presentation effects are independent of the ecological clock.
+
+## Perspective and scale (v5.1 / save schema 5)
+
+The default view projects a wider habitat on smaller screens. Tap the
+view label next to the resident count to cycle Normal, Wide and Close.
+This changes creature and scenery geometry, not the canvas font size,
+world coordinates, feeding points or ecological clock. All three views
+show the whole tank. The optional viewing preference is stored separately
+under `aquarium-view`; existing aquarium saves need no migration.
+
+Species have artistic relative adult sizes, layered with growth, genetics
+and a shallow depth projection. Tiny species retain a minimum sampled
+silhouette (and therefore do not shrink indefinitely). Depth affects
+size, color and overlap. Larger fish glide, schooling fish share a pace
+and depth, fast swimmers dart, and some small residents make short hops.
+Camera distance does not change motion footprints. Contact shadows darken
+only existing substrate marks; fine food particles remain at their actual
+simulation positions. Plants and hardscape retain their anchors.

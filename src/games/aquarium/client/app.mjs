@@ -7,6 +7,7 @@ import { aquariumLight } from "../daylight.mjs";
 import { TRAITS, LIFESTYLE, normalizeGenes, normalizeLifestyle } from "../genetics.mjs";
 import { seasonFor } from "../journal.mjs";
 import { updateWaterAmbience } from "./water-ambience.mjs";
+import { readView, writeView, nextView } from "./view.mjs";
 import { AsciiTank } from "./renderer.mjs";
 
 /** @param {Pick<ReturnType<typeof import("../../shared/game-audio").createGameAudio>, "play"> | null} [audio] */
@@ -27,6 +28,7 @@ export function mountAquarium(root, audio = null) {
   let motion = new TankMotion(), ambient = false, stopped = false, frameTime = 0, renderedAt = 0;
   let ambientInput=0, controlsIdle=false, fullscreenOwned=false, soundActivity=0, soundPan=0;
   const canvas = q("tank"), renderer = new AsciiTank(canvas);
+  renderer.setViewMode(readView(storage));
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   let paused = reduced.matches || !renderer.ctx;
   if (!renderer.ctx) { canvas.hidden = true; q("no-canvas").hidden = false; }
@@ -80,6 +82,9 @@ export function mountAquarium(root, audio = null) {
     disable("feed", !canFeed(state));
     disable("clean", !canClean(state));
     disable("ambient", !renderer.ctx);
+    disable("view", !renderer.ctx);
+    setText("view-label","VIEW "+renderer.viewMode.toUpperCase()+" ↻");
+    actions("view")[0].setAttribute("aria-label",q("residents").textContent+". View "+renderer.viewMode+". Change to "+nextView(renderer.viewMode)+" view.");
     disable("motion", !renderer.ctx);
     actions("mono")[0].setAttribute("aria-pressed", String(state.monochrome));
     actions("mono")[0].textContent = state.monochrome ? "COLOR" : "MONO";
@@ -252,6 +257,13 @@ export function mountAquarium(root, audio = null) {
           sound("aquariumClean");
         } else notify("Give the water time to settle.");
         break;
+      case "view":
+        if(renderer.ctx){
+          renderer.setViewMode(nextView(renderer.viewMode));
+          writeView(storage,renderer.viewMode);
+          redraw=true; renderControls();
+        }
+        break;
       case "ambient": setAmbient(true); break;
       case "exit-ambient": setAmbient(false); break;
       case "mono": state.monochrome = !state.monochrome; changed(null); break;
@@ -295,7 +307,7 @@ export function mountAquarium(root, audio = null) {
       const interval = Math.max(baseInterval, Math.min(86, renderer.renderCost*1.12));
       if (!paused && renderer.ctx && (!frameTime || now-frameTime>=28)) {
         const dt = frameTime ? Math.min(0.1, (now-frameTime)/1000) : 0;
-        motion.setGrid(renderer.cols,renderer.rows,renderer.detailCols,renderer.detailRows);
+        motion.setGrid(renderer.cols,renderer.rows,renderer.detailCols,renderer.detailRows,renderer.normalViewScale);
         if(motion.step(state,dt,simTime(state)))dirty=true;
         frameTime=now;
       }

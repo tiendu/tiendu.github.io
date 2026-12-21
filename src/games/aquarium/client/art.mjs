@@ -1,5 +1,5 @@
 import { SPECIES, stageOf, isFry } from "../species.mjs";
-import { sculptFish, VOLUME_MATERIALS, VOLUME_LEVELS } from "./fish-sprites.mjs";
+import { sculptFish, CREATURE_FORMS, VOLUME_MATERIALS, VOLUME_LEVELS } from "./fish-sprites.mjs";
 import { normalizeGenes } from "../genetics.mjs";
 
 export function artHash(n) {
@@ -38,11 +38,27 @@ export function mixColor(a, b, amount) {
 // ID and random simulation state. Limit memory even in long-lived tanks.
 const artCache = new Map();
 const MAX_ART_CACHE = 512;
-const RELATIVE_SIZE = { neon:.86, endler:.82, guppy:.94, betta:1, angelfish:1.04, cory:.90, shrimp:.70, snail:.73, kuhli:.94, oto:.85, gourami:1, amano:.76, clam:.75, chili:.75, hillstream:.92, crayfish:.92, ramshorn:.72 };
+// Adult reference lengths, in fine glyphs at medium depth/desktop normal.
+// These are illustrative proportions, not aquarium husbandry measurements.
+// The smallest species deliberately have a visual minimum to remain legible.
+export const ADULT_LENGTH = Object.freeze({
+  angelfish:36, betta:30, gourami:27, kuhli:27, crayfish:22,
+  cory:20, hillstream:19, guppy:18, oto:17, endler:15, amano:14,
+  neon:13, snail:12, ramshorn:12, shrimp:11, clam:11, chili:10
+});
 export function perspectiveScale(fish,motion={}) {
-  if(!Number.isFinite(motion.z))return 1;
-  const depth=Math.round(Math.max(0,Math.min(1,motion.z))*5)/5;
-  return Math.round((.78+.24*depth)*(RELATIVE_SIZE[fish.species]??1)*(motion.viewScale??1)*20)/20;
+  // Standalone full-resolution anatomy (e.g. the art catalogue) is unchanged.
+  if(!Number.isFinite(motion.z)&&!Number.isFinite(motion.viewScale))return 1;
+  const depth=Math.round(Math.max(0,Math.min(1,Number.isFinite(motion.z)?motion.z:.5))*10)/10;
+  const view=Number.isFinite(motion.viewScale)?Math.max(.45,Math.min(1.32,motion.viewScale)):1;
+  const form=CREATURE_FORMS[fish.species];
+  const scale=(ADULT_LENGTH[fish.species]/form.width)*(.74+.52*depth)*view;
+  // Minimum sampled anatomy, before tail compression. Juveniles remain
+  // distinctly smaller; shrimp/snails never turn into a single ambiguous dot.
+  const stage=stageOf(fish),genes=normalizeGenes(fish.genes,fish.id);
+  const size=[.56,.79,1][stage]*[.90,1,1.10][genes.size];
+  const minimum=[7.5,9,10.5][stage]/(form.width*size);
+  return Math.max(Math.ceil(minimum*40)/40,Math.round(scale*40)/40);
 }
 export function fishArt(fish, motion = {}, now = null) {
   const stage = stageOf(fish), genes = normalizeGenes(fish.genes, fish.id);

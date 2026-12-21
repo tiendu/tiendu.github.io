@@ -168,3 +168,23 @@ test("native fullscreen entry and browser exit synchronize ambient, with no extr
     assert.equal(exited,1);
   }finally{globalThis.window=originalWindow;globalThis.document=originalDocument;}
 });
+
+test("view control cycles and persists a presentation preference without modifying the tank save",()=>{
+  const originalWindow=globalThis.window,originalDocument=globalThis.document;
+  try{
+    const {root,field,click,values,frame}=mockController();
+    values.set("aquarium-view","wide");
+    mountAquarium(root);
+    assert.match(field("view-label").textContent,/WIDE/);
+    frame(performance.now());
+    const saved=values.get(STORAGE_KEY);
+    click("view");
+    assert.match(field("view-label").textContent,/CLOSE/);
+    assert.equal(values.get("aquarium-view"),"close");
+    click("view");
+    assert.match(field("view-label").textContent,/NORMAL/);
+    click("view");
+    assert.match(field("view-label").textContent,/WIDE/);
+    assert.equal(values.get(STORAGE_KEY),saved);
+  }finally{globalThis.window=originalWindow;globalThis.document=originalDocument;}
+});

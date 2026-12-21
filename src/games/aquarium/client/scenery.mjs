@@ -347,9 +347,13 @@ export function gravelScenery(grid, seed, ground) {
     const cellX=5.5,cellY=3.2;
     const stone=(tx,ty)=>{
       const n=sceneNoise(seed,tx,ty);
+      // Patches of coarse gravel alternate with small sand grains and
+      // scattered pebbles. Seeded, not animated or simulation-affecting.
+      const patch=.5+.5*Math.sin(tx*.83+Math.cos(ty*.71+seed)*2.3+seed*9);
+      const size=.64+patch*.66;
       return {x:(tx+.5)*cellX+(sceneNoise(seed,tx+901,ty)-.5)*3.5,
         y:(ty+.5)*cellY+(sceneNoise(seed,tx,ty+887)-.5)*1.8,
-        rx:1.45+n*1.50,ry:.77+sceneNoise(seed,tx+15,ty+31)*.85,n};
+        rx:(1.45+n*1.50)*size,ry:(.77+sceneNoise(seed,tx+15,ty+31)*.85)*size,n};
     };
     for(let x=0;x<cols;x++){
       const start=Math.max(0,Math.floor(ground(x/sx)*sy));
@@ -366,7 +370,7 @@ export function gravelScenery(grid, seed, ground) {
         // fades into a sparse shadow instead of becoming an unbroken carpet.
         if(d>5&&fleck<Math.min(.76,(d-5)*.075))continue;
         if(dist>1.12){
-          if(fleck>.89)marks.push(Object.freeze({x,y,char:".",code:materialCode("shadow",.20*dim)}));
+          if(fleck>.85)marks.push(Object.freeze({x,y,char:".",code:materialCode("shadow",.20*dim)}));
           continue;
         }
         const edge=sceneUnit((1.15-dist)*2.2),z=Math.sqrt(Math.max(0,1-dist));

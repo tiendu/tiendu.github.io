@@ -23,8 +23,11 @@ export function causticLevel(x,y,t,level,haze) {
 
 export function submergedColor(color, depth, slot, water, emissive=false) {
   const z=Math.max(0,Math.min(1,depth));
-  let shaded = mixColor(color,water.mid,(1-z)*.24+water.haze*.25);
-  shaded = mixColor(water.mid,shaded,emissive?.88+water.level*.12:.74+water.level*.26);
+  // Fish in front retain highlights; rear fish lose contrast and take on
+  // the water tint, independently of their species' actual colors.
+  let shaded = mixColor(color,water.mid,(1-z)*(emissive?.40:.27)+water.haze*.25);
+  shaded = mixColor(water.mid,shaded,emissive?.82+water.level*.12+z*.06:.74+water.level*.26);
+  if(emissive&&z>.63)shaded=mixColor(shaded,"#e3ebe1",(z-.63)*.19*water.level*(1-water.haze));
   return mixColor(shaded,water.beam,slot*.075*(.55+z*.45));
 }
 
