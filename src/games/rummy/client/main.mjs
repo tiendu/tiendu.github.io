@@ -12,6 +12,7 @@ import {roomSocketURL} from '../../shared/client/rooms.mjs';
 import {loadPlayerName,requirePlayerName} from '../../shared/client/player-name.mjs';
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
 const short=c=>c==null?'—':`${RANKS[c%13]}${SUITS[Math.floor(c/13)]}`;
+/** @param {Pick<ReturnType<typeof import("../../shared/game-audio").createGameAudio>, "play" | "stop"> | null} [audio] */
 export function mountRummy(root=document.querySelector('[data-rummy]'),audio=null){
  if(!root||root.dataset.mounted)return;root.dataset.mounted='1';const $=s=>root.querySelector(`[data-${s}]`),backend=(root.dataset.backend??'').trim().replace(/\/+$/,'');
  root.closest('.game-page')?.classList.add('ru-game-page');

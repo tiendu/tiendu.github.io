@@ -9,6 +9,7 @@ import { seasonFor } from "../journal.mjs";
 import { updateWaterAmbience } from "./water-ambience.mjs";
 import { AsciiTank } from "./renderer.mjs";
 
+/** @param {Pick<ReturnType<typeof import("../../shared/game-audio").createGameAudio>, "play"> | null} [audio] */
 export function mountAquarium(root, audio = null) {
   if (!root || root.dataset.mounted) return;
   root.dataset.mounted = "true";
