@@ -9,7 +9,7 @@
     "start": "astro dev",
     "check:styles": "node scripts/check-styles.mjs",
     "check:games": "node scripts/check-games.mjs",
-    "test:games": "node --test src/games/shared/tests/*.test.mjs src/games/six/tests/*.test.mjs src/games/number/tests/local-rules.test.mjs src/games/tangle/tests/*.test.mjs src/games/rummy/tests/*.test.mjs",
+    "test:games": "node --test src/games/shared/tests/*.test.mjs src/games/six/tests/*.test.mjs src/games/number/tests/local-rules.test.mjs src/games/tangle/tests/*.test.mjs src/games/rummy/tests/*.test.mjs src/games/aquarium/tests/*.test.mjs",
     "test:jellyfish": "node --test src/home/jellyfish/tests/*.test.mjs",
     "check:astro": "astro check",
     "check": "npm run check:styles && npm run check:games && npm run test:games && npm run test:jellyfish && npm run check:astro",

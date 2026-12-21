@@ -6,7 +6,7 @@ The homepage (`/`) shows an interactive ASCII jellyfish. Posts, projects, topics
 and the about page use a minimal dark interface; individual posts use a paper
 reading surface.
 
-Games: Rummy, SIX, Tangle and Number. See [`docs/GAMES.md`](docs/GAMES.md)
+Games: Rummy, SIX, Tangle, Number and Aquarium. See [`docs/GAMES.md`](docs/GAMES.md)
 and [`docs/RUMMY.md`](docs/RUMMY.md).
 
 ## Number

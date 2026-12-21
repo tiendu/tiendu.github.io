@@ -1,0 +1,92 @@
+import { SPECIES, PLANTS } from "./species.mjs";
+import { sizeFactor } from "./genetics.mjs";
+
+const boundEco = n => Math.max(0, Math.min(100, n));
+const safeEco = (n, fallback) => boundEco(Number.isFinite(n) ? n : fallback);
+
+export function initialEcology(waste = 7) {
+  return { nutrients: Math.min(55, 13 + waste * 0.6), algae: Math.min(40, 10 + waste * 0.4), detritus: Math.min(40, 2 + waste * 0.25) };
+}
+
+export function normalizeEcology(raw, waste) {
+  const defaults = initialEcology(waste);
+  return {
+    nutrients: safeEco(raw?.nutrients, defaults.nutrients),
+    algae: safeEco(raw?.algae, defaults.algae),
+    detritus: safeEco(raw?.detritus, defaults.detritus),
+  };
+}
+
+export function organicInput(state, amount) {
+  state.ecology.detritus = boundEco(state.ecology.detritus + amount);
+}
+
+export function cleanEcology(state) {
+  const e = state.ecology;
+  // Remove sludge, some dissolved nutrients and a little algae, but leave
+  // enough living biofilm for grazers. Cleaning is not a total tank reset.
+  e.detritus *= 0.32;
+  e.nutrients *= 0.65;
+  e.algae *= 0.72;
+}
+
+export function applyEcology(state, light) {
+  const e = state.ecology;
+  const load = state.fish.reduce((sum, fish) => sum + SPECIES[fish.species].load * sizeFactor(fish), 0);
+  const plants = state.plants.reduce((sum, plant) => sum + PLANTS[plant.species].absorb * plant.growth, 0);
+  const matureBiomass = plants ? state.plants.reduce((sum, plant) => sum + PLANTS[plant.species].absorb * plant.growth * Math.max(0, (plant.growth - 0.75) / 0.25), 0) / plants : 0;
+  const floating = state.plants.reduce((sum, plant) => sum + (PLANTS[plant.species].layer === "surface" ? plant.growth * 0.065 : 0), 0);
+  const usableLight = light * (1 - Math.min(0.68, floating));
+
+  // Excretion and fallen food are recycled instead of vanishing.
+  e.detritus = boundEco(e.detritus + load * 0.055);
+  const mineralized = Math.min(e.detritus, 0.06 + e.detritus * 0.045);
+  e.detritus -= mineralized;
+  e.nutrients = boundEco(e.nutrients + mineralized * 0.93 + load * 0.032 + 0.025);
+
+  // Plants compete with algae for nutrients; light and available nutrients
+  // both regulate growth. Darkness slows growth instead of killing vegetation.
+  const nutrientAvailability = e.nutrients / (e.nutrients + 7);
+  const uptake = Math.min(e.nutrients, plants * (0.15 + usableLight * 0.95) * nutrientAvailability);
+  e.nutrients -= uptake;
+  // Mature plants shed some old growth into the substrate. A tiny background
+  // nutrient input and biofilm regrowth represent otherwise unmodeled microbes.
+  e.detritus = boundEco(e.detritus + uptake * matureBiomass * 0.85);
+  const algalGrowth = Math.min(e.nutrients, (0.75 + e.algae * 0.025)
+    * nutrientAvailability * usableLight * (1 - e.algae / 100));
+  e.nutrients -= algalGrowth;
+  e.algae = boundEco(e.algae + algalGrowth);
+  const dieback = Math.min(e.algae, e.algae * (0.0018 + (1 - usableLight) * 0.0016));
+  e.algae -= dieback;
+  e.detritus = boundEco(e.detritus + dieback);
+
+  // Clear waste gradually, not instantaneously. Dense algae and decomposing
+  // sludge can foul the water, while vegetation buffers the load.
+  state.waste = boundEco(state.waste + load * 0.067 + mineralized * 0.14
+    + Math.max(0, e.algae - 65) * 0.012 - plants * (0.68 + usableLight * 0.40) - 0.035);
+
+  return { light: usableLight, nutrientAvailability };
+}
+
+// Fish need food, but shrimp and snails can live largely on biofilm and
+// detritus in a lightly stocked tank. Corydoras forage only opportunistically.
+export function grazeNaturally(state, fish) {
+  const def = SPECIES[fish.species];
+  if (fish.hunger < 6 || fish.health <= 0) return 0;
+  const e = state.ecology;
+  const appetite = fish.hunger / 3.5;
+  const algae = Math.min(e.algae, def.graze || 0, appetite);
+  const detritus = Math.min(e.detritus, def.scavenge || 0, Math.max(0, appetite - algae));
+  const filtered = Math.min(e.nutrients, def.filter || 0, Math.max(0, appetite - algae - detritus));
+  e.nutrients -= filtered;
+  const consumed = algae + detritus + filtered;
+  if (!consumed) return 0;
+  e.algae -= algae;
+  e.detritus -= detritus;
+  // A fraction of the meal returns as dissolved nutrients.
+  e.nutrients = boundEco(e.nutrients + consumed * 0.78);
+  e.detritus = boundEco(e.detritus + consumed * 0.09);
+  state.waste = boundEco(state.waste - consumed * 0.13);
+  fish.hunger = Math.max(0, fish.hunger - consumed * 3.5);
+  return consumed;
+}

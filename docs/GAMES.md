@@ -4,6 +4,7 @@
 - **SIX** — dice survival; local and online.
 - **TANGLE** — circular single-player puzzle.
 - **NUMBER** — pass-and-play number game with optional online rooms.
+- **AQUARIUM** — a persistent single-player ASCII planted aquarium.
 
 See [Rummy](RUMMY.md) for the card game rules and deployment. Retired games
 Blackjack, Mines and Tank, their artwork and deployment files, and stale
@@ -38,3 +39,13 @@ Tap a strand to shift, straighten and dissolve, or escape. The game uses one
 physics engine, a curated catalogue of 160 puzzles (40 per difficulty), and a
 bounded live generator. The seed contract, runtime, and maintenance workflow
 are described in `src/games/tangle/README.md`.
+
+## Aquarium
+
+Aquarium at `/games/aquarium/` is a browser-local ecosystem with animated
+ASCII creatures, schooling, feeding, plant propagation, day/night lighting,
+a nutrient cycle with algae and scavengers, genetic inheritance, staged breeding,
+individual personalities, decomposition, animated currents, monochrome and
+ambient modes, and aquarium layout editing. It simulates elapsed time on return, saves to localStorage,
+and supports automatic recovery and JSON backup/import. It has no server or account dependency.
+See [Aquarium implementation](../src/games/aquarium/README.md).

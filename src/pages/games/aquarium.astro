@@ -1,0 +1,12 @@
+---
+import GameLayout from "../../layouts/GameLayout.astro";
+import AquariumGame from "../../games/aquarium/Game.astro";
+---
+<GameLayout title="Aquarium" description="A living ASCII aquarium. Feed, grow and care for your own planted tank, saved in your browser.">
+  <AquariumGame />
+</GameLayout>
+
+<script>
+  import { mountAquarium } from "../../games/aquarium/client/app.mjs";
+  mountAquarium(document.querySelector("[data-aquarium]"));
+</script>
