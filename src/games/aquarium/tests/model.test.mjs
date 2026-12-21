@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DAY, HOUR, LIMITS, SPECIES, stageOf } from "../species.mjs";
 import {
-  createAquarium, restoreAquarium, advance, addFish, addPlant, addDecor,
+  createAquarium, restoreAquarium, FOOD_TTL, advance, addFish, addPlant, addDecor,
   feed, eatFood, decayFood, clean, quality, releaseFish, renameFish, trimPlant,
   moveObject, removeObject,
 } from "../model.mjs";
 import { loadAquarium, saveAquarium, STORAGE_KEY } from "../storage.mjs";
+import { createHabitat } from "../habitat.mjs";
 import { TankMotion } from "../client/motion.mjs";
 
 const T = 1760000000000;
@@ -64,11 +65,11 @@ test("uneaten pellets and waste lower water quality; cleaning restores it", () =
   const old = s.waste;
   assert.equal(decayFood(s, s.food[0].id), true);
   assert.ok(s.waste > old);
-  advance(s, T + 46_000);
+  advance(s, T + FOOD_TTL);
   assert.equal(s.food.length, 0);
   assert.ok(quality(s) < 100);
-  clean(s, T + 46_000);
-  assert.equal(quality(s), 100);
+  clean(s, T + FOOD_TTL);
+  assert.ok(quality(s) >= 95);
 });
 
 test("expired food feeds hungry fish offline, not twice", () => {
@@ -76,11 +77,12 @@ test("expired food feeds hungry fish offline, not twice", () => {
   const f = addFish(s, "guppy", T);
   f.hunger = 60;
   feed(s, 0.4, T);
-  advance(s, T + 46_000);
-  assert.equal(f.hunger, 12);
+  advance(s, T + FOOD_TTL);
+  assert.ok(f.hunger < 20);
   assert.equal(s.food.length, 0);
-  advance(s, T + 46_000);
-  assert.equal(f.hunger, 12);
+  const settled = f.hunger;
+  advance(s, T + FOOD_TTL);
+  assert.equal(f.hunger, settled);
 });
 
 test("offline catch-up and incremental stepping agree", () => {
@@ -98,13 +100,13 @@ test("hourly life progression survives reload, matures fed fish, grows plants", 
   let s = blank();
   const id = addFish(s, "guppy", T).id;
   const plantId = addPlant(s, "grass", 0.3, T, 0.15).id;
-  for (let d = 0; d <= 9; d++) {
-    const now = T + d * DAY;
+  for (let h = 0; h <= 96; h += 6) {
+    const now = T + h * HOUR;
     advance(s, now);
     feed(s, 0.5, now);
-    advance(s, now + 60_000);
-    clean(s, now + 60_000);
-    s = restoreAquarium(JSON.parse(JSON.stringify(s)), now + 60_000);
+    advance(s, now + FOOD_TTL);
+    if (h % 12 === 0) clean(s, now + FOOD_TTL);
+    s = restoreAquarium(JSON.parse(JSON.stringify(s)), now + FOOD_TTL);
   }
   const f = s.fish.find(f => f.id === id);
   assert.equal(stageOf(f), 2);
@@ -116,16 +118,16 @@ test("starvation is gradual, real age can kill, and lost creatures are counted",
   const s = blank();
   const f = addFish(s, "guppy", T);
   f.hunger = 0;
-  advance(s, T + 4 * DAY);
+  advance(s, T + DAY);
   assert.equal(s.fish.length, 1);
-  assert.ok(s.fish[0].health > 95);
-  advance(s, T + 10 * DAY);
+  assert.ok(s.fish[0].health > 60 && s.fish[0].health < 100);
+  advance(s, T + 3 * DAY);
   assert.equal(s.fish.length, 0);
   assert.equal(s.stats.lost, 1);
   assert.match(s.events[0].message, /starvation/);
-  const old = addFish(s, "snail", T + 10 * DAY);
-  old.bornAt = T + 10 * DAY - SPECIES.snail.lifespanDays * DAY;
-  advance(s, T + 10 * DAY + HOUR);
+  const old = addFish(s, "snail", T + 3 * DAY);
+  old.bornAt = T + 3 * DAY - SPECIES.snail.lifespanDays * DAY;
+  advance(s, T + 3 * DAY + HOUR);
   assert.equal(s.fish.length, 0);
   assert.match(s.events[0].message, /old age/);
 });
@@ -226,9 +228,8 @@ test("corrupt fields are clamped or discarded, unknown versions rejected", () =>
 test("storage errors, invalid saves and offline recovery are handled", () => {
   const values = new Map();
   const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
-  const s = blank();
-  addFish(s, "neon", T);
-  assert.equal(saveAquarium(storage, s), true);
+  const s = createHabitat(T, 5);
+  assert.equal(saveAquarium(storage, s, { now: T }), true);
   const loaded = loadAquarium(storage, T + DAY);
   assert.equal(loaded.state.lastTick, T + DAY);
   assert.ok(loaded.state.fish[0].hunger > 28);

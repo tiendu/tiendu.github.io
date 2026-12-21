@@ -35,7 +35,7 @@ test("egg incubation survives round-trip, parent loss and hatches into tiny newb
   assert.equal(s.broods[0].kind, "eggs");
   assert.equal(pendingCount(s), 2);
   const b = s.broods[0];
-  assert.equal(b.hatchAt, T + 25 * HOUR);
+  assert.equal(b.hatchAt, T + (1 + SPECIES.neon.hatchHours) * HOUR);
   releaseFish(s, mother.id, T + HOUR);
   assert.equal(s.broods.length, 1);
   const copy = restoreAquarium(JSON.parse(JSON.stringify(s)), T + HOUR);
@@ -103,9 +103,9 @@ test("v2 migration preserves names, genetics, layout, legacy key and stable pers
   v2.fish[0].name = "Old friend";
   storage.setItem(PREVIOUS_STORAGE_KEY, JSON.stringify(v2));
   const { state } = loadAquarium(storage, T);
-  assert.equal(state.version, 3);
+  assert.equal(state.version, 4);
   assert.equal(state.fish[0].name, "Old friend");
-  assert.deepEqual(state.fish.map(({ temperament, ...f }) => f), v2.fish);
+  assert.deepEqual(state.fish.map(({ temperament, bornAt, growthHours, lastBredAt, ...f }) => f), v2.fish.map(({ bornAt, growthHours, lastBredAt, ...f }) => f));
   assert.deepEqual(state.plants, v2.plants);
   assert.ok(saveAquarium(storage, state, { now: T }));
   assert.equal(storage.getItem(PREVIOUS_STORAGE_KEY), JSON.stringify(v2));
@@ -132,7 +132,7 @@ test("backup rotation, damaged-save recovery, stale tabs and future version prot
   assert.ok(loadAquarium(storage, T + HOUR).protectedSave);
   assert.equal(saveAquarium(storage, s, { now: T + HOUR }), false);
   assert.ok(saveAquarium(storage, createAquarium(T + HOUR), { replace: true, now: T + HOUR }));
-  assert.equal(JSON.parse(storage.getItem(STORAGE_KEY)).version, 3);
+  assert.equal(JSON.parse(storage.getItem(STORAGE_KEY)).version, 4);
 });
 
 test("current, new ASCII silhouettes, behavior and stationary clam remain bounded", () => {
@@ -166,8 +166,8 @@ test("180-day mixed community care replay keeps ecology, life counts and IDs bou
   for (const kind of ["kuhli", "oto", "endler", "gourami", "amano", "clam"]) addFish(s, kind, T);
   for (const kind of ["fern", "ludwigia", "rotala", "lily"]) addPlant(s, kind, 0.5, T, 0.8);
   let maxPopulation = 0;
-  for (let day = 1; day <= 180; day++) {
-    const now = T + day * DAY;
+  for (let hour = 6; hour <= 180 * 24; hour += 6) {
+    const now = T + hour * HOUR;
     advance(s, now);
     // A daily caretaker scatters a few meals, and cleans weekly.
     for (let meal = 0; meal < 3; meal++) {
@@ -177,8 +177,8 @@ test("180-day mixed community care replay keeps ecology, life counts and IDs bou
         if (hungriest) eatFood(s, hungriest.id, pellet.id);
       }
     }
-    if (day % 7 === 0) clean(s, now);
-    if (day % 20 === 0 && s.fish.length < 8) addFish(s, "neon", now);
+    if (hour % 24 === 0) clean(s, now);
+    if (hour % (5 * 24) === 0 && s.fish.length < 8) addFish(s, "neon", now);
     maxPopulation = Math.max(maxPopulation, s.fish.length + pendingCount(s));
     const ids = [s.fish, s.plants, s.food, s.decor, s.broods, s.carcasses].flat().map(x => x.id);
     assert.equal(new Set(ids).size, ids.length);

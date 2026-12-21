@@ -1,13 +1,16 @@
-import { createAquarium, restoreAquarium, advance, SAVE_VERSION } from "./model.mjs";
-export const STORAGE_KEY = "aquarium-v3";
+import { SAVE_VERSION } from "./model.mjs";
+import { createHabitat, restoreHabitat, advanceClock } from "./habitat.mjs";
+export const STORAGE_KEY = "aquarium-v4";
+export const V3_STORAGE_KEY = "aquarium-v3";
+export const V3_BACKUP_KEY = "aquarium-v3-backup";
 export const PREVIOUS_STORAGE_KEY = "aquarium-v2";
 export const LEGACY_STORAGE_KEY = "aquarium-v1";
-export const BACKUP_STORAGE_KEY = "aquarium-v3-backup";
-export const BROKEN_STORAGE_KEY = "aquarium-v3-damaged";
+export const BACKUP_STORAGE_KEY = "aquarium-v4-backup";
+export const BROKEN_STORAGE_KEY = "aquarium-v4-damaged";
 const BACKUP_INTERVAL = 15 * 60 * 1000;
 
 function parseSave(raw, now) {
-  try { return restoreAquarium(JSON.parse(raw), now); } catch { return null; }
+  try { return restoreHabitat(JSON.parse(raw), now); } catch { return null; }
 }
 function futureSave(raw) {
   try { return JSON.parse(raw)?.version > SAVE_VERSION; } catch { return false; }
@@ -21,21 +24,22 @@ export function loadAquarium(storage, now = Date.now()) {
   try {
     if (!storage) throw new Error("unavailable");
     const current = storage.getItem(STORAGE_KEY);
-    const raw = current ?? storage.getItem(PREVIOUS_STORAGE_KEY) ?? storage.getItem(LEGACY_STORAGE_KEY);
-    if (raw == null) return { state: createAquarium(now), warning: "" };
+    const previous = current == null ? storage.getItem(V3_STORAGE_KEY) : null;
+    const raw = current ?? previous ?? storage.getItem(PREVIOUS_STORAGE_KEY) ?? storage.getItem(LEGACY_STORAGE_KEY);
+    if (raw == null) return { state: createHabitat(now), warning: "" };
     let state = parseSave(raw, now);
-    if (!state && current != null && !futureSave(current)) {
-      state = parseSave(storage.getItem(BACKUP_STORAGE_KEY), now);
+    if (!state && (current != null || previous != null) && !futureSave(raw)) {
+      state = parseSave(storage.getItem(current != null ? BACKUP_STORAGE_KEY : V3_BACKUP_KEY), now);
       if (state) {
-        advance(state, now);
+        advanceClock(state, now, false);
         return { state, warning: "Recovered your tank from its automatic backup.", recovered: true };
       }
     }
-    if (!state) return { state: createAquarium(now), warning: "Your saved tank could not be read. Export this session or explicitly reset the saved tank.", protectedSave: true };
-    advance(state, now);
+    if (!state) return { state: createHabitat(now), warning: "Your saved tank could not be read. Export this session or explicitly reset the saved tank.", protectedSave: true };
+    advanceClock(state, now, false);
     return { state, warning: "" };
   } catch {
-    return { state: createAquarium(now), warning: "Browser storage is unavailable. This tank will not survive a reload." };
+    return { state: createHabitat(now), warning: "Browser storage is unavailable. This tank will not survive a reload." };
   }
 }
 

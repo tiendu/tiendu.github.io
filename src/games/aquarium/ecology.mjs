@@ -5,7 +5,7 @@ const boundEco = n => Math.max(0, Math.min(100, n));
 const safeEco = (n, fallback) => boundEco(Number.isFinite(n) ? n : fallback);
 
 export function initialEcology(waste = 7) {
-  return { nutrients: Math.min(55, 13 + waste * 0.6), algae: Math.min(40, 10 + waste * 0.4), detritus: Math.min(40, 2 + waste * 0.25) };
+  return { nutrients: Math.min(55, 13 + waste * 0.6), algae: Math.min(40, 10 + waste * 0.4), detritus: Math.min(40, 2 + waste * 0.25), oxygen: 86, glass: Math.min(25, waste * 0.5), wash: 0 };
 }
 
 export function normalizeEcology(raw, waste) {
@@ -14,6 +14,9 @@ export function normalizeEcology(raw, waste) {
     nutrients: safeEco(raw?.nutrients, defaults.nutrients),
     algae: safeEco(raw?.algae, defaults.algae),
     detritus: safeEco(raw?.detritus, defaults.detritus),
+    oxygen: safeEco(raw?.oxygen, defaults.oxygen),
+    glass: safeEco(raw?.glass, defaults.glass),
+    wash: Math.min(32, safeEco(raw?.wash, 0)),
   };
 }
 
@@ -27,7 +30,9 @@ export function cleanEcology(state) {
   // enough living biofilm for grazers. Cleaning is not a total tank reset.
   e.detritus *= 0.32;
   e.nutrients *= 0.65;
-  e.algae *= 0.72;
+  e.algae *= 0.65;
+  e.glass *= 0.28;
+  e.oxygen = Math.min(100, e.oxygen + 12);
 }
 
 export function applyEcology(state, light) {
@@ -36,13 +41,13 @@ export function applyEcology(state, light) {
   const plants = state.plants.reduce((sum, plant) => sum + PLANTS[plant.species].absorb * plant.growth, 0);
   const matureBiomass = plants ? state.plants.reduce((sum, plant) => sum + PLANTS[plant.species].absorb * plant.growth * Math.max(0, (plant.growth - 0.75) / 0.25), 0) / plants : 0;
   const floating = state.plants.reduce((sum, plant) => sum + (PLANTS[plant.species].layer === "surface" ? plant.growth * 0.065 : 0), 0);
-  const usableLight = light * (1 - Math.min(0.68, floating));
+  const usableLight = light * (1 - Math.min(0.68, floating)) * (1 - Math.min(0.42, e.glass * 0.0042));
 
   // Excretion and fallen food are recycled instead of vanishing.
-  e.detritus = boundEco(e.detritus + load * 0.055);
+  e.detritus = boundEco(e.detritus + load * 0.095);
   const mineralized = Math.min(e.detritus, 0.06 + e.detritus * 0.045);
   e.detritus -= mineralized;
-  e.nutrients = boundEco(e.nutrients + mineralized * 0.93 + load * 0.032 + 0.025);
+  e.nutrients = boundEco(e.nutrients + mineralized * 0.93 + load * 0.075 + 0.08);
 
   // Plants compete with algae for nutrients; light and available nutrients
   // both regulate growth. Darkness slows growth instead of killing vegetation.
@@ -52,7 +57,7 @@ export function applyEcology(state, light) {
   // Mature plants shed some old growth into the substrate. A tiny background
   // nutrient input and biofilm regrowth represent otherwise unmodeled microbes.
   e.detritus = boundEco(e.detritus + uptake * matureBiomass * 0.85);
-  const algalGrowth = Math.min(e.nutrients, (0.75 + e.algae * 0.025)
+  const algalGrowth = Math.min(e.nutrients, (1.35 + e.algae * 0.037)
     * nutrientAvailability * usableLight * (1 - e.algae / 100));
   e.nutrients -= algalGrowth;
   e.algae = boundEco(e.algae + algalGrowth);
@@ -62,10 +67,19 @@ export function applyEcology(state, light) {
 
   // Clear waste gradually, not instantaneously. Dense algae and decomposing
   // sludge can foul the water, while vegetation buffers the load.
-  state.waste = boundEco(state.waste + load * 0.067 + mineralized * 0.14
-    + Math.max(0, e.algae - 65) * 0.012 - plants * (0.68 + usableLight * 0.40) - 0.035);
-
-  return { light: usableLight, nutrientAvailability };
+  const wash = Math.min(8, e.wash);
+  e.wash -= wash;
+  state.waste = boundEco(state.waste + load * 0.16 + mineralized * 0.31
+    + Math.max(0, e.algae - 52) * 0.022 + Math.max(0, e.detritus - 20) * 0.035
+    - plants * (0.95 + usableLight * 0.95) - 0.055 - wash);
+  // Dissolved oxygen equilibrates gradually; dense plants support the tank
+  // by day, respire at night, and biofilm/decomposition use oxygen.
+  const targetOxygen = boundEco(86 + plants * (usableLight * 18 - 4) - load * 2.25
+    - e.detritus * 0.38 - state.waste * 0.35 - e.glass * 0.22 + wash * 1.2);
+  e.oxygen = boundEco(e.oxygen + (targetOxygen - e.oxygen) * 0.10);
+  const coat = (0.63 + e.algae * 0.025 + e.nutrients * 0.014 + state.waste * 0.016) * (0.48 + usableLight * 0.52);
+  e.glass = boundEco(e.glass + coat * (1 - e.glass / 115) - (0.012 + plants * 0.035));
+  return { light: usableLight, nutrientAvailability, oxygen: e.oxygen };
 }
 
 // Fish need food, but shrimp and snails can live largely on biofilm and
@@ -82,6 +96,7 @@ export function grazeNaturally(state, fish) {
   const consumed = algae + detritus + filtered;
   if (!consumed) return 0;
   e.algae -= algae;
+  e.glass = boundEco(e.glass - algae * 0.17);
   e.detritus -= detritus;
   // A fraction of the meal returns as dissolved nutrients.
   e.nutrients = boundEco(e.nutrients + consumed * 0.78);

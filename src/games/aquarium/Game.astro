@@ -6,44 +6,22 @@ import "../../styles/components/aquarium.css";
     <a class="aquarium-back" href="/games/">← GAMES</a>
     <div class="aquarium-header-actions">
       <button class="aquarium-small-button" type="button" data-game-sound aria-pressed="false" disabled>SOUND OFF</button>
-      <button class="aquarium-small-button" type="button" data-action="mono" aria-pressed="false">MONO</button>
       <button class="aquarium-small-button" type="button" data-action="ambient" aria-pressed="false">AMBIENT</button>
-      <button class="aquarium-small-button" type="button" data-action="motion" aria-pressed="false">PAUSE MOTION</button>
     </div>
   </header>
 
   <div class="aquarium-heading">
-    <div>
-      <h1 id="aquarium-title">AQUARIUM<span>.</span></h1>
-    </div>
+    <h1 id="aquarium-title">AQUARIUM<span>.</span></h1>
     <div class="aquarium-clock">
       <div class="aquarium-day" data-day>DAY 01</div>
       <div class="aquarium-tank-time" data-tank-time>10:00 · Day</div>
     </div>
   </div>
 
-  <div class="aquarium-monitor" aria-label="Tank statistics">
-    <div>
-      <span class="aquarium-label">CREATURES</span>
-      <output data-count>0 / 30</output>
-    </div>
-    <div>
-      <span class="aquarium-label">PLANTS</span>
-      <output data-plant-count>0 / 20</output>
-    </div>
-    <div class="aquarium-water">
-      <span class="aquarium-label">WATER</span>
-      <div class="aquarium-water-value">
-        <output data-quality>100%</output>
-        <meter data-water-meter min="0" max="100" low="45" high="75" optimum="100" value="100">100%</meter>
-      </div>
-    </div>
-  </div>
-
-  <div class="aquarium-ecology" aria-label="Ecosystem levels">
-    <span title="Living food for grazing creatures">ALGAE <output data-algae>0%</output></span>
-    <span title="Dissolved nutrients used by plants and algae">NUTRIENTS <output data-nutrients>0%</output></span>
-    <span title="Decaying organic matter">DETRITUS <output data-detritus>0%</output></span>
+  <div class="aquarium-monitor" aria-label="Tank condition">
+    <span data-residents>3 creatures · 3 plants</span>
+    <span data-appetite>Content</span>
+    <span class="aquarium-water-state" data-water-state data-condition="clear">Clear water</span>
   </div>
 
   <div class="aquarium-tank">
@@ -51,146 +29,69 @@ import "../../styles/components/aquarium.css";
     <button type="button" class="aquarium-ambient-sound" data-game-sound aria-pressed="false" disabled>SOUND OFF</button>
     <button type="button" class="aquarium-exit-ambient" data-action="exit-ambient" hidden>EXIT AMBIENT · ESC</button>
     <div class="aquarium-no-canvas" data-no-canvas hidden>Canvas is not available. You can still care for your tank below.</div>
-    <div class="aquarium-placement" data-placement hidden>
-      <span data-placement-label>Choose a position in the tank.</span>
-      <button type="button" data-action="cancel-place">CANCEL</button>
-    </div>
   </div>
 
+  <nav class="aquarium-toolbar" aria-label="Aquarium care">
+    <button class="aquarium-feed" type="button" data-action="feed">FEED</button>
+    <button type="button" data-action="clean">CLEAN</button>
+  </nav>
   <div class="aquarium-status">
-    <p data-status role="status" aria-live="polite">Starting aquarium...</p>
+    <p data-status role="status" aria-live="polite">Your aquarium is waking up…</p>
     <span class="aquarium-save-state" data-save-state>LOCAL SAVE</span>
   </div>
 
-  <nav class="aquarium-toolbar" aria-label="Aquarium actions">
-    <button class="aquarium-feed" type="button" data-action="feed">FEED <span aria-hidden="true">+</span></button>
-    <button type="button" data-panel="fish" aria-controls="aquarium-fish" aria-expanded="false">FISH</button>
-    <button type="button" data-panel="plants" aria-controls="aquarium-plants" aria-expanded="false">PLANTS</button>
-    <button type="button" data-panel="scape" aria-controls="aquarium-scape" aria-expanded="false">SCAPE</button>
-    <button type="button" data-action="clean">CLEAN</button>
-  </nav>
+  <p class="aquarium-hint">Tap a creature to inspect it. Tap open water to feed there.</p>
 
-  <div class="aquarium-panel" id="aquarium-fish" data-section="fish" hidden>
-    <p class="aquarium-quiet" data-life-count></p>
-    <div class="aquarium-panel-grid">
-      <div class="aquarium-column">
-        <h2>Add a creature</h2>
-        <label for="aquarium-species">Species</label>
-        <select id="aquarium-species" data-species></select>
-        <div class="aquarium-species-preview">
-          <pre data-species-sprite aria-hidden="true"></pre>
-          <p data-species-description></p>
-        </div>
-        <button type="button" data-action="add-fish">ADD JUVENILE</button>
-      </div>
-      <div class="aquarium-column">
-        <h2>Inspect creatures</h2>
-        <label for="aquarium-fish-list">Resident</label>
+  <div class="aquarium-warning" data-warning role="alert" hidden></div>
+  <footer class="aquarium-footer">
+    <details class="aquarium-details" data-inspect-details>
+      <summary>Residents</summary>
+      <div class="aquarium-residents">
+        <label for="aquarium-fish-list">Creature</label>
         <select id="aquarium-fish-list" data-fish-list></select>
-        <p data-no-fish hidden>No creatures yet. Add one to get started.</p>
+        <p data-no-fish hidden>The tank is quiet. New life will arrive once the water is healthy.</p>
         <div class="aquarium-inspector" data-inspector hidden>
           <dl>
             <div><dt>Species</dt><dd data-inspect-species></dd></div>
-            <div><dt>Age</dt><dd data-inspect-age></dd></div>
+            <div><dt>Age / generation</dt><dd data-inspect-age></dd></div>
             <div><dt>Growth</dt><dd data-inspect-stage></dd></div>
             <div><dt>Health</dt><dd><meter data-health min="0" max="100" low="35" high="75" optimum="100" value="100"></meter><span data-health-text></span></dd></div>
             <div><dt>Hunger</dt><dd><meter data-hunger min="0" max="100" low="35" high="75" optimum="0" value="0"></meter><span data-hunger-text></span></dd></div>
-            <div><dt>Sex / Generation</dt><dd data-inspect-family></dd></div>
-            <div><dt>Personality</dt><dd data-inspect-personality></dd></div>
-            <div><dt>Behavior</dt><dd data-inspect-behavior></dd></div>
+            <div><dt>Personality / behavior</dt><dd data-inspect-behavior></dd></div>
             <div><dt>Brood</dt><dd data-inspect-brood></dd></div>
-            <div><dt>Pattern</dt><dd data-inspect-pattern></dd></div>
-            <div><dt data-inspect-fins-label>Fin shape</dt><dd data-inspect-fins></dd></div>
-            <div><dt>Body size</dt><dd data-inspect-size></dd></div>
+            <div><dt>Traits</dt><dd data-inspect-traits></dd></div>
           </dl>
           <form data-rename-form class="aquarium-rename">
-            <label for="aquarium-name">Name</label>
+            <label for="aquarium-name">Name (optional)</label>
             <div class="aquarium-input-row">
               <input id="aquarium-name" data-name maxlength="32" required />
               <button type="submit">NAME</button>
             </div>
           </form>
-          <button type="button" class="aquarium-secondary" data-action="release">REHOME</button>
         </div>
       </div>
-    </div>
-  </div>
-
-  <div class="aquarium-panel" id="aquarium-plants" data-section="plants" hidden>
-    <div class="aquarium-panel-grid">
-      <div class="aquarium-column">
-        <h2>Plant something</h2>
-        <label for="aquarium-plant-species">Plant</label>
-        <select id="aquarium-plant-species" data-plant-species></select>
-        <p data-plant-description></p>
-        <label for="aquarium-plant-new-x">Position in tank</label>
-        <input id="aquarium-plant-new-x" type="range" min="6" max="94" value="50" data-plant-new-x />
-        <div class="aquarium-input-row">
-          <button type="button" data-action="add-plant">PLANT</button>
-          <button type="button" data-action="place-plant">PLACE IN TANK</button>
-        </div>
-      </div>
-      <div class="aquarium-column">
-        <h2>Manage plants</h2>
-        <label for="aquarium-plant-list">Existing plant</label>
-        <select id="aquarium-plant-list" data-plant-list></select>
-        <p data-no-plants hidden>There are no plants in this tank yet.</p>
-        <div data-plant-inspector class="aquarium-column" hidden>
-          <p data-plant-growth></p>
-          <label for="aquarium-plant-x">Move horizontally</label>
-          <input id="aquarium-plant-x" type="range" min="6" max="94" data-plant-x />
-          <div class="aquarium-input-row">
-            <button type="button" data-action="trim">TRIM</button>
-            <button type="button" data-action="move-plant">MOVE IN TANK</button>
-            <button type="button" class="aquarium-secondary" data-action="remove-plant">REMOVE</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="aquarium-panel" id="aquarium-scape" data-section="scape" hidden>
-    <div class="aquarium-panel-grid">
-      <div class="aquarium-column">
-        <h2>Add hardscape</h2>
-        <label for="aquarium-decor-species">Object</label>
-        <select id="aquarium-decor-species" data-decor-species></select>
-        <label for="aquarium-decor-new-x">Position in tank</label>
-        <input id="aquarium-decor-new-x" type="range" min="6" max="94" value="50" data-decor-new-x />
-        <div class="aquarium-input-row">
-          <button type="button" data-action="add-decor">ADD</button>
-          <button type="button" data-action="place-decor">PLACE IN TANK</button>
-        </div>
-      </div>
-      <div class="aquarium-column">
-        <h2>Arrange hardscape</h2>
-        <label for="aquarium-decor-list">Object</label>
-        <select id="aquarium-decor-list" data-decor-list></select>
-        <p data-no-decor hidden>No hardscape objects in this tank.</p>
-        <div data-decor-inspector class="aquarium-column" hidden>
-          <label for="aquarium-decor-x">Move horizontally</label>
-          <input id="aquarium-decor-x" type="range" min="6" max="94" data-decor-x />
-          <div class="aquarium-input-row">
-            <button type="button" data-action="move-decor">MOVE IN TANK</button>
-            <button type="button" class="aquarium-secondary" data-action="remove-decor">REMOVE</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="aquarium-warning" data-warning role="alert" hidden></div>
-  <footer class="aquarium-footer">
+    </details>
     <details class="aquarium-details">
-      <summary>Tank journal <span data-journal-count></span></summary>
+      <summary>Tank journal</summary>
       <ul data-journal></ul>
       <p class="aquarium-quiet" data-totals></p>
     </details>
     <details class="aquarium-details">
-      <summary>Care &amp; saved tank</summary>
-      <p>Feed hungry creatures, keep the water clean and leave room for new life. Eggs and livebearing broods reserve space until they hatch or are born. Newborns are tiny; remains slowly decompose or can be removed by cleaning. Healthy mature pairs of some species inherit colors, patterns, fin shapes and body sizes. Old age, starvation and poor water may lead to deaths.</p>
-      <p>Plants and algae grow in light and compete for nutrients. Uneaten food and shed vegetation break down into nutrients. Shrimp and snails graze naturally; other fish still need feeding. Mature plants can spread when they have room. Trim dense growth or clean excess algae and detritus when needed.</p>
-      <p>The aquarium runs on its own 24-hour clock. Ambient hides the controls without pausing life. Time continues while you are away, capped at 180 simulated days per long absence. This is a simplified fictional ecosystem, not real aquarium care advice. Sound is optional: enable it for soft water ambience and small care-action sounds. It stays off in background tabs. Periodic automatic backups recover damaged saves when possible. Export a JSON backup to protect against browser data loss.</p>
+      <summary>Tank details &amp; settings</summary>
+      <dl class="aquarium-metrics">
+        <div><dt>Water quality</dt><dd data-quality></dd></div>
+        <div><dt>Oxygen</dt><dd data-oxygen></dd></div>
+        <div><dt>Algae</dt><dd data-algae></dd></div>
+        <div><dt>Glass growth</dt><dd data-glass></dd></div>
+        <div><dt>Nutrients</dt><dd data-nutrients></dd></div>
+        <div><dt>Detritus</dt><dd data-detritus></dd></div>
+      </dl>
+      <p>Life and the landscape develop on their own. Feed occasionally, clean cloudy water, and watch new creatures arrive. One tank day is ten minutes while viewing; time is 20× slower away and limited to one tank day per absence. Motion pause freezes the animation, not the clock.</p>
+      <p>This is a fictional ecosystem, not real aquarium care advice. Your tank is saved locally; export a backup to keep it outside this browser.</p>
+      <div class="aquarium-input-row">
+        <button type="button" data-action="mono" aria-pressed="false">MONO</button>
+        <button type="button" data-action="motion" aria-pressed="false">PAUSE MOTION</button>
+      </div>
       <div class="aquarium-input-row">
         <button type="button" data-action="export">EXPORT SAVE</button>
         <button type="button" data-action="import">IMPORT SAVE</button>

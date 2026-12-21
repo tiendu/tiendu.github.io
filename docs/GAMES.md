@@ -42,10 +42,12 @@ are described in `src/games/tangle/README.md`.
 
 ## Aquarium
 
-Aquarium at `/games/aquarium/` is a browser-local ecosystem with animated
-ASCII creatures, schooling, feeding, plant propagation, day/night lighting,
-a nutrient cycle with algae and scavengers, genetic inheritance, staged breeding,
-individual personalities, decomposition, animated currents, monochrome and
-ambient modes, and aquarium layout editing. It simulates elapsed time on return, saves to localStorage,
-and supports automatic recovery and JSON backup/import. It has no server or account dependency.
+Aquarium at `/games/aquarium/` is a browser-local animated ASCII ecosystem.
+Feed and Clean are the only primary care actions; creatures, vegetation and
+hardscape arrive spontaneously. It features growth, schooling, breeding,
+heritable traits, algae, oxygen, decomposition, recovery, day/night lighting,
+sound, monochrome and ambient modes. One tank day takes ten active minutes;
+offline simulation is slower and capped. It saves to localStorage, migrates
+older tanks and supports automatic recovery and JSON backup/import. No server
+or account dependency.
 See [Aquarium implementation](../src/games/aquarium/README.md).

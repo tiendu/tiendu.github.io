@@ -90,19 +90,17 @@ test("controller migrates a saved tank, shows genes & ecosystem metrics, toggles
   try {
     const { root, field, click, panel, values, doc, frame } = mock;
     mountAquarium(root);
-    assert.equal(field("count").textContent, "9 / 30");
+    assert.equal(field("residents").textContent, "9 creatures · 8 plants");
     assert.match(field("algae").textContent, /^\d+%$/);
     assert.match(field("tank-time").textContent, /\d\d:\d\d/);
-    assert.equal(JSON.parse(values.get(STORAGE_KEY)).version, 3);
+    assert.equal(JSON.parse(values.get(STORAGE_KEY)).version, 4);
     assert.equal(JSON.parse(values.get(STORAGE_KEY)).fish[0].name, "Legacy");
     assert.equal(JSON.parse(values.get(LEGACY_STORAGE_KEY)).version, 1);
-    panel("fish");
-    assert.equal(root.querySelector('[data-section="fish"]').hidden, false);
-    assert.ok(field("inspect-pattern").textContent);
-    assert.ok(field("inspect-personality").textContent);
+    assert.ok(field("inspect-traits").textContent);
     assert.ok(field("inspect-behavior").textContent);
-    assert.equal(field("species").children.length, 13);
-    assert.equal(field("plant-species").children.length, 10);
+    assert.equal(field("fish-list").children.length, 9);
+    assert.equal(root.querySelectorAll('[data-action="add-fish"]').length, 0);
+    assert.equal(root.querySelectorAll('[data-action="add-plant"]').length, 0);
     click("mono");
     assert.equal(JSON.parse(values.get(STORAGE_KEY)).monochrome, true);
     click("mono");
@@ -122,9 +120,7 @@ test("controller migrates a saved tank, shows genes & ecosystem metrics, toggles
     assert.ok(JSON.parse(values.get(STORAGE_KEY)).food.length > 0);
     click("clean");
     assert.equal(JSON.parse(values.get(STORAGE_KEY)).food.length, 0);
-    click("add-fish");
-    assert.equal(JSON.parse(values.get(STORAGE_KEY)).fish.length, 10);
-    assert.equal(field("count").textContent, "10 / 30");
+    assert.equal(JSON.parse(values.get(STORAGE_KEY)).fish.length, 9);
   } finally {
     delete globalThis.window;
     delete globalThis.document;
@@ -140,14 +136,11 @@ test("aquarium sound cues follow successful care actions without affecting saves
     assert.equal(root.querySelectorAll("[data-game-sound]").length, 2);
     click("feed");
     click("clean");
-    panel("fish");
-    click("add-fish");
-    assert.equal(field("count").textContent, "10 / 30");
-    panel("plants");
-    click("add-plant");
-    assert.deepEqual(cues.map(([kind]) => kind), ["aquariumFeed", "aquariumClean", "aquariumAdd", "aquariumPlant"]);
+    click("feed");
+    click("clean");
+    assert.deepEqual(cues.map(([kind]) => kind), ["aquariumFeed", "aquariumClean"]);
     assert.ok(cues[0][1] > 0 && cues[0][1] <= 1);
-    assert.equal(JSON.parse(values.get(STORAGE_KEY)).fish.length, 10);
+    assert.equal(JSON.parse(values.get(STORAGE_KEY)).fish.length, 9);
   } finally {
     delete globalThis.window;
     delete globalThis.document;

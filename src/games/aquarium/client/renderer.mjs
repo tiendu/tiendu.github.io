@@ -1,4 +1,4 @@
-import { PLANTS, DECOR, SPECIES, isFry } from "../species.mjs";
+import { PLANTS, DECOR, SPECIES, HOUR, isFry } from "../species.mjs";
 import { clamp, quality } from "../model.mjs";
 import { aquariumLight } from "../daylight.mjs";
 import { fishArt, rockArt, woodArt, caveArt, substrateAt, mixColor, monochromeColor } from "./art.mjs";
@@ -86,9 +86,11 @@ export class AsciiTank {
     }
   }
 
+  beginCleanWave(time) { this.cleanStarted = time; }
+
   plant(plant, time) {
     const x = Math.round(plant.x * (this.cols - 1));
-    const def = PLANTS[plant.species];
+    const def = { ...PLANTS[plant.species], color: mixColor(PLANTS[plant.species].color, "#89764b", Math.round((100 - (plant.vitality ?? 100)) / 20) * 0.2) };
     const growth = plant.growth;
     const base = this.ground(x) - 1;
     const phase = plant.seed * 9;
@@ -177,12 +179,16 @@ export class AsciiTank {
     return substrateAt(x, this.cols, this.rows, this.terrainSeed || 0);
   }
 
-  decor(item) {
+  decor(item, algae = 0) {
     const x = Math.round(item.x * (this.cols - 1));
     const art = item.species === "rock" ? rockArt(item.seed) : item.species === "cave" ? caveArt(item.seed) : woodArt(item.seed);
     const width = Math.max(...art.map(line => line.length));
     this.sprite(x - Math.floor(width / 2), this.ground(x) - art.length + 1,
-      art, DECOR[item.species].color, item.seed > 0.5);
+      art, mixColor(DECOR[item.species].color, "#697d43", algae / 145), item.seed > 0.5);
+    const y = this.ground(x) - art.length;
+    if (algae > 18) for (let i = -Math.floor(width / 2); i < width / 2; i++) {
+      if (hash(item.seed * 91 + i * 7) < (algae - 18) / 110) this.put(x + i, y + Math.round(Math.abs(i) / 3), ";", "#73904e");
+    }
   }
 
   draw(state, motion, selectedId = null, placement = false, now = Date.now()) {
@@ -193,23 +199,24 @@ export class AsciiTank {
     const t = motion.elapsed;
     const water = quality(state);
     const light = aquariumLight(state, now);
-    const illumination = light.level;
+    const haze = clamp((100 - water) / 125 + (state.ecology.glass || 0) / 160, 0, 0.85);
+    const illumination = light.level * (1 - haze * 0.36);
     this.terrainSeed = (Math.floor(state.createdAt / 1000) % 101) / 11;
     const ctx = this.ctx;
     const gradient = ctx.createLinearGradient(0, 0, 0, this.height);
     const tint = state.monochrome ? monochromeColor : color => color;
     const twilight = light.phase === "Dawn" || light.phase === "Dusk";
-    gradient.addColorStop(0, tint(mixColor("#091323", twilight ? "#29382e" : "#123032", illumination)));
-    gradient.addColorStop(0.55, tint(mixColor("#060b14", "#0b1d1e", illumination)));
-    gradient.addColorStop(1, tint(mixColor("#05080d", water < 45 ? "#22321c" : "#101b18", illumination)));
+    gradient.addColorStop(0, tint(mixColor(mixColor("#091323", twilight ? "#29382e" : "#123032", illumination), "#334324", haze * 0.85)));
+    gradient.addColorStop(0.55, tint(mixColor(mixColor("#060b14", "#0b1d1e", illumination), "#263519", haze)));
+    gradient.addColorStop(1, tint(mixColor(mixColor("#05080d", "#101b18", illumination), "#29321a", haze)));
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, this.width, this.height);
 
     // Dim, slow drifting water particles; keep empty water genuinely empty.
-    for (let i = 0; i < Math.floor(this.cols * this.rows / 47); i++) {
+    for (let i = 0; i < Math.floor(this.cols * this.rows * (1 / 47 + haze * 0.08)); i++) {
       const x = Math.floor((hash(i + 102) * this.cols + Math.sin(t * 0.13 + i) * 1.7 + this.cols) % this.cols);
       const y = Math.floor(hash(i + 500) * Math.max(1, this.rows - 5)) + 2;
-      this.put(x, y, i % 5 === 0 ? "'" : ".", i % 5 === 0 ? "#2c5054" : "#193438");
+      this.put(x, y, i % 5 === 0 ? "'" : ".", mixColor(i % 5 === 0 ? "#2c5054" : "#193438", "#5b683b", haze));
     }
 
     // Dithered shafts of daylight, drawn behind all living objects.
@@ -231,7 +238,7 @@ export class AsciiTank {
       }
       if (hash(x + 99) > 0.55) this.put(x, ground - 1, ".", "#555245");
     }
-    for (const item of state.decor) this.decor(item);
+    for (const item of state.decor) this.decor(item, state.ecology.algae);
     for (const plant of state.plants) if (plant.seed < 0.78 || PLANTS[plant.species].layer === "surface") this.plant(plant, t);
     const algae = state.ecology.algae;
     const detritus = state.ecology.detritus;
@@ -264,7 +271,9 @@ export class AsciiTank {
     // narrow mobile grid. The bounded presentation offset leaves simulation
     // positions unchanged, and hit testing follows the displayed sprite.
     for (const body of state.carcasses) {
-      const x = Math.round(body.x * (this.cols - 1)), y = this.ground(x) - 1;
+      const x = Math.round(body.x * (this.cols - 1));
+      const bottom = this.ground(x) - 1, start = clamp(Math.round((body.y ?? 0.6) * this.rows), 2, bottom);
+      const y = Math.round(start + (bottom - start) * clamp((now - body.deathAt) / HOUR));
       const color = mixColor("#333e36", "#a39c85", Math.min(1, body.mass / (3 + SPECIES[body.species].load * 2)));
       this.sprite(x - 2, y, [body.mass > 1.7 ? "><-x>" : "..:"], color, body.dir < 0);
     }
@@ -299,7 +308,9 @@ export class AsciiTank {
       const baseY = clamp(Math.round(pos.y * (this.rows - 1) - lines.length / 2), 2, Math.max(2, this.ground(baseX + width / 2) - lines.length));
       const { x, y } = fitSprite(baseX, baseY, width, lines.length);
       occupied.push({ x, y, w: width, h: lines.length });
-      const color = f.health < 35 ? "#7c8380" : mixColor(art.color, "#305758", Math.round((1 - (pos.z ?? 0.5)) * 5) * 0.06);
+      const baseColor = f.rare === "golden" ? "#e3c576" : f.rare === "albino" ? "#e4d5c5" : art.color;
+      const faded = mixColor(baseColor, "#777e6b", Math.round((100 - f.health) / 10) * 0.085);
+      const color = mixColor(faded, "#305758", Math.round((1 - (pos.z ?? 0.5)) * 5) * 0.06 + haze * 0.22);
       if (f.id === selectedId) {
         this.put(x - 1, y + Math.floor(lines.length / 2), "[", "#f9d6a3");
         this.put(x + width, y + Math.floor(lines.length / 2), "]", "#f9d6a3");
@@ -319,9 +330,26 @@ export class AsciiTank {
     for (const plant of state.plants) if (plant.seed >= 0.78 && PLANTS[plant.species].layer === "bottom") this.plant(plant, t);
     for (const [index, cell] of nearCells) if (cell) this.cells[index] = cell;
 
-    if (placement) {
-      const y = placement.surface ? 1 : this.ground(Math.floor(this.cols / 2)) - 1;
-      this.put(Math.floor(this.cols / 2) - 1, y, "|+|", "#f1cf96");
+    // A stable, patchy ASCII film forms on the glass rather than replacing
+    // every glyph. Selected fish and the cleaning wave stay legible.
+    const glass = state.ecology.glass || 0;
+    if (glass > 9) for (let y = 1; y < this.rows - 2; y++) {
+      for (let x = 0; x < this.cols; x++) {
+        const edge = 1 - Math.min(x, this.cols - x - 1) / Math.max(1, this.cols / 2);
+        const patch = Math.sin(x * 0.20 + Math.cos(y * 0.31) * 2) * Math.cos(y * 0.32 + x * 0.06);
+        const density = (glass - 9) / 100 * (0.12 + edge * 0.22 + Math.max(0, patch) * 0.28);
+        if (hash(x * 73 + y * 251) >= density) continue;
+        const index = y * this.cols + x;
+        if (this.cells[index] && (nearCells.has(index) || glass < 55)) continue;
+        this.put(x, y, glass > 62 && patch > 0.5 ? ";" : ".", mixColor("#34492b", "#6b8540", glass / 130));
+      }
+    }
+    if (Number.isFinite(this.cleanStarted)) {
+      const progress = (t - this.cleanStarted) / 1.15;
+      if (progress >= 0 && progress < 1) {
+        const row = Math.round(progress * (this.rows - 2));
+        for (let x = 0; x < this.cols; x += 2) this.put(x, row + Math.round(Math.sin(x * 0.32 + progress * 6)), "~", "#8cc4b7");
+      }
     }
 
     ctx.font = this.fontSize + "px " + this.fontFamily;
