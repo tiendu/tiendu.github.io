@@ -89,3 +89,33 @@ test("fully stocked small monochrome tank renders all hits with all species, egg
   assert.equal(renderer.hit({ clientX: renderer.left + (last.x + last.w / 2) * renderer.cellW, clientY: renderer.top + (last.y + last.h / 2) * renderer.cellH }), last.id);
   delete globalThis.window;
 });
+
+test("brown sediment reflects persisted detritus, survives reload, and visibly shrinks after cleaning", () => {
+  globalThis.window = { devicePixelRatio: 1 };
+  try {
+    const now = 1760000000000, s = createAquarium(now, 19);
+    s.fish = []; s.plants = []; s.decor = []; s.ecology.algae = 0; s.ecology.glass = 0;
+    const motion = new TankMotion();
+    for (const [width, height] of [[1100, 495], [304, 320]]) {
+      const renderer = new AsciiTank(fakeCanvas(width, height));
+      const sediment = state => {
+        renderer.draw(state, motion, null, false, now);
+        return renderer.cells.map((cell, index) => cell && ["#d39a68", "#a47652"].includes(cell.color) ? index : -1).filter(i => i >= 0);
+      };
+      s.ecology.detritus = 0;
+      assert.equal(sediment(s).length, 0);
+      s.ecology.detritus = 80;
+      const dirty = sediment(s);
+      assert.ok(dirty.length > renderer.cols * 0.6);
+      assert.deepEqual(sediment(JSON.parse(JSON.stringify(s))), dirty);
+      s.ecology.detritus *= 0.32;
+      const cleaned = sediment(s);
+      assert.ok(cleaned.length < dirty.length);
+      assert.ok(cleaned.every(index => dirty.includes(index)), "remaining sediment does not jump to new positions");
+      s.ecology.detritus = 0;
+      motion.dropWaste(0.5, 0.3, 19);
+      assert.ok(sediment(s).length > 0, "falling brown particles are drawn on the grid");
+      motion.waste.length = 0;
+    }
+  } finally { delete globalThis.window; }
+});

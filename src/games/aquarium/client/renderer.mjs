@@ -11,6 +11,8 @@ const DIM_LEAF = "#385941";
 const DARK_LEAF = "#294735";
 const WATER_FOAM = "#43635d";
 const EYE = "#f5ead9";
+const WASTE_BROWN = "#d39a68";
+const WASTE_DARK = "#a47652";
 
 function hash(n) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -238,10 +240,28 @@ export class AsciiTank {
       }
       if (hash(x + 99) > 0.55) this.put(x, ground - 1, ".", "#555245");
     }
+    // Sediment is reconstructed from the saved detritus pool, not from a
+    // running particle counter. Dirt stays in place as it accumulates, shrinks
+    // when cleaned or grazed, and remains visible after an offline reload.
+    const detritus = clamp(state.ecology.detritus, 0, 100);
+    for (let x = 0; x < this.cols; x++) {
+      const ground = this.ground(x);
+      const deposit = hash(x * 2.17 + this.terrainSeed * 19 + 512);
+      if (deposit < detritus * 0.0075) this.put(x, ground, deposit < detritus * 0.0018 ? "o" : deposit < detritus * 0.0035 ? ":" : ",", WASTE_BROWN);
+      if (hash(x * 7.31 + 721) < Math.max(0, detritus - 8) * 0.005) this.put(x, ground + 1, ";", WASTE_DARK);
+      if (hash(x * 4.61 + 189) < Math.max(0, detritus - 15) * 0.0045) this.put(x, ground - 1, detritus > 50 ? "," : ".", WASTE_BROWN);
+    }
+    for (const particle of motion.waste) {
+      const x = Math.round(particle.x * (this.cols - 1));
+      const y = Math.min(this.ground(x) - 1, Math.round(particle.y * (this.rows - 1)));
+      // Food is bright gold; its decayed crumbs and fish waste are brown.
+      // Plants, decorations, and fish are drawn on top, not obscured by it.
+      const color = particle.resting > 0 ? WASTE_DARK : WASTE_BROWN;
+      this.put(x, y, particle.kind === "food" ? "," : particle.seed % 3 === 0 ? ":" : ";", color);
+    }
     for (const item of state.decor) this.decor(item, state.ecology.algae);
     for (const plant of state.plants) if (plant.seed < 0.78 || PLANTS[plant.species].layer === "surface") this.plant(plant, t);
     const algae = state.ecology.algae;
-    const detritus = state.ecology.detritus;
     // Stable little deposits grow denser as the underlying pools accumulate.
     // Preserve plant/fish outlines; deposits live on the substrate.
     for (let x = 0; x < this.cols; x++) {
@@ -253,7 +273,6 @@ export class AsciiTank {
           this.put(x, ground - 1, "'", "#649344");
         }
       }
-      if (hash(x * 2.17 + 512) < detritus / 130) this.put(x, ground + 1, ":", "#96785b");
     }
 
     for (let i = 0; i < 17; i++) {

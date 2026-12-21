@@ -22,7 +22,12 @@ The simulation includes 13 creature types, ten plant types, day/night lighting,
 schooling, genetic inheritance (including rare golden/albino variants), natural
 grazing, floating plants, decomposition and animated currents. Mature plants
 and grazing residents buffer pollution; sustained neglect grows a visible
-green glass film, drops water quality and oxygen, and harms fish. Residents
+green glass film, drops water quality and oxygen, and harms fish. Brown ASCII
+particles drift down from residents and uneaten pellets; deposits accumulate
+on the substrate in proportion to the existing detritus pool. Cleaning removes
+falling particles and most sediment; grazers and decomposition also reduce
+sediment. The visual particles are bounded and do not add pollution a second
+time or change the save format. Residents
 can die from age, hunger or poor water. A viable empty tank schedules fresh
 arrivals after a short recovery interval rather than requiring a restart.
 
