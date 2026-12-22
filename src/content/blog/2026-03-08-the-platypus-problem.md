@@ -111,17 +111,13 @@ def observe_reproduction(subject: EggLayer) -> None:
 
 Here I'm modelling an individual capable of laying eggs. If the simulation starts tracking age, sex or reproductive state, I'll need to decide when that operation is available and what happens when it isn't. The protocol alone says very little about that.
 
-The nice thing is that the river crossing still has exactly one question to ask.
+## Did the platypus get across?
 
-## Can a submarine swim?
+Suppose the river is ten metres wide. My platypus swims six metres and gets tired. What does `cross_river` do?
 
-I like trying an awkward example at this point. Suppose a toy submarine happens to have a method called `swim()`. The type checker is happy. Am I?
+Exactly what it does when the platypus reaches the other bank. It returns `None`.
 
-If all I want is an animation of something moving through water, probably. If I'm collecting observations of mammal behaviour, I've just lost a useful constraint. I might want the caller to select the animals in the study before it asks any of them to swim.
-
-There's a smaller problem too. Read `cross_river` again. What tells me the subject got to the other bank?
-
-For a toy animation, printing "Swimming" is enough. For a simulation that records successful crossings, I'd want to describe the river and make the result observable.
+I only noticed the problem when I tried to count successful crossings. For that, I'd like to know how far the platypus got.
 
 ```python
 class Swimmer(Protocol):
@@ -138,11 +134,11 @@ def cross_river(subject: Swimmer, width_m: int) -> bool:
 
 Now a test can give me a swimmer that covers only half the distance and check that I don't record a crossing. I'd also want to know what happens on a second attempt. Does the swimmer start again at the bank? Is it still halfway across?
 
-Those questions came from trying to use the object. I doubt I'd have thought of them while drawing a family tree.
+## When can I mark an order as paid?
 
-## A less furry example
+The line that bothers me is the one I'd write immediately after `subject.swim()`. Can I increment the crossing count here?
 
-I run into the same problem with operations whose names seem obvious. Take a payment sender.
+I've had much the same question reading code that calls `sender.send(request)`. Can the next line mark the order as paid?
 
 ```python
 from dataclasses import dataclass

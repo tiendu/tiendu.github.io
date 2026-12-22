@@ -15,41 +15,7 @@ urlSlug: "designing-for-human-error"
 pinned: false
 ---
 
-I was thinking about industrial presses recently. There is a very simple difference between two machines that says a lot about how they were designed.
-
-One press has a button. Put the material in place, move your hand away, press the button, and the ram comes down.
-
-The safety instruction is straightforward:
-
-> Keep your hand out of the press.
-
-Another press has two controls, spaced far enough apart that the operator needs both hands to actuate them. The rule is still the same. You should not put your hand under the press.
-
-But the machine no longer depends entirely on you remembering that rule.
-
-## When safety depends on memory
-
-That difference made me think of production systems I have worked with, particularly the ones that rely on someone remembering a manual check.
-
-> Make sure you are in the correct AWS account before running this.
-
-> Do not run this command against production.
-
-> Remember to roll back if the error rate rises.
-
-None of those instructions are necessarily wrong.
-
-Each instruction relies on someone remembering and following it. I have made enough mistakes myself to appreciate how difficult it can be to do that consistently.
-
-We get tired. We get interrupted. We copy the wrong command. We have two terminals open. We misunderstand what a script does. We do something safely a hundred times and become less careful on the hundred-and-first.
-
-Where the consequences of a mistake are serious, I like to look for ways to reduce the system's reliance on perfect attention.
-
 ## The wrong terminal
-
-There is a Japanese manufacturing term for this: **poka-yoke**. It is usually translated as mistake-proofing or error-proofing.
-
-A connector that only fits in the correct orientation is poka-yoke. A machine that will not start while its guard is open is poka-yoke.
 
 Suppose I have two terminals open. I'm checking an incident in production in one and cleaning up old test runs in staging in the other. I paste the cleanup command into the wrong window.
 
@@ -69,6 +35,8 @@ your role is not authorized to perform this operation
 
 The first one helps if I look up. The second makes me pause, although I can imagine myself copying the project name straight out of the prompt. The third gives me time to discover my mistake over a cup of coffee. Nothing was deleted.
 
+That last response reminds me of a press with two controls spaced far enough apart to keep both hands busy. The operator can forget the warning and still have both hands out of the way. That's the appeal of **poka-yoke**, or mistake-proofing.
+
 If the cleanup tool only ever deals with staging data, I'd give it credentials that can delete staging data. I'd also try pointing it at a disposable stand-in for production and verify that the operation actually gets denied.
 
 There is a limit to how far I can take that example. Eventually somebody will need to clean up production too.
@@ -83,19 +51,9 @@ I'd like to see the number of matching files, their total size and the age of th
 
 I'd also put a limit on how much one run can delete. If the job normally finds a few hundred files and today it finds two million, I can afford to leave some old exports lying around while I find out why.
 
-That last part reminds me of a loom.
+## Who stops the next batch?
 
-## A broken thread
-
-The idea goes back to Sakichi Toyoda's looms.
-
-A broken thread in a power loom is not necessarily catastrophic. The real problem is that if the machine keeps running, it can continue producing defective cloth.
-
-So Toyoda developed mechanisms that detected a broken or exhausted thread and stopped the loom. What I find interesting is that the machine did not need a person watching it continuously to notice a defect.
-
-This is the part of **jidoka** I keep coming back to. A machine can recognize a problem and stop the work that's producing more defects.
-
-The loom stops when the thread breaks. It does not invent a theory about why the thread broke, redesign the loom, restring itself, and continue as if nothing happened.
+Sakichi Toyoda's loom could stop when a thread broke. That's the part of **jidoka** I'd borrow for the cleanup job. Once we've spotted a problem, how much more damage can the worker do before someone gets to it?
 
 In software I often see the first half implemented beautifully. There's a graph, a useful alert and a link to a dashboard. Meanwhile the next batch of files is already being deleted.
 

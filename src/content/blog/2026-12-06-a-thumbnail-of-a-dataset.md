@@ -14,9 +14,11 @@ keywords:
 urlSlug: "a-thumbnail-of-a-dataset"
 ---
 
-I was thinking about JPEG compression recently. There is something rather interesting about being able to throw away a considerable amount of information from a photograph and still recognize what I am looking at.
+I picked 100 rows from 100,000 synthetic transactions by giving each new row extra credit for features I hadn't seen yet. In all five runs, those 100 rows included at least one example of each of the six rare event types I'd planted in the data. A random sample of the same size caught just 10% of the event types on average.
 
-That made me wonder whether something similar could be done with a dataset. Not compressing the bytes with gzip, but actually throwing away observations. Could I keep a small collection of real rows that still gives me some idea of what the original data looks like, including the parts that are a little unusual?
+The random samples did a better job of preserving the numerical distributions. So which file would I rather take home?
+
+I think of that little file as a thumbnail. Shrink a photograph and I can still recognize a face. What do I want to recognize in a hundred rows?
 
 Suppose I'm writing a parser for a large transaction export. I want a file small enough to open on my laptop. If one row in the original can break the parser, I'd quite like to bring that row along.
 
@@ -160,7 +162,7 @@ I had expected the dynamic score to offer an improvement over rarity alone. At t
 
 ![Trade-off curves for numerical distribution distance, categorical distance, correlation error and event coverage as the retained row fraction increases.](/assets/images/dataset_thumbnail_distortion.svg)
 
-At a budget of just 100 rows, the coverage method already includes at least one example of all six event types in every run. Rarity averages five of the six, and random sampling averages only 10% of the event types. On the other hand, the numerical distribution distance for coverage is about 0.145, compared with about 0.082 for random. The advantage is specific to the question I am asking.
+Here's what it cost to keep all six event types in those first 100 rows. The numerical distribution distance rose from about 0.082 for random sampling to 0.145 for coverage. Rarity came close on event coverage, averaging five of the six types.
 
 ![Animation showing the original scatter plot followed by nested coverage-based subsets of 3,000, 1,000, 300 and 100 rows for seed 11.](/assets/images/dataset_thumbnail_progression.gif)
 

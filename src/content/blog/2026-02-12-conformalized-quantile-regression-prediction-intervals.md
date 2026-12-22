@@ -26,9 +26,9 @@ Here's how I got there.
 
 ## How certain am I about the next job?
 
-Suppose we have 1,000 independent observations from comparable jobs. Their average runtime is 100 minutes, and their sample standard deviation is 30 minutes.
+Suppose we have 1,000 independent observations from comparable jobs. Their average runtime is 120 minutes, and their sample standard deviation is 30 minutes.
 
-The standard error of the mean is about 0.95 minutes (`30 / sqrt(1000)`). A normal approximation gives me a 95% confidence interval of roughly 98 to 102 minutes for the mean. Individual jobs still have a standard deviation of 30 minutes.
+The standard error of the mean is about 0.95 minutes (`30 / sqrt(1000)`). A normal approximation gives me a 95% confidence interval of roughly 118 to 122 minutes for the mean. Individual jobs still have a standard deviation of 30 minutes.
 
 We could collect another million observations and make the standard error much smaller. That would not make the individual jobs any less variable.
 
@@ -51,7 +51,7 @@ upper(x) = estimated 95th percentile of runtime given x
 
 Here `x` contains the features of the new job. The interval can change its width, and its upper and lower boundaries need not be symmetric around the mean prediction.
 
-I can fit those boundaries separately. That gives the model room to put a long tail on the slow side of a prediction. Whether the two fitted curves actually enclose 90% of future observations is another question.
+For the two-hour job, suppose the fitted models give me **90 to 150 minutes**. If the job takes 155 minutes, I'll miss by five. Before I see how long it actually takes, how much room should I allow for errors like that?
 
 Conformalized quantile regression (CQR) uses a separate calibration set to adjust the boundaries.
 
@@ -71,11 +71,13 @@ score_i = max(lower(x_i) - y_i, y_i - upper(x_i))
 
 A positive score means the true runtime is outside the interval. A negative score means it is inside, with some room to spare. Zero means it lies on a boundary.
 
-| Raw interval (min) | Observed runtime | Score |
-| --- | ---: | ---: |
-| [20, 40] | 30 | -10 |
-| [20, 40] | 45 | 5 |
-| [20, 40] | 18 | 2 |
+Let's set the new job aside and take nine finished jobs for calibration. One of them also had a prediction of 90 to 150 minutes. It took 158 minutes, so its score is `max(90 - 158, 158 - 150) = 8`.
+
+Suppose the nine scores, each computed against that job's own interval, come out like this in ascending order, in minutes.
+
+```text
+-24  -18  -13  -9  -6  -3  0  4  8
+```
 
 For `n` calibration scores and target miscoverage `alpha`, use the `k`-th smallest score, counting from one:
 
@@ -92,7 +94,11 @@ The calibrated prediction interval is then:
 [lower(x) - q_hat, upper(x) + q_hat]
 ```
 
-The same correction goes on every job. A negative correction shrinks the interval. In this run I added about 1.22 minutes on each side. Watch what that does to the 5 GB job in the lower panel.
+For 90% coverage with nine calibration jobs, `k = ceil(10 × 0.9) = 9`. The ninth score is 8 minutes. Back to our two-hour job. Its interval is now **82 to 158 minutes**. If it finishes in 155 minutes, the extra eight minutes on the upper end made the difference.
+
+I use the same correction for every new job. It can even be negative, in which case the interval shrinks.
+
+In the larger experiment below, I got a correction of about 1.22 minutes on each side. Watch what that does to the 5 GB job in the lower panel.
 
 ![Animation showing the actual conformal correction across small workloads and a magnified comparison of the raw and corrected bounds for one 5 GB workload.](/assets/images/cqr_workload_calibration.gif)
 
