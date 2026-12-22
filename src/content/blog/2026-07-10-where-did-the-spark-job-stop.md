@@ -1,8 +1,8 @@
 ---
 title: "Where Did the Spark Job Stop?"
 date: 2026-07-10
-updatedDate: 2026-12-02
-description: "Notes from troubleshooting Spark on Kubernetes, following a job through driver startup, executor scheduling, task execution and output."
+updatedDate: 2026-12-23
+description: "A worked example of a Spark driver with no executors, and how to follow a job from Kubernetes submission to the final output."
 topic: "Engineering Notes"
 keywords:
   - "Apache Spark"
@@ -12,21 +12,16 @@ keywords:
   - "observability"
 urlSlug: "where-did-the-spark-job-stop"
 ---
-I recently had to help debug an existing Spark-on-Kubernetes deployment. I did not design or deploy the original platform, and I was still learning how its components fit together.
 
-Spark already has a driver, executors, scheduling, retries, shuffle, and its own ideas about how work should move through a cluster. Kubernetes adds Pods, Services, scheduling, nodes, networking, storage, RBAC, and autoscaling underneath it.
+The driver is running. There are no executors. Where would you look first?
 
-For me, that meant several additional layers to understand when a job failed.
+I'd like to know whether Kubernetes ever received a request to create an executor Pod, and what it did with that request.
 
-But the platform direction was to expose more data processing through Spark. It gave users a common interface and kept them away from much of the infrastructure underneath.
+I learned to ask questions like this while troubleshooting a Spark deployment I hadn't built. I could usually find errors in several places. The difficult part was deciding which one explained why the job had stopped moving.
 
-My immediate task was to understand where the job was failing within that arrangement.
+## Follow one job
 
----
-
-## Follow the job
-
-A Spark job on Kubernetes crosses several boundaries:
+Here's the path I use for a Spark application running in Kubernetes cluster mode. A real job can request more executors while tasks are running. I'm following the first batch to keep the diagram readable.
 
 ```mermaid
 flowchart TD
@@ -39,347 +34,104 @@ flowchart TD
     Storage --> Commit["Output commit"]
 ```
 
-Any one of those transitions can fail. The driver may never be created. The driver may run but fail to create executors. The executor Pods may exist but remain Pending.
+I try to find the last step I can prove happened. Then I look for evidence of the next one.
 
-The containers may start but fail to connect back to the driver. Spark may begin processing and then get stuck on shuffle, storage, one large partition, or the final output.
-
-Searching every log for `ERROR` did not help much. Distributed systems produce plenty of errors while retrying and recovering.
-
-The more useful question was:
-
-> What was the last thing that worked, and what should have happened next?
-
-That became the debugging method.
-
----
-
-## Start with the shape of the failure
-
-My first pass was deliberately boring:
+Take a hypothetical job submitted to the `spark` namespace. The user has been waiting ten minutes for the first task. I can see the driver in the Pod list.
 
 ```bash
-export NS=spark
-export DRIVER=<driver-pod-name>
+NS=spark
+DRIVER=example-driver
 
-kubectl get pods -n "$NS" -o wide
-kubectl describe pod -n "$NS" "$DRIVER"
-kubectl logs -n "$NS" "$DRIVER" --tail=300
-kubectl get events -n "$NS" --sort-by=.lastTimestamp
-```
-
-Those commands usually told me which part of the system I needed to inspect next.
-
-| What I could see | What should have happened next | Where I looked |
-| --- | --- | --- |
-| No driver Pod | Kubernetes should create one | submission, API access, operator |
-| Driver Pending | Kubernetes should schedule it | Pod events, resources, node placement |
-| Driver Running, no executors | Driver should request executor Pods | driver logs, RBAC, Spark configuration |
-| Executors Pending | Kubernetes should place them | capacity, selectors, taints, quota |
-| Executors Running, not registered | Executors should connect to the driver | Service, DNS, network policy, executor logs |
-| Tasks running but not finishing | Spark should keep making progress | Spark UI, skew, memory, shuffle, storage |
-| Work finished but job still active | Output should commit and driver should exit | output path, commit protocol, driver logs |
-
-This table was more useful than collecting every log in the namespace. It gave the failure a location.
-
----
-
-## No driver means Spark has not started
-
-If there is no driver Pod, debugging executors or Spark stages is premature.
-
-The failure is still somewhere around:
-
-```text
-submission client
-    -> Kubernetes API
-    -> SparkApplication reconciliation
-    -> driver Pod creation
-```
-
-For a direct `spark-submit`, I would first check:
-
-```bash
 kubectl config current-context
-kubectl get namespace "$NS"
-kubectl auth can-i create pods -n "$NS"
-kubectl auth can-i create services -n "$NS"
-```
-
-If the deployment uses the Spark Operator, I would inspect the application object:
-
-```bash
-kubectl get sparkapplications -n "$NS"
-kubectl describe sparkapplication -n "$NS" <application-name>
-```
-
-At this point, the problem may be:
-
-```text
-wrong cluster or namespace
-missing permission
-invalid application specification
-admission rejection
-operator failure
-bad image reference
-```
-
-None of those are Spark computation failures. Spark has not reached the point where it can compute anything.
-
----
-
-## A Pending Pod is a Kubernetes problem first
-
-A Pending driver or executor already exists as an API object. Kubernetes has simply not found a valid place to run it.
-
-The most useful command is usually:
-
-```bash
-kubectl describe pod -n "$NS" <pod-name>
-```
-
-The events at the bottom often say exactly what is wrong:
-
-```text
-Insufficient cpu
-Insufficient memory
-untolerated taint
-node selector did not match
-quota exceeded
-PersistentVolumeClaim not bound
-ErrImagePull
-ImagePullBackOff
-```
-
-One thing that is easy to miss is that cluster capacity is not the same as schedulable capacity.
-
-A cluster may have 200 GiB of free memory in total, but if the executor requests 32 GiB and no suitable node has 32 GiB free, the Pod remains Pending.
-
-Likewise, autoscaling cannot fix a request that no available node type can satisfy.
-
-I learned to inspect the actual Pod rather than only the intended Spark configuration:
-
-```bash
-kubectl get pod -n "$NS" <pod-name> -o yaml
-```
-
-Operators, templates, defaults, quotas, and admission policies may have changed what was submitted. The running object is the truth.
-
----
-
-## A running driver with no executors
-
-This was one of the more useful boundaries. The driver had started. The next expected action was for it to request executor Pods.
-
-If no executors appeared, I checked the driver log:
-
-```bash
-kubectl logs -n "$NS" "$DRIVER" --tail=1000
-```
-
-Typical clues were:
-
-```text
-Forbidden
-Unauthorized
-failed to create pod
-quota exceeded
-invalid executor pod specification
-wrong namespace
-```
-
-The important detail was to test the identity used by the driver, not my own account.
-
-```bash
-export DRIVER_SA=$(
-  kubectl get pod -n "$NS" "$DRIVER"     -o jsonpath='{.spec.serviceAccountName}'
-)
-
-kubectl auth can-i create pods   --as="system:serviceaccount:$NS:$DRIVER_SA"   -n "$NS"
-```
-
-My personal `kubectl` session could have administrator access while the Spark driver service account could not create anything.
-
-This command can therefore give a misleading answer:
-
-```bash
-kubectl auth can-i create pods -n "$NS"
-```
-
-It proves what I can do. It does not prove what the driver can do. There was another possibility too: the driver had not yet reached the point where it needed executors.
-
-It might have failed before creating the Spark context, waited on an external dependency, or not triggered an action yet. So I also checked whether the driver had actually attempted to request them.
-
----
-
-## Executors can run without being useful
-
-Kubernetes marks a container as Running when its process is alive. That does not mean Spark has accepted it as an executor.
-
-If executor Pods were Running but the driver still reported no registered executors, I compared the executor and driver logs at the same timestamps:
-
-```bash
-kubectl logs -n "$NS" <executor-pod> --tail=500
+kubectl get pods -n "$NS" -o wide
 kubectl logs -n "$NS" "$DRIVER" --since=30m
+kubectl get events -n "$NS" --sort-by=.metadata.creationTimestamp
 ```
 
-Then I checked the driver Service:
+I'd substitute the actual namespace and driver name and match the application ID and timestamps to the submission. It's surprisingly easy to spend ten minutes explaining yesterday's failed attempt.
+
+## No executors, or no executor Pods?
+
+Those two descriptions sound interchangeable until you have to debug them.
+
+| What I can see | What I'd check next |
+| --- | --- |
+| No executor Pods in the list | Did the driver request any? Did the API accept the requests? |
+| Executor Pods are Pending | Has a node been assigned? What do the Pod events say? |
+| Executor Pods are Running, Spark shows none registered | Can the executors reach the driver? What do their logs say? |
+| Executors registered, no tasks running | Has Spark submitted a stage? Is the driver waiting on something else? |
+
+In this example the driver log contains a message like this, shortened to the useful part.
+
+```text
+pods is forbidden: User "system:serviceaccount:spark:example-driver"
+cannot create resource "pods" in namespace "spark"
+```
+
+That gives me two pieces of evidence. The driver tried to create a Pod and the API rejected the request. There is no executor Pod for the scheduler to place. Adding a bigger worker node would leave me with exactly the same error.
+
+## Whose permission did I check?
+
+I might run this and get `yes`.
 
 ```bash
-kubectl get service -n "$NS" --show-labels
-kubectl get endpointslice -n "$NS" -o wide
+kubectl auth can-i create pods -n "$NS"
 ```
 
-The boundary looked like this:
-
-```mermaid
-flowchart TD
-    accTitle: Executor registration dependencies
-    accDescr: DNS, network access and driver Service routing must work before an executor can register.
-    Start["Executor starts"] --> DNS["Resolve driver name"]
-    DNS --> Network["Allow network connection"]
-    Network --> Service["Driver Service selects driver Pod"]
-    Service --> Register["Executor registers"]
-```
-
-Possible failures included:
-
-```text
-driver Service has no endpoint
-Service selector does not match the driver
-DNS lookup fails
-network policy blocks the connection
-driver port is wrong
-driver and executor images are incompatible
-executor process starts and immediately fails
-```
-
-This was a good reminder that `Running` is only a Kubernetes state. It says nothing about useful application progress.
-
----
-
-## When Spark starts but stops making progress
-
-Once executors had registered and tasks were running, Kubernetes became less informative. Healthy Pods do not mean a healthy Spark job.
-
-At that point, the Spark UI and event logs mattered more:
+I just checked my own credentials. The error named somebody else.
 
 ```bash
-kubectl port-forward -n "$NS" "pod/$DRIVER" 4040:4040
+kubectl get pod "$DRIVER" -n "$NS" \
+    -o jsonpath='{.spec.serviceAccountName}{"\n"}'
 ```
 
-I looked for:
-
-```text
-one stage retrying repeatedly
-one task taking much longer than the others
-executors disappearing during the same stage
-large shuffle reads or writes
-heavy spill to local disk
-one partition much larger than the rest
-the final output collapsing into one task
-```
-
-A job sitting at 99 percent is a classic example.
-
-It may mean:
-
-```text
-999 small tasks finished
-1 enormous task is still running
-```
-
-That final task may contain most of the data.
-
-Or the compute may already be done while Spark is still publishing output to object storage. The progress bar is not a measure of remaining work.
-
-It is just a count of completed tasks. This is also where random memory increases can hide the real problem.
-
-An executor OOM may be caused by:
-
-```text
-too little memory
-too many concurrent tasks
-Python or native memory outside the JVM
-one badly skewed partition
-a large broadcast
-shuffle pressure
-```
-
-Doubling executor memory may make the current run pass. It does not tell you which one happened.
-
----
-
-## Preserve the failed state before retrying
-
-The natural reaction during an incident is:
-
-```text
-delete it
-change something
-run it again
-```
-
-Sometimes that is the correct mitigation. It is also a good way to destroy the evidence.
-
-Before restarting, I try to keep at least:
+Suppose that prints `example-driver`. It matches the identity in the error. If I'm allowed to impersonate that service account, I can check the specific operation.
 
 ```bash
-kubectl get pod -n "$NS" "$DRIVER" -o yaml   > driver.yaml
-
-kubectl describe pod -n "$NS" "$DRIVER"   > driver.describe.txt
-
-kubectl logs -n "$NS" "$DRIVER"   > driver.log 2>&1 || true
-
-kubectl logs -n "$NS" "$DRIVER" --previous   > driver.previous.log 2>&1 || true
-
-kubectl get events -n "$NS"   --sort-by=.lastTimestamp   > events.txt
+kubectl auth can-i create pods -n "$NS" \
+    --as="system:serviceaccount:$NS:example-driver"
 ```
 
-For failed executors, I preserve their descriptions, logs, node placement, and termination reasons too.
+If my impersonation request is denied, I still don't have an answer about the driver's access. I'd take the original error and the Pod identity to the platform owner.
 
-This material may contain internal names, object paths, job arguments, or customer identifiers, so it needs to be handled carefully.
+I'd also check which service account the job was supposed to use. A perfectly good role binding on the intended account won't help a driver launched under a different one.
 
-The point is not to collect everything forever. The point is to avoid losing the only evidence that explains why the first run failed.
+After correcting the account selection or its permissions, I'd watch the next attempt. Can I see an executor Pod for this application? Does it register? Does the first task start?
 
-A retry that succeeds tells me the failure may have been transient.
+Each answer tells me how far the fix got me.
 
-It does not tell me whether the cause was:
+## What if the Pod already exists?
 
-```text
-a bad node
-slow autoscaling
-storage throttling
-network interruption
-spot termination
-a race condition
+Change one detail in the example. This time the executor Pod exists and has been Pending for ten minutes.
+
+```bash
+EXECUTOR=example-exec-1
+kubectl describe pod "$EXECUTOR" -n "$NS"
 ```
 
-“Retry fixed it” is a mitigation, not a root cause.
+If the events show `FailedScheduling` and insufficient memory, I'd compare the Pod's requested resources with the capacity available on nodes eligible to run it. Free memory on a node excluded by the Pod's placement rules won't help.
 
----
+If a node is already assigned and the container is waiting in `ImagePullBackOff`, I'd read the image pull error. Both situations can look like a Pending Pod from a distance.
 
-## What I took away from it
+Once the container starts, I want the executor's side of the conversation.
 
-I still do not think Spark on Kubernetes is a good default for every data workload. For many jobs, a database, one large machine, or ordinary batch processing would be easier to deploy and maintain.
-
-But platforms are not designed in a vacuum. Sometimes the organization wants one interface for users. Sometimes the existing platform is already Kubernetes.
-
-Sometimes supporting one complicated shared system is considered easier than asking every user to understand several execution models.
-
-Once that decision is made, someone still has to operate it. The useful lesson for me was not a new Spark configuration flag.
-
-It was a way to approach a system I had not built:
-
-```text
-find the last successful state
-identify what should have happened next
-inspect the control plane responsible for that transition
+```bash
+kubectl logs -n "$NS" "$EXECUTOR" --tail=200
+kubectl logs -n "$NS" "$DRIVER" --tail=200
 ```
 
-Spark owns stages, tasks, retries, shuffle, and executor use. Kubernetes owns Pod creation, scheduling, startup, placement, and much of the network and storage environment around them.
+For repeated connection failures I'd compare the driver address and port in the executor log with the driver's actual endpoint. If it goes through a Service, I'd check the Service selector and EndpointSlices before changing a timeout.
 
-Failures can occur at the boundary between the two. The next time a Spark job stops, I will probably begin by tracing its progress rather than searching every log at once.
+## The last task finished an hour ago
 
-I will start with a simpler question:
+The same approach works further down the diagram. Suppose the Spark UI shows 999 of 1,000 tasks complete. I'd compare the remaining task with its peers. Did it read a much larger partition? Is the same task being retried on different executors? Are the slow tasks concentrated on one node?
 
-> Where did the job stop?
+Now change the count to 1,000 of 1,000. I'd look at the driver logs around the end of the stage. There may be another stage to submit, an output commit to finish or application code still running after the Spark action returned.
+
+Before retrying, I'd save the application ID, Pod names, timestamps, relevant events and logs. I'd also check what the previous attempt wrote. A job can leave output behind even when the person who submitted it never saw a success message.
+
+I find it useful to write down one sentence before changing anything. For the first example, I can be quite specific.
+
+> The driver asked Kubernetes to create an executor Pod. Kubernetes refused that request under the driver's service account.
+
+That's quite a bit more useful to the next person than "Spark has been stuck for ten minutes."

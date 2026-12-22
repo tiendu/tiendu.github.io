@@ -9,7 +9,7 @@ keywords:
   - "container networking"
   - "SQLite"
   - "crash recovery"
-urlSlug: "when-an-ip-address-becomes-an-identity"
+urlSlug: "keeping-docker-container-ip-addresses-across-host-reboots"
 pinned: false
 ---
 

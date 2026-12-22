@@ -2,7 +2,7 @@
 title: "From HELLOWORLD to Genome Search: How String Indexes Work"
 date: 2026-02-07
 updatedDate: 2026-12-23
-description: "An introduction to string search using small examples, from seeds and hash tables to FM-indexes, minimizers and genome search."
+description: "Follow WORLD through a small string index, see what happens when a letter is inserted, and find out why a perfect match can still be ambiguous."
 topic: "Engineering Notes"
 keywords:
   - "bioinformatics"
@@ -16,266 +16,126 @@ urlSlug: "genome-search"
 pinned: false
 ---
 
-I like to start with a reference genome small enough to fit on one line.
+I can find `WORLD` twice in this string.
 
 ```text
 HELLOWORLDHELLOTHEREHELLOWORLD
 ```
 
-For now the alphabet is English and the query is `WORLD`. I'll count positions from 1.
+The first copy starts at position 6 and the second at 26, counting from one. If you gave me a piece of paper with `WORLD` written on it and asked which copy you took it from, I'd have no idea.
 
-A quick scan gives me 6 and 26. If that were the only search I needed, I'd be done. Now suppose I have a million different queries for the same text. How often do I want to read the whole thing?
+I like this example because it gets me to one of the awkward parts of genome search in thirty letters. Finding every occurrence of a sequence can still leave me wondering where a particular read came from.
 
-## Repeated Search Needs an Index
+First, how much work does it take to find those two copies?
 
-An index stores extra information that helps us jump to likely matches.
+## How often do I have to read the reference?
 
-For example, we could record where every `W` appears:
+For one query I'd scan the string. For a million queries against the same reference, I'd be tempted to write down a few positions as I went along.
 
 ```text
-W -> [6, 26]
+W  ->  6, 26
 ```
 
-Because `WORLD` starts with `W`, we only need to check those two positions.
+That works beautifully for `WORLD`. Try it with `L` and the list gets longer. With just four common letters in DNA, even a fairly ordinary first letter can leave me with an enormous number of places to check.
 
-On this particular string, looking up `W` works beautifully. Try looking up `L`. For DNA we have only four common letters to choose from, so even a fairly ordinary first letter can leave us with an enormous list of positions.
-
-Take:
+I can be a little more selective. Slide a window of three letters along the first ten characters, moving one position at a time.
 
 ```text
 HELLOWORLD
-```
-
-With a piece length of `3`, the overlapping substrings are:
-
-```text
 HEL
-ELL
-LLO
-LOW
-OWO
-WOR
-ORL
-RLD
+ ELL
+  LLO
+   LOW
+    OWO
+     WOR
+      ORL
+       RLD
 ```
 
-In bioinformatics, a substring of length `k` is called a **k-mer**. Outside bioinformatics, the same idea may be called an **n-gram**.
+A substring of length `k` is a *k-mer*. Here `k` is 3. If I do this for the whole reference and collect the starting positions in a hash table, a few entries look like this.
 
-For our longer text, an index may contain:
+| Key | Positions |
+| --- | --- |
+| HEL | 1, 11, 21 |
+| WOR | 6, 26 |
+| RLD | 8, 28 |
+
+I can use any of the three-letter pieces of `WORLD` as a starting point, or *seed*. Let's pick the last one.
 
 ```text
-HEL -> [1, 11, 21]
-WOR -> [6, 26]
-RLD -> [8, 28]
+position    6 7 8 9 10         26 27 28 29 30
+reference   W O R L D           W  O  R  L  D
+seed            R L D                 R  L  D
+                ^                     ^
+hit             8                    28
+start       8 - 2 = 6          28 - 2 = 26
 ```
 
-For `WORLD`, I look up `WOR` and check the five characters starting at each candidate.
+The seed begins two letters into the query, so I subtract two from each hit. Then I check all five letters at each candidate start.
 
-This gives us the common **seed-and-extend** pattern:
+Why bother checking? Try the same search in `WORRYWORLD` using `WOR`. The index gives me two perfectly good answers to a three-letter question. Only one survives the five-letter question.
+
+## How much of the index can I leave out?
+
+The first ten characters gave me eight overlapping 3-mers. A string of length `n` gives me `n - 2` positions to store this way. Repeated keys save space in the dictionary, but I still have to keep their position lists if I want every occurrence.
+
+One option is to keep landmarks. Take three consecutive 3-mers at a time and pick the alphabetically smallest one in each window. I'll break ties by taking the leftmost occurrence.
+
+| Window | Selected occurrence |
+| --- | --- |
+| HEL ELL LLO | ELL at 2 |
+| ELL LLO LOW | ELL at 2 |
+| LLO LOW OWO | LLO at 3 |
+| LOW OWO WOR | LOW at 4 |
+| OWO WOR ORL | ORL at 7 |
+| WOR ORL RLD | ORL at 7 |
+
+Six windows gave me four distinct positions. That's the idea behind a *minimizer*. The same occurrence can represent several overlapping windows.
+
+There's a nice detail in the last row. Run the same selection rule on `WORLD` and you get exactly one window, `WOR ORL RLD`. It picks `ORL`, one character into the query. The reference picked it at 7 and 27. Subtract one and we're back at 6 and 26.
+
+Our earlier key `RLD` didn't make the cut. If I'd continued looking it up directly, I could have missed both matches. The way I search has to change along with the way I build the index.
+
+## What if I need every exact match?
+
+A different way to organize the same string is to sort its suffixes. Here's a slice of the sorted list, with the original starting positions on the left.
 
 ```text
- Find a short matching seed
-             |
-             v
-Retrieve candidate positions
-             |
-             v
- Verify the full query
+19  REHELLOWORLD
+28  RLD
+ 8  RLDHELLOTHEREHELLOWORLD
+16  THEREHELLOWORLD
 ```
 
-The seed does not prove that the whole query matches.
+Every suffix beginning with `RLD` sorts into the same contiguous group. A suffix array stores the starting positions in that order. I can compare against the original text as I search, without storing a separate copy of every suffix.
 
-For example:
+An FM-index uses the Burrows-Wheeler transform and character counts to find a group like this while working backwards through the query.
 
 ```text
-WORRYWORLD
+D  ->  LD  ->  RLD  ->  ORLD  ->  WORLD
 ```
 
-The seed `WOR` appears twice, but only one location contains `WORLD`.
+Each step asks which matching suffixes can be extended one character to the left. The width of the final interval gives me the number of matches. Recovering their positions takes additional work.
 
-There's a small detail hiding in this example. If I'd used `RLD` instead, the index would have returned 8 and 28. The seed starts two characters into my query, so I'd subtract two from each hit before checking the full word.
+Sometimes I only want a shortlist of similar references. A compact sketch of selected k-mers can help with that comparison. I'd still need a positional search to tell me where `WORLD` occurs.
 
-This split matters when imperfect matches are allowed:
+## What changes when a letter slips in?
+
+Suppose the query is `WOXRLD`. Looking up the whole string gives me nothing. The two `RLD` hits are still there.
 
 ```text
-Expected: HELLOWORLD
-Observed: HELLOXORLD
+reference  W O - R L D
+query      W O X R L D
 ```
 
-A full exact lookup would fail, but shorter seeds such as `HEL` or `RLD` may still find the correct region. A more expensive comparison can then handle the difference.
+Now the seed starts three characters into the query. My little subtraction gives me 5 and 25. Both guesses are one position too far left.
 
-Seed length is a trade-off:
+I can still use those guesses to pick small regions for a more expensive comparison that allows gaps. That's a useful division of labour in genome search. Short matches suggest regions worth examining. Alignment lets me account for substitutions, insertions and deletions within those regions.
 
-| Seed choice | Typical result |
-|---|---|
-| Shorter seed | More candidates, more verification, better tolerance of differences |
-| Longer seed | Fewer candidates, less verification, easier to miss imperfect matches |
+With DNA I'd also consider the reverse complement of the read. Repeated regions can give me thousands of candidates, even when finding the seed itself is cheap.
 
-There is no universally correct seed length. It depends on the text, the alphabet, the query length, the amount of repetition, and the expected error rate.
+Back to the piece of paper. This time you give me one extra letter, the one immediately after `WORLD`. It's an `H`.
 
-## Hash Indexes: Fast but Memory-Hungry
+Only the first copy has an `H` after it. The second ends at the edge of the reference.
 
-For a fixed seed length I can use the seed as a hash key and store a list of positions as the value.
-
-Hash-table lookup is usually very fast. The cost is memory. Storing every substring and every position may require much more space than the original text.
-
-Implementations can encode substrings compactly, but the basic trade-off remains:
-
-| Choice | Benefit | Cost |
-|---|---|---|
-| Store more index entries | Fast, direct lookup | More memory |
-| Store fewer entries | Smaller index | More work during search |
-
-Hash indexes are useful when fast lookup matters and the index fits comfortably in memory. For enormous references, more compact structures may be better.
-
-The lookup itself can be cheap even when the rest of the search is painfully slow. A seed with a million hits still leaves me with a million positions to consider. I'd look at the lengths of those lists before spending much time tuning the hash function.
-
-## Compact Exact Search: Suffix Arrays and FM-Indexes
-
-A **suffix** is the part of a string beginning at a particular position.
-
-For:
-
-```text
-HELLO
-```
-
-the suffixes are:
-
-```text
-HELLO
-ELLO
-LLO
-LO
-O
-```
-
-Sorted:
-
-```text
-ELLO
-HELLO
-LLO
-LO
-O
-```
-
-Because the suffixes are sorted, we can use binary search to find a query such as `LO`. A suffix array does not normally copy and store every suffix as a separate string.
-
-It stores their starting positions in sorted order. That supports general substring search, but the array can still be large for enormous texts.
-
-The **Burrows-Wheeler Transform**, or BWT, rearranges the text into a form that is often easier to compress. The transformation is reversible, so no information is lost.
-
-An **FM-index** adds counting information around the BWT so the compressed representation can also be searched.
-
-For `WORLD`, backward search builds the following patterns.
-
-```text
-D
-LD
-RLD
-ORLD
-WORLD
-```
-
-At each step I keep the interval of suffixes beginning with the current pattern. An empty interval lets me stop early. The width of the final interval tells me how many matches there are. Reporting their positions takes additional work.
-
-## Store Less: Minimizers and Sketches
-
-Sometimes even a compact exact index contains more detail than we need.
-
-### Minimizers: keep fewer landmarks
-
-A minimizer index stores selected k-mers instead of every k-mer.
-
-As a toy example, take windows of three overlapping 3-mers and choose the alphabetically smallest one in each window.
-
-```text
-HEL ELL LLO  -> ELL
-ELL LLO LOW  -> ELL
-LLO LOW OWO  -> LLO
-```
-
-The first two windows selected the very same occurrence of `ELL`. I only need to store that position once. The query has to use the same selection rule, including how ties are handled.
-
-Minimizers are useful when searching or aligning long sequences, where indexing every k-mer would be excessive.
-
-### Sketches: keep only a fingerprint
-
-Sometimes we do not need matching positions at all. We may only need to know whether two large strings are probably similar.
-
-A **sketch** stores a small deterministic fingerprint derived from the string's k-mers.
-
-We compare the fingerprints instead of the complete strings:
-
-```text
-Build compact fingerprints
-           |
-           v
-  Compare them quickly
-           |
-           v
-Run full comparison only when needed
-```
-
-Sketches are useful for fast screening, clustering, and similarity search. They are approximate and normally cannot report exact matching coordinates.
-
-If I want to know where a read aligns, a similarity estimate alone won't tell me. If I want to shortlist a few related genomes from a large collection, that estimate might save a lot of work.
-
-## How the Same Ideas Power Genome Search
-
-| General string search | Genome search |
-|---|---|
-| Large text | Reference genome or sequence database |
-| Query string | DNA, RNA, or protein sequence |
-| Fixed-length substring | k-mer |
-| Candidate position | Possible mapping location |
-| Detailed comparison | Sequence alignment |
-| Character replacement | Substitution or sequencing error |
-| Missing or extra character | Deletion or insertion |
-
-Many bioinformatics tools use some variation of:
-
-```text
-       Build an index
-              |
-              v
-   Find candidate regions
-              |
-              v
-Align or score those regions
-```
-
-Examples include:
-
-| Tool | Simplified strategy |
-|---|---|
-| BLAST | Find short word matches, then extend them |
-| BWA | Use an FM-index to find short-read candidates |
-| Bowtie | Use an FM-index for compact seed search |
-| minimap2 | Use minimizers as sequence landmarks |
-| Kraken | Classify sequences using exact k-mer matches |
-| Mash | Compare compact sequence sketches |
-
-One reason I like the example with `RLD` is that it also shows where the arithmetic starts to break down. Suppose I insert an extra character before the seed.
-
-```text
-reference  WO-RLD
-query      WOXRLD
-```
-
-Now `RLD` starts three characters into the query and two into the reference word. Subtracting the query offset puts my candidate one position too far to the left. A mapper can use nearby seed hits to suggest a region and let an alignment account for the gap.
-
-### Reverse complements
-
-DNA has two strands. A query may match in its original direction or as its reverse complement.
-
-### Repetitive regions
-
-The same seed may occur thousands of times, producing many candidate positions.
-
-### Circular sequences
-
-Some genomes are circular. A match may cross the arbitrary point where the sequence file begins and ends. These details make genome search harder, but they do not change the underlying strategy.
-
-In the little example I can see both copies of `WORLD` at a glance. If a read matches both copies equally well, the index has answered the search question perfectly. I still don't know which copy the read came from.
+I had both positions all along. What I needed was a slightly longer read.
