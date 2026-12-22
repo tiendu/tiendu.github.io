@@ -1,7 +1,7 @@
 ---
 title: "From HELLOWORLD to Genome Search: How String Indexes Work"
 date: 2026-02-07
-updatedDate: 2026-12-02
+updatedDate: 2026-12-23
 description: "An introduction to string search using small examples, from seeds and hash tables to FM-indexes, minimizers and genome search."
 topic: "Engineering Notes"
 keywords:
@@ -15,79 +15,16 @@ keywords:
 urlSlug: "genome-search"
 pinned: false
 ---
-One way I find useful to understand genome search is to begin with ordinary string search, before introducing the biological details.
 
-A DNA sequence is a very long string written with a four-character alphabet:
-
-```text
-A C G T
-```
-
-Before dealing with mutations, sequencing errors, or DNA strands, the basic engineering question is familiar:
-
-> How do we find a short string inside a much larger string without checking every position?
-
-We can understand that problem with ordinary text:
+I like to start with a reference genome small enough to fit on one line.
 
 ```text
 HELLOWORLDHELLOTHEREHELLOWORLD
 ```
 
-Suppose we want to find:
+For now the alphabet is English and the query is `WORLD`. I'll count positions from 1.
 
-```text
-WORLD
-```
-
-For one small search, scanning the whole string is fine.
-
-The problem changes when:
-
-- the text contains billions of characters
-- the same text is searched repeatedly
-- millions of queries must be processed
-- small differences are allowed
-
-At that scale, fast search is usually not about comparing characters faster. It is about organizing the data so most comparisons never happen.
-
----
-
-## Start with a Linear Scan
-
-Consider:
-
-```text
-HELLOWORLDHELLOTHEREHELLOWORLD
-```
-
-To find `WORLD`, the simplest method is to try every possible starting position:
-
-```text
-HELLO...
- ELLOW...
-  LLOWO...
-   LOWOR...
-    OWORL...
-     WORLD...  <- match
-```
-
-This is a **linear scan**. It is simple, reliable, and often the correct solution for small inputs.
-
-But the amount of work grows with the length of the text. If the text becomes twice as long, the search may require roughly twice as much work.
-
-For one query, that may not matter. For millions of queries against the same large text, repeatedly scanning from the beginning becomes wasteful.
-
-The important question is not:
-
-> Can the computer compare the characters?
-
-It can.
-
-The better question is:
-
-> How much of the text must it inspect for every query?
-
----
+A quick scan gives me 6 and 26. If that were the only search I needed, I'd be done. Now suppose I have a million different queries for the same text. How often do I want to read the whole thing?
 
 ## Repeated Search Needs an Index
 
@@ -101,40 +38,7 @@ W -> [6, 26]
 
 Because `WORLD` starts with `W`, we only need to check those two positions.
 
-We have changed the search from:
-
-```text
-Check every position
-         |
-         v
-  Find the matches
-```
-
-into:
-
-```text
-Look up likely positions
-          |
-          v
-Check only those positions
-```
-
-This is the same trade-off used by database indexes:
-
-```text
-Spend time and storage building the index
-                    |
-                    v
-    Make later searches much cheaper
-```
-
-Scanning is usually fine when data is searched once. Indexing becomes valuable when stable data is searched again and again.
-
----
-
-## Find Candidates, Then Verify Them
-
-Indexing single characters helps, but a common character may still appear too often. A better approach is to index short fixed-length pieces.
+On this particular string, looking up `W` works beautifully. Try looking up `L`. For DNA we have only four common letters to choose from, so even a fairly ordinary first letter can leave us with an enormous list of positions.
 
 Take:
 
@@ -165,20 +69,7 @@ WOR -> [6, 26]
 RLD -> [8, 28]
 ```
 
-To search for `WORLD`, we choose one of its pieces:
-
-```text
-WOR
-```
-
-The index gives us two candidate positions:
-
-```text
-6
-26
-```
-
-We then verify the full query only at those locations.
+For `WORLD`, I look up `WOR` and check the five characters starting at each candidate.
 
 This gives us the common **seed-and-extend** pattern:
 
@@ -202,13 +93,7 @@ WORRYWORLD
 
 The seed `WOR` appears twice, but only one location contains `WORLD`.
 
-The index answers:
-
-> Where might the query belong?
-
-The verifier answers:
-
-> How well does it actually match?
+There's a small detail hiding in this example. If I'd used `RLD` instead, the index would have returned 8 and 28. The seed starts two characters into my query, so I'd subtract two from each hit before checking the full word.
 
 This split matters when imperfect matches are allowed:
 
@@ -228,48 +113,9 @@ Seed length is a trade-off:
 
 There is no universally correct seed length. It depends on the text, the alphabet, the query length, the amount of repetition, and the expected error rate.
 
----
-
-## Choose the Structure for the Question
-
-Not every search system needs the same result. Some systems must report every exact position. Some only need promising regions for a slower comparison.
-
-Others only need to estimate whether two large strings are broadly similar. The choice of data structure depends in part on which information the final question requires.
-
-| Goal | Suitable approach |
-|---|---|
-| Find exact occurrences | Full substring index, suffix array, or FM-index |
-| Find promising regions | Seeds or minimizers |
-| Estimate broad similarity | Sketch |
-
-This distinction matters because these structures are not simply faster or slower versions of one another. They answer different questions.
-
----
-
 ## Hash Indexes: Fast but Memory-Hungry
 
-A substring index is often stored in a hash table:
-
-```text
-"HEL" -> [1, 11, 21]
-"WOR" -> [6, 26]
-"RLD" -> [8, 28]
-```
-
-Searching is straightforward:
-
-```text
-Take a seed from the query
-            |
-            v
- Look it up in the table
-            |
-            v
-Retrieve candidate positions
-            |
-            v
-     Verify the query
-```
+For a fixed seed length I can use the seed as a hash key and store a list of positions as the value.
 
 Hash-table lookup is usually very fast. The cost is memory. Storing every substring and every position may require much more space than the original text.
 
@@ -282,7 +128,7 @@ Implementations can encode substrings compactly, but the basic trade-off remains
 
 Hash indexes are useful when fast lookup matters and the index fits comfortably in memory. For enormous references, more compact structures may be better.
 
----
+The lookup itself can be cheap even when the rest of the search is painfully slow. A seed with a million hits still leaves me with a million positions to consider. I'd look at the lengths of those lists before spending much time tuning the hash function.
 
 ## Compact Exact Search: Suffix Arrays and FM-Indexes
 
@@ -322,13 +168,7 @@ The **Burrows-Wheeler Transform**, or BWT, rearranges the text into a form that 
 
 An **FM-index** adds counting information around the BWT so the compressed representation can also be searched.
 
-For a query such as:
-
-```text
-WORLD
-```
-
-the search processes characters from right to left:
+For `WORLD`, backward search builds the following patterns.
 
 ```text
 D
@@ -338,15 +178,7 @@ ORLD
 WORLD
 ```
 
-Each added character narrows the range of suffixes that could contain the query.
-
-The mechanism is more involved than the hash-index example. The useful idea is simpler:
-
-> An FM-index stores enough information to repeatedly narrow the possible match range without scanning the whole text.
-
-This makes it valuable when the reference is enormous and keeping the index in memory matters.
-
----
+At each step I keep the interval of suffixes beginning with the current pattern. An empty interval lets me stop early. The width of the final interval tells me how many matches there are. Reporting their positions takes additional work.
 
 ## Store Less: Minimizers and Sketches
 
@@ -356,27 +188,15 @@ Sometimes even a compact exact index contains more detail than we need.
 
 A minimizer index stores selected k-mers instead of every k-mer.
 
-Imagine moving overlapping windows across:
+As a toy example, take windows of three overlapping 3-mers and choose the alphabetically smallest one in each window.
 
 ```text
-HELLOWORLDHELLOTHEREHELLOWORLD
+HEL ELL LLO  -> ELL
+ELL LLO LOW  -> ELL
+LLO LOW OWO  -> LLO
 ```
 
-Within each window, choose one representative k-mer using a consistent rule.
-
-Those selected pieces act like landmarks:
-
-```text
-Choose representative pieces
-            |
-            v
- Store fewer index entries
-            |
-            v
-Find promising regions quickly
-```
-
-Nearby windows often choose the same representative, so the index can be much smaller. The trade-off is that some detail is deliberately discarded.
+The first two windows selected the very same occurrence of `ELL`. I only need to store that position once. The query has to use the same selection rule, including how ties are handled.
 
 Minimizers are useful when searching or aligning long sequences, where indexing every k-mer would be excessive.
 
@@ -400,25 +220,9 @@ Run full comparison only when needed
 
 Sketches are useful for fast screening, clustering, and similarity search. They are approximate and normally cannot report exact matching coordinates.
 
-The difference is:
-
-| Structure | Main question |
-|---|---|
-| Full index | Where does this query occur? |
-| Minimizer index | Which regions are promising? |
-| Sketch | Are these large strings probably similar? |
-
----
+If I want to know where a read aligns, a similarity estimate alone won't tell me. If I want to shortlist a few related genomes from a large collection, that estimate might save a lot of work.
 
 ## How the Same Ideas Power Genome Search
-
-A DNA sequence is simply a very large string over a small alphabet:
-
-```text
-A C G T
-```
-
-The terminology changes, but the engineering pattern remains familiar:
 
 | General string search | Genome search |
 |---|---|
@@ -453,7 +257,14 @@ Examples include:
 | Kraken | Classify sequences using exact k-mer matches |
 | Mash | Compare compact sequence sketches |
 
-Biological data adds several complications.
+One reason I like the example with `RLD` is that it also shows where the arithmetic starts to break down. Suppose I insert an extra character before the seed.
+
+```text
+reference  WO-RLD
+query      WOXRLD
+```
+
+Now `RLD` starts three characters into the query and two into the reference word. Subtracting the query offset puts my candidate one position too far to the left. A mapper can use nearby seed hits to suggest a region and let an alignment account for the gap.
 
 ### Reverse complements
 
@@ -463,67 +274,8 @@ DNA has two strands. A query may match in its original direction or as its rever
 
 The same seed may occur thousands of times, producing many candidate positions.
 
-### Mutations and sequencing errors
-
-The query may differ from the reference even when it comes from the same biological region.
-
-### Insertions and deletions
-
-Characters may be missing or added, so verification may require alignment rather than simple equality.
-
 ### Circular sequences
 
 Some genomes are circular. A match may cross the arbitrary point where the sequence file begins and ends. These details make genome search harder, but they do not change the underlying strategy.
 
-First, avoid searching everywhere. Then spend detailed alignment work only where a real match may exist.
-
----
-
-## The General Engineering Pattern
-
-The main lesson is larger than bioinformatics:
-
-```text
-       Preprocess stable data
-                 |
-                 v
-    Build a searchable summary
-                 |
-                 v
-      Find likely candidates
-                 |
-                 v
-Run expensive work only there
-```
-
-The same pattern appears in:
-
-- database indexes
-- full-text search engines
-- log search
-- spell checking
-- plagiarism detection
-- document similarity
-- malware signature matching
-- genome alignment
-
-This is why deleting data is often a weak first response to slow search. Deleting half the data may make a linear scan roughly twice as fast.
-
-But it is still a linear scan.
-
-A better question is:
-
-> Why are we checking everything for every query?
-
-When evaluating a search system, ask:
-
-1. What data is indexed?
-2. How expensive is the index to build?
-3. How much memory does it use?
-4. How are candidate matches found?
-5. How are candidates verified?
-6. Are differences allowed?
-7. Is the result exact or approximate?
-8. Do we need exact positions, or only similarity?
-
-What I find useful about these approaches is how much work can be avoided by organizing the data before searching. Which comparisons can be skipped depends on the index, the query and the kind of result needed.
+In the little example I can see both copies of `WORLD` at a glance. If a read matches both copies equally well, the index has answered the search question perfectly. I still don't know which copy the read came from.

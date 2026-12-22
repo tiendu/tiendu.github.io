@@ -1,7 +1,7 @@
 ---
 title: "Let the Chunk Tell You Where It Belongs"
 date: 2026-08-28
-updatedDate: 2026-12-02
+updatedDate: 2026-12-23
 description: "An experiment in encoding a chunk position in its size so downloaded bytes can remain useful when transfer bookkeeping is lost."
 topic: "Engineering Notes"
 keywords:
@@ -14,6 +14,7 @@ keywords:
 urlSlug: "self-identifying-file-chunks"
 pinned: false
 ---
+
 I was thinking about resumable downloads again. Suppose I am downloading a 200 GB file in parallel. A bunch of chunks finish.
 
 Then the process dies. Worse, the little SQLite database tracking progress is gone too.
@@ -74,7 +75,7 @@ I still know the order:
 
 No labels. The stack height tells me where it belongs. For a download, page count becomes chunk size.
 
-## The byte version
+## Give each chunk a different size
 
 Suppose my chunks are around 16 MiB.
 
@@ -110,16 +111,11 @@ def chunk_index(size: int) -> int:
     return delta // STEP
 ```
 
-Now recovery starts with:
+The result is a candidate index. I'll still check that it falls inside this particular download and that the bytes are the ones I expected.
 
-```python
-size = path.stat().st_size
-index = chunk_index(size)
-```
+There's a limit to this trick. With these constants the size reaches zero at index 65,536. I'd check the total capacity before starting a transfer, and change the layout well before the chunks got inconveniently small.
 
-The temporary filename does not matter. Rename the chunk to `foo`, `whatever`, or `tmp-123`. Its size still tells me which chunk it is.
-
-## The offset is derived too
+### Finding the offset
 
 Back to the paper stacks.
 
@@ -147,29 +143,7 @@ def chunk_offset(index: int) -> int:
     )
 ```
 
-Then:
-
-```python
-size = path.stat().st_size
-index = chunk_index(size)
-offset = chunk_offset(index)
-```
-
-On POSIX systems I can write the chunk directly into the final file:
-
-```python
-os.pwrite(fd, data, offset)
-```
-
-So the relationship is:
-
-```text
-chunk size
-    -> chunk index
-    -> byte offset
-```
-
-That is enough to reconstruct placement.
+For example, chunk 2 starts after the first two chunks, at byte offset 33,554,176. If I lose the progress database, the length of that third file gives me both its index and its starting offset.
 
 ## The tail breaks the pattern
 
@@ -206,111 +180,18 @@ If I store the final stack naturally, I get:
 
 Now the last stack has lost its identity. It no longer looks like the fourth stack in the sequence.
 
-## Temporary padding fixes it
+I can keep the nine-page stack by adding seven blank pages. I only need the first two when I put the document back together.
 
-Instead, I keep the final stack at its expected size:
-
-```text
-2 real pages
-7 blank pages
--------------
-9 pages total
-```
-
-Now the stored stacks are still:
-
-```text
-12 -> 11 -> 10 -> 9
-```
-
-The blank pages are padding.
-
-**Padding preserves the shape that tells me where the chunk belongs.**
-
-For a downloader, the same thing can happen with the final temporary chunk.
-
-Suppose the next encoded chunk should logically be:
-
-```text
-15.9 MiB
-```
-
-but only:
-
-```text
-3.2 MiB
-```
-
-of the source file remain. The temporary object can still have the encoded logical size. After assembly, the padding disappears.
-
-The final file contains only real bytes.
-
-## The chunks are not the product
-
-This part matters. I am not proposing a permanent storage format where every file carries padded chunks forever. The final file is the product.
-
-The chunks are temporary recovery objects.
-
-The lifecycle is:
-
-```mermaid
-flowchart TD
-    accTitle: Recover a transfer from surviving temporary chunks
-    accDescr: If progress metadata is lost after a crash, surviving chunks can be inspected and mapped back to their positions before resuming missing data.
-    Start["Download starts"] --> Chunks["Temporary chunks accumulate"]
-    Chunks --> Crash["Process crashes"] --> Scan["Scan surviving chunks"]
-    Scan --> Index["Size to index to byte offset"]
-    Index --> Resume["Resume missing ranges"] --> Assemble["Assemble file"]
-    Assemble --> Cleanup["Delete temporary chunks"]
-```
-
-So padding is temporary structural redundancy.
-
-And it does not necessarily mean transmitting or physically writing a giant block of zeroes.
-
-Depending on the implementation and filesystem, the receiver can establish the logical size locally, for example with truncation or sparse-file behavior.
-
-The important thing is that the temporary chunk keeps the size that identifies it.
-
-## The original size tells me what to keep
-
-I do not need a separate `padding_length`.
-
-For the paper example:
-
-```text
-original document size = 35 pages
-```
-
-The final stack starts after:
-
-```text
-12 + 11 + 10 = 33 pages
-```
-
-So:
-
-```text
-35 - 33 = 2 real pages
-```
-
-The remaining seven are padding.
-
-For files:
+For a download I'd fill the unused end of the temporary file with zeros locally. The source only has to send the real bytes.
 
 ```python
-real_tail_size = original_size - final_chunk_offset
+position = chunk_offset(index)
+real_size = min(chunk_size(index), original_size - position)
 ```
 
-Or just assemble the padded chunks and trim the final file:
+I'd check that the transfer delivered exactly `real_size` bytes before adding any padding. Otherwise I could very efficiently turn an interrupted download into a file of the expected size.
 
-```python
-os.ftruncate(fd, original_size)
-```
-
-That keeps the metadata small.
-
-## Leave some space between valid sizes
+#### Leave some space between valid sizes
 
 I would not make chunk sizes differ by one byte.
 
@@ -336,203 +217,74 @@ I prefer some distance:
 
 Now most small truncations land on an invalid size.
 
-```python
-delta = BASE_SIZE - size
+Losing exactly 256 bytes is a different story. Chunk 0 now has precisely the size I assigned to chunk 1. Worse, if the real chunk 1 survives, I have two candidates for the same position.
 
-if delta % STEP != 0:
-    raise ValueError("incomplete or unknown chunk")
-```
+This is where I'd stop trusting the length.
 
-The unused sizes become a cheap structural check.
+## Which files can I keep?
 
-## I still keep a checksum
+I'd keep a small manifest separate from the disposable progress database. It identifies the source version and records the original length, chunk layout and expected checksum of each stored chunk, including any padding.
 
-Size tells me identity. It does not prove the bytes are correct. A chunk can have the right size and still contain bad data.
+If I generate those checksums as I download, I have to preserve them too. A checksum calculated for the first time after the crash can't tell me whether the file was damaged before I got there.
 
-So I keep an MD5 for each completed chunk.
-
-```python
-import hashlib
-
-
-def md5(path) -> str:
-    digest = hashlib.md5()
-
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(1024 * 1024), b""):
-            digest.update(block)
-
-    return digest.hexdigest()
-```
-
-I am using MD5 here to catch accidental corruption, not as a security primitive.
-
-The split is simple:
-
-```text
-size
-    -> identity
-
-hash
-    -> integrity
-```
-
-The hash does not have to tell me which chunk it belongs to. The size already did that.
-
-## Crash recovery becomes simple
-
-Now go back to the failed 200 GB download.
-
-I have a directory full of anonymous temporary files:
-
-```text
-tmp-a91c
-tmp-17dd
-foo
-bar
-whatever
-```
-
-I scan them:
+Here's the scan, assuming `hashes` is an ordered list from that manifest and `checksum` reads a file in blocks.
 
 ```python
 surviving = {}
 
 for path in parts:
     size = path.stat().st_size
-
+    if size <= 0:
+        continue
     try:
         index = chunk_index(size)
     except ValueError:
         continue
+    if index >= len(hashes) or index in surviving:
+        continue
+    if checksum(path) == hashes[index]:
+        surviving[index] = path
 
-    surviving[index] = path
+missing = sorted(set(range(len(hashes))) - surviving.keys())
 ```
 
-Now I know which chunks survived.
+A bad candidate no longer displaces a good one. I can fetch the missing ranges as long as the remote object is still the version I started with. If it has changed, I'd start a fresh transfer.
 
-If I have expected hashes:
+```mermaid
+flowchart TD
+    accTitle: Recover a transfer from surviving temporary chunks
+    accDescr: If progress metadata is lost after a crash, surviving chunks can be inspected and mapped back to their positions before resuming missing data.
+    Start["Download starts"] --> Chunks["Temporary chunks accumulate"]
+    Chunks --> Crash["Process crashes"] --> Scan["Scan surviving chunks"]
+    Scan --> Index["Size to index to byte offset"]
+    Index --> Resume["Resume missing ranges"] --> Assemble["Assemble file"]
+    Assemble --> Cleanup["Delete temporary chunks"]
+```
+
+## Putting the file back together
+
+For a single writer I can walk the chunks in order and copy just the useful bytes from each one. This version assumes the files have already passed the scan and stay unchanged during assembly.
 
 ```python
-for index, path in list(surviving.items()):
-    if md5(path) != hashes[index]:
-        del surviving[index]
+with open("output.partial", "xb") as out:
+    for index in range(len(hashes)):
+        left = min(chunk_size(index), original_size - out.tell())
+        with surviving[index].open("rb") as part:
+            while left > 0:
+                block = part.read(min(left, 1024 * 1024))
+                if not block:
+                    raise EOFError("short chunk")
+                out.write(block)
+                left -= len(block)
+    if out.tell() != original_size:
+        raise ValueError("unexpected output length")
 ```
 
-The missing chunk indexes are just:
+I'd verify the assembled file against an independent whole-file checksum when available, then publish it and remove the temporary chunks. If assembly fails, I can discard the partial output and keep the verified parts.
 
-```python
-missing = [
-    index
-    for index in range(expected_chunk_count)
-    if index not in surviving
-]
-```
+Would I use this for an ordinary downloader? Usually I'd put the index in the filename. That takes a few characters, works with fixed-size ranges and makes it quite obvious which part I'm looking at.
 
-Those are the ranges I download again. The chunks I already paid bandwidth and time for stay useful.
-
-## Then assemble
-
-Once every chunk is present:
-
-```python
-fd = os.open(
-    "output.bin",
-    os.O_RDWR | os.O_CREAT,
-    0o644,
-)
-
-try:
-    for index, path in sorted(surviving.items()):
-        position = chunk_offset(index)
-
-        with open(path, "rb") as src:
-            while block := src.read(1024 * 1024):
-                os.pwrite(fd, block, position)
-                position += len(block)
-
-    os.ftruncate(fd, original_size)
-
-finally:
-    os.close(fd)
-```
-
-Then delete the temporary chunks.
-
-No special long-term format.
-
-No permanent padding. Just a transfer that can recover more of its own state from the bytes that survived.
-
-## I am not trying to eliminate metadata
-
-This still needs a small transfer definition.
-
-Something like:
-
-```text
-source
-original file size
-base chunk size
-step
-expected chunk count
-chunk hashes
-```
-
-That is fine. Those are source-of-truth values.
-
-What I want to avoid depending on is mutable duplicated state like:
-
-```text
-temporary filename
-chunk index
-offset
-expected size
-complete = true
-```
-
-when most of it can be derived.
-
-The distinction is:
-
-```text
-store what cannot be derived
-derive what can
-```
-
-## Why I like this
-
-This is not about saving a few integers. Storage is cheap. Synchronization bugs are not.
-
-A conventional resumable download often has:
-
-```text
-temporary bytes
-        ↕
-progress metadata
-```
-
-and both sides have to survive and agree.
-
-I would rather make the temporary chunks slightly more self-describing:
-
-```text
-chunk size
-    -> chunk index
-    -> offset
-
-padding
-    -> keeps the tail inside the same rule
-
-hash
-    -> verifies the bytes
-
-original file size
-    -> removes the padding
-```
-
-If the progress database survives, great. If it does not, the downloaded bytes still have something to say about themselves.
-
-What appeals to me here is the possibility of deriving some progress metadata from the files themselves. I would still keep explicit metadata where it makes recovery simpler or more reliable.
+The case I find interesting is the one I started with. All the filenames are meaningless, my progress database is gone, and I still have a directory full of perfectly good bytes.
 
 I have been calling these self-identifying chunks. I do not know if that is the right name.
 

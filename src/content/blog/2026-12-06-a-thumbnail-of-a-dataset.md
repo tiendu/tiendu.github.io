@@ -1,6 +1,7 @@
 ---
 title: "A Thumbnail of a Dataset"
 date: 2026-12-06
+updatedDate: 2026-12-23
 description: "A small experiment in reducing tabular data without losing all its peculiarities, and the trade-offs between statistical resemblance and edge-case coverage."
 topic: "Engineering Notes"
 keywords:
@@ -15,31 +16,9 @@ urlSlug: "a-thumbnail-of-a-dataset"
 
 I was thinking about JPEG compression recently. There is something rather interesting about being able to throw away a considerable amount of information from a photograph and still recognize what I am looking at.
 
-Some details disappear. The edges may become a little less convincing. The sky still looks like the sky. Depending on what I want to do with the photograph, I might not particularly care about the missing details.
-
 That made me wonder whether something similar could be done with a dataset. Not compressing the bytes with gzip, but actually throwing away observations. Could I keep a small collection of real rows that still gives me some idea of what the original data looks like, including the parts that are a little unusual?
 
-I do not know how far the analogy holds. A photograph and a table are very different things. But I thought it would be interesting to try a small experiment and see where the idea breaks.
-
-## Sometimes I just need less data
-
-Suppose I have a large export from an application. There are hundreds of millions of transactions, and the file is far too large to carry around comfortably on my laptop. I am not trying to estimate the revenue of the business or train a model. I am trying to write a parser, test a transformation, or understand why some records behave differently from the others.
-
-I might start with something like this:
-
-```bash
-head -n 1001 transactions.csv > small.csv
-```
-
-This is fine for a simple CSV with a header and one physical line per record. Quoted fields containing newlines are one reason to use a CSV parser instead. If I already have a DataFrame, I can also take a random sample:
-
-```python
-small = df.sample(n=1000, random_state=42)
-```
-
-Both are perfectly reasonable starting points. But the first depends on the order of the records, and the second may leave out some of the things I actually want to encounter during development.
-
-Imagine the original dataset contains these rows:
+Suppose I'm writing a parser for a large transaction export. I want a file small enough to open on my laptop. If one row in the original can break the parser, I'd quite like to bring that row along.
 
 | Country | Amount | Status |
 | --- | ---: | --- |
@@ -53,7 +32,7 @@ Imagine the original dataset contains these rows:
 
 If I can keep only four rows, I would probably keep one of the ordinary US transactions, the transaction from Vietnam, the large amount and the missing amount. I am not preserving the relative frequencies of the original. I am deliberately keeping things that might require different behavior from my program.
 
-Someone estimating average transaction size would have good reasons to make a different choice. That is the first complication in the experiment: the usefulness of a smaller dataset depends on why I want it.
+I'd make a different choice if I were estimating average transaction size.
 
 ## What happens to rare events?
 
@@ -64,23 +43,9 @@ P(at least one) = 1 - C(99,980, 1,000) / C(100,000, 1,000)
                 ≈ 18.2%
 ```
 
-This is not a defect in random sampling. It is doing exactly what I asked it to do. A rare condition remains rare in expectation. The problem is that I may only need a single example of the condition to exercise a branch of my code, and I would rather not miss it.
+I'd usually miss the condition entirely. That's a perfectly reasonable outcome for a random sample and a disappointing one for a test fixture.
 
-Of course, keeping one unusual row does not tell me how often that condition occurs. The two questions are different:
-
-```text
-How frequently does this happen?
-
-Does my small dataset contain an example of it?
-```
-
-For the first, I would care about the sampling design and the uncertainty of my estimates. For the second, I might be willing to sacrifice some resemblance to the original frequencies in exchange for broader coverage.
-
-## Perhaps some rows tell me more than others
-
-I wanted to see whether I could assign a score to a row without knowing what the downstream program does.
-
-For a categorical column, a value that occurs only ten times might be worth noticing. For a numerical column, an observation at the extreme end of the distribution might be worth keeping. Missing values might matter too, particularly if different columns become missing together.
+## How much is the second example worth?
 
 A simple starting point would be to encode each row as a collection of features. Here is a made-up example:
 
@@ -96,29 +61,15 @@ country/status = VN/failed
 amount/latency = upper 1% bin / middle bin
 ```
 
-These are not machine learning features in any particularly sophisticated sense. They are just descriptions of the row. I count how often each description occurs in the full dataset.
-
-I leave the row identifier out. If every unique identifier were treated as rare information, nearly every row would become equally special. Recognizing which columns are identifiers, text, measurements or categories is itself a difficult problem in an unfamiliar dataset. Here I know the schema because I generated the data.
-
-### A score that does not change
+I left out the row ID. Giving every row credit for a value that occurs exactly once seemed a little generous.
 
 For a feature `f` occurring in `n_f` of the `N` rows, one possible rarity score is `-log(n_f / N)`. The average of these scores gives a simple score for the row.
 
-In the experiment, the features are represented as integer codes in a NumPy array. Each column of that array corresponds to a family of descriptions and each code has its own frequency.
-
-```python
-rarity = -np.log(freq[features] / len(df)).mean(axis=1)
-```
-
-Here `freq` is an array of feature counts. I can sort by `rarity` and keep the first thousand rows, breaking ties randomly with a fixed seed.
-
-The awkward part is that a row may have a high score for the same reasons as the previous hundred rows. I could end up keeping many observations of a rare kind while missing another kind entirely. A static score does not know what I have already chosen.
-
-### A score that changes
+I can sort by that score once and take the first thousand rows. The trouble is that a thousand examples of the same rare value might keep winning.
 
 Suppose I have already kept an example of a failed transaction from Vietnam. The next one may still be useful, particularly if it has a different amount or a different pattern of missing values. But it should probably receive less credit for the part that has already been represented.
 
-I used the following deliberately simple rule:
+So I tried scoring the remaining rows again after each selection.
 
 ```text
 scale(f) = 1 + sqrt(original_count(f)) / 10
@@ -130,23 +81,7 @@ score(row) = sum(gain(f) for each feature f in row)
 
 Initially, every feature contributes one unit to a row's score. Once a row is selected, the counts for its features increase and their future contributions decrease. A common feature loses its contribution more slowly than a rare feature because its scale is larger.
 
-The square root and the divisor of ten are choices I made for this experiment, not parameters derived from statistical theory. The rule is neither an estimator of Shannon information nor an automatic measure of business importance. It is a small heuristic for encouraging diversity without completely ignoring common observations.
-
-The core selection loop is essentially this:
-
-```python
-count = np.zeros(len(freq), dtype=int)
-scale = 1 + np.sqrt(freq) / 10
-selected = []
-
-for _ in range(budget):
-    gain = 1 / (1 + count / scale)
-    scores = gain[features].sum(axis=1)
-    scores[selected] = -np.inf
-    best = rng.choice(np.flatnonzero(scores == scores.max()))
-    selected.append(best)
-    count[features[best]] += 1
-```
+I picked the square root and the divisor of ten for this experiment. They're knobs I can turn. I have no reason to think they're optimal.
 
 The full script groups rows with identical feature codes and evaluates one score per group. It still selects actual rows without replacement. This avoids rescoring every individual row when many rows are indistinguishable under the chosen representation. It is still an in-memory experiment and not a particularly clever solution for a file larger than RAM.
 
@@ -177,53 +112,21 @@ I compared five ways of reducing the dataset:
 | Rarity | Keep rows with the largest static rarity scores |
 | Coverage | Greedily select rows using the changing feature score |
 
-Every method receives the same budget of 100, 300, 1,000 or 3,000 rows. Each experiment runs across five seeds (11, 22, 33, 44 and 55), on the same generated dataset. Head is deterministic; repeating it does not produce independent observations. The coverage and rarity selections use prefixes of their respective orders for different budgets; stratified samples are drawn separately. The stratified baseline uses only one reasonable grouping, not every possible form of stratified sampling.
+I tried budgets of 100, 300, 1,000 and 3,000 rows with five seeds (11, 22, 33, 44 and 55) on the same table. Head always gives the same result. Rarity and coverage use prefixes of their selection orders. I drew the stratified samples separately.
 
 There are no observation weights and no synthetic rows in the output. I wanted the result to be a small ordinary table that could be given to an existing program without changing the program to understand weights.
 
-## Looking at what remains
+## A thousand rows
 
 ![Amount versus latency in the full synthetic dataset and five 1,000-row subsets, on the same axes.](/assets/images/dataset_thumbnail_sampling.svg)
 
-All the reduced tables here have 1,000 rows, one percent of the original. The plot shows the first seed. The horizontal axis is logarithmic, and rows missing either plotted value are omitted. The full dataset has lower marker opacity to help with overplotting, so point darkness is not directly comparable across panels.
-
-The head, random and stratified subsets look reasonably similar in the main cloud. The high-latency transactions and extreme amounts are easy to miss. The rarity method, on the other hand, pulls a lot of observations toward the edges. The coverage method brings back some of those observations while retaining more of the ordinary cloud.
-
-What looks like a better picture depends rather a lot on what I am looking for. So I wanted to compare several properties separately instead of deciding, by eye, which one looks most like the original.
-
-### Numerical distributions
-
-![Empirical cumulative distributions of amount and latency for the original dataset and the five reduced datasets.](/assets/images/dataset_thumbnail_distributions.svg)
-
-These empirical cumulative distribution functions show the fraction of nonmissing observations at or below each value. Unlike a smoothed density curve, they do not require a choice of bandwidth. Missing values are measured separately.
-
-For each of the three numerical columns I measure the Kolmogorov-Smirnov (KS) distance between its empirical distributions in the original and reduced tables. This is the largest vertical distance between the two cumulative distribution functions. I average the distances across the columns. Smaller is better if I care about the marginal numerical distributions. I am using the statistic as a descriptive distance, not interpreting its hypothesis-test p-value, since the reduced table is selected from the full table.
-
-For categorical columns, I use total variation (TV) distance, half the sum of absolute differences between the original and reduced category frequencies, averaged across the three columns. A value of zero means the corresponding distributions match.
-
-The random and proportional stratified samples do much better here. It is quite easy to see why: the other two methods are intentionally pulling uncommon observations into the result. They cannot do that at no cost to the unweighted frequencies.
-
-### Relationships between columns
-
-![Pearson correlation matrices for the original and reduced tables, with a common color scale from minus one to one.](/assets/images/dataset_thumbnail_correlations.svg)
-
-I also calculated Pearson correlations between amount, latency and item count, using pairwise complete observations. This is a limited view of relationships, but it catches something that a comparison of individual column distributions would miss.
-
-In this particular dataset the extreme amounts are injected after generating item counts and latencies. They weaken the original Pearson correlations substantially. A random sample that misses those values may therefore look much more strongly correlated than the full dataset. The rarity and coverage selections also change the balance of the data, in the other direction.
-
-I measure the average absolute change over the three distinct correlation pairs. A smaller error is preferable for this particular measure, but even a perfect match would tell me very little about nonlinear relationships or rare interactions. Notice that the scatter plots use a log amount axis, whereas these correlations use the raw values.
-
-### Unusual observations
+The first thing I looked for was a familiar shape in the scatter plots. Then I checked how often the unusual cases survived.
 
 ![For each reduction method and unusual condition, the fraction of five runs that retained at least one qualifying row.](/assets/images/dataset_thumbnail_rare_events.svg)
 
-This figure answers a rather different question: did a condition appear at all in the reduced dataset? The cells report the fraction of five runs containing at least one qualifying row. They do not report how accurately its frequency was preserved.
-
 At 1,000 rows, both the rarity and coverage methods retained all six kinds of unusual observation in all five runs. Random sampling always retained a missing amount, but none of its five runs retained an amount above 10,000. This is not surprising given the probability calculation earlier. Five runs are far too few to estimate such probabilities precisely.
 
-I had expected the dynamic score to offer an improvement over rarity alone. At this budget, both reached the same rare-event coverage. The difference is that the dynamic rule distorted the numerical distributions less. On the correlation metric, however, rarity actually performed better. There is no single winner here.
-
-### Putting the measurements together
+That seemed encouraging until I looked at the missing values.
 
 Here are the means across the five runs for the 1,000-row budget. The missing-rate error is the mean absolute difference in missing-value proportions across the three numerical columns.
 
@@ -235,48 +138,39 @@ Here are the means across the five runs for the 1,000-row budget. The missing-ra
 | Rarity | 0.3449 | 0.2102 | 0.1763 | 0.1065 | 100% |
 | Coverage | 0.1204 | 0.1828 | 0.2493 | 0.0218 | 100% |
 
-Event coverage is the mean fraction of the six condition types present in each run. It is not the proportion of unusual rows retained. The four error columns are distances or absolute differences, for which smaller is better; event coverage is a proportion, for which larger is better under this testing objective.
+Event coverage counts how many of the six conditions appear at least once. A single missing amount gets just as much credit as three hundred of them.
 
 I find the missing-rate column particularly useful. The rarity sample has a mean missing-rate error of more than ten percentage points. This is a considerable change to the original table. Coverage is less extreme, but even that method has an error of over two percentage points. I would not quietly substitute either subset for the original in a report.
 
-## How much can I throw away?
+The other columns helped me see what I'd traded away.
+
+![Empirical cumulative distributions of amount and latency for the original dataset and the five reduced datasets.](/assets/images/dataset_thumbnail_distributions.svg)
+
+For each numerical column I measured the largest vertical gap between its two cumulative distributions (KS distance), then averaged across columns. For categorical columns I used total variation, half the sum of the absolute differences in category proportions, averaged across the three columns. Smaller distances mean closer agreement.
+
+![Pearson correlation matrices for the original and reduced tables, with a common color scale from minus one to one.](/assets/images/dataset_thumbnail_correlations.svg)
+
+In this particular dataset the extreme amounts are injected after generating item counts and latencies. They weaken the original Pearson correlations substantially. A random sample that misses those values may therefore look much more strongly correlated than the full dataset. The rarity and coverage selections also change the balance of the data, in the other direction.
+
+I measure the average absolute change over the three distinct correlation pairs. A smaller error is preferable for this particular measure, but even a perfect match would tell me very little about nonlinear relationships or rare interactions. Notice that the scatter plots use a log amount axis, whereas these correlations use the raw values.
+
+I had expected the dynamic score to offer an improvement over rarity alone. At this budget, both reached the same rare-event coverage. The difference is that the dynamic rule distorted the numerical distributions less. On the correlation metric, however, rarity actually performed better. There is no single winner here.
+
+## Can I get away with a hundred?
 
 ![Trade-off curves for numerical distribution distance, categorical distance, correlation error and event coverage as the retained row fraction increases.](/assets/images/dataset_thumbnail_distortion.svg)
 
-The curves use four row budgets, from 0.1% to 3% of the original. Each point is the mean across five seeds, with the observed minimum and maximum shaded. These bands are not confidence intervals, and only one synthetic dataset was used.
-
 At a budget of just 100 rows, the coverage method already includes at least one example of all six event types in every run. Rarity averages five of the six, and random sampling averages only 10% of the event types. On the other hand, the numerical distribution distance for coverage is about 0.145, compared with about 0.082 for random. The advantage is specific to the question I am asking.
-
-The coverage rule is not guaranteed to improve every statistical measurement as I give it more rows. It is optimizing a feature score, not those measurements. The correlation-error curve, for example, does not decrease at every step. The definition of quality is still the part I am least certain about.
 
 ![Animation showing the original scatter plot followed by nested coverage-based subsets of 3,000, 1,000, 300 and 100 rows for seed 11.](/assets/images/dataset_thumbnail_progression.gif)
 
 *The same actual rows are progressively removed from a nested selection, not regenerated at each frame. The axes remain fixed; marker size and opacity change to make smaller subsets visible.*
 
-In the smallest frame the shape of the original is still somewhat recognizable, and some unusually large amounts and slow transactions survive. But the picture does not show everything about the table. The categorical frequencies, missingness and other dimensions may have changed quite considerably. I would be careful about drawing a broader conclusion from the animation alone.
-
-## Apparently, people have thought about this before
-
-As I read more about representative subset selection, I found that many of the ideas I had been playing with already existed in more rigorous forms.
-
-Coresets, for instance, construct small, sometimes weighted representations intended to approximate particular computations on a larger dataset. Feldman, Schmidt and Sohler's work on [constant-size coresets for k-means, PCA and projective clustering](https://doi.org/10.1137/18M1209854) is one example. The objective being approximated is important. My little subset does not carry a comparable approximation guarantee.
-
-There is also a substantial literature on submodular selection. The diminishing gain in the feature score above is a simple instance of that idea. If `S` is the set of rows I have retained and `c_f(S)` is the count for feature `f`, the corresponding set objective is
-
-```text
-F(S) = sum over f of sum over j = 0 ... c_f(S)-1:
-                         1 / (1 + j / scale(f))
-```
-
-Each successive contribution is positive but no larger than its predecessor. A row's marginal gain can therefore only stay the same or decrease as the selected set grows. This is a monotone submodular objective, for fixed feature encodings and scales, and greedy selection under a cardinality constraint has a classical approximation guarantee for maximizing that objective. It does not have the same guarantee for preserving a distribution, reproducing a bug or answering an arbitrary query.
+The feature score has a familiar property. Each additional example of a feature earns a little less credit. I found some useful reading on submodular selection while trying to put a name to that idea.
 
 [Data Summarization at Scale: A Two-Stage Submodular Approach](https://proceedings.mlr.press/v80/mitrovic18a.html) (Mitrovic et al., 2018) explores submodular summarization at scale. [apricot](https://jmlr.org/papers/v21/19-467.html) (Schreiber et al., 2020) is an existing Python package for submodular subset selection. Both are worth looking at before building something more serious. And proportional stratified sampling, which I used as a baseline, already provides a useful answer when I know which groups matter.
 
-I am not trying to introduce a new mathematical technique here. What interests me is the engineering interface: whether some of these ideas could be made useful to somebody who simply wants a smaller development dataset and does not have a particular model or statistical query in mind.
-
 ## Where the analogy breaks
-
-A photograph and a table do not have the same notion of resemblance. In a photograph, a human can often recognize the objects despite a loss of detail. With a dataset, the properties that matter depend on what somebody intends to do with it.
 
 Consider two very small tables:
 
@@ -289,11 +183,7 @@ Consider two very small tables:
 
 The individual distributions of `x` and `y` are identical in both tables. In A, their correlation is positive one; in B, negative one. Matching the marginal distributions is not enough to recognize the relationship. Matching pairwise correlations would not guarantee preservation of higher-order relationships either.
 
-There are many things I have not attempted to preserve: sequence and timing, duplicate multiplicities, foreign keys between tables, arbitrary joins, very high-dimensional interactions, exact aggregates, and the behavior of any real downstream program. Selecting unusual real rows can also make sensitive records easier to identify. It is not anonymization, and I would not use this technique alone to make private data safe to share.
-
-It might be useful to attach weights to representative observations, or to reserve some of the budget for an ordinary random sample. It might also be useful to treat the reduction as a rate-distortion problem: specify a row budget, define several distortions, and see which compromises are possible. But a weighting or quality score would have to come with a clearly stated objective. I do not have a general one, and I would not want a single number to give a false impression of certainty.
-
-There is another practical problem. The feature encoder knows the schema, and the selection engine works in memory. I have only evaluated one deliberately constructed dataset, and the event definitions reflect things I chose to inject. Five seeds test selection variability, not variability between real datasets. A useful general tool would need automatic handling of column types, scalable selection, and experiments on more varied data and actual testing workloads. It should report what it measures and what it does not measure, rather than pretend to preserve everything.
+I also knew the schema when I chose the features. I injected the very conditions I later looked for, and five seeds tell me about selection on one table. I'd need other datasets and actual parser failures to find out whether a small subset catches the bugs I care about.
 
 ## Reproducing the experiment
 
@@ -315,14 +205,10 @@ I ran the experiment with Python 3.13.5, NumPy 2.3.5, Pandas 2.2.3, SciPy 1.17.0
 
 The `--no-gif` option skips the animation if I only need the static figures and CSV results. The script uses fixed seeds; results can vary slightly with library versions, particularly in numerical calculations and tie breaking. The five methods operate on the same generated dataset and assert that each selection has the requested number of distinct rows.
 
-## A thumbnail, nothing more
-
-I think what I was looking for when I started this experiment was not necessarily a statistically representative sample. I wanted something small enough to carry around, quick enough to experiment with, and still containing some of the peculiarities of the original.
+## What I'd keep
 
 A random sample would be my first choice for many purposes. If I know the particular edge cases I need, I can often write a few fixtures much more directly. The small experiment above is somewhere in between those two situations, where I have some data and would like to explore it without already knowing all its peculiarities.
 
-I do not expect a thumbnail to tell me everything about a photograph. Likewise, I would not expect a small collection of observations to answer every question about a much larger dataset.
+If I handed somebody the little CSV, I'd put one sentence next to it.
 
-But sometimes I just want to get a sense of what I am looking at, and perhaps encounter a few things that I would otherwise have missed.
-
-I am still not sure whether this deserves a tool of its own. For now, it was an interesting way to spend a little time thinking about the difference between having less data and having less information.
+> I picked these rows because I wanted to see what could happen. Please don't use them to tell me how often it happens.

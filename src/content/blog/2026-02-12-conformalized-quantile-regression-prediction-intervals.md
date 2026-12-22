@@ -1,7 +1,7 @@
 ---
 title: "How Long Will My Job Take? A Practical Introduction to Conformalized Quantile Regression (CQR)"
 date: 2026-02-12
-updatedDate: 2026-12-06
+updatedDate: 2026-12-23
 description: "A small reproducible experiment on workload runtimes, standard deviation, standard error, quantile regression and conformal prediction intervals."
 topic: "Engineering Notes"
 keywords:
@@ -20,93 +20,25 @@ Our model says two hours.
 
 That is probably useful information. But if I were the person responsible for scheduling the workflow, I would have another question. How much confidence should I have in those two hours? Does the job normally finish within a few minutes of that prediction, or could it still be running tomorrow morning?
 
-The distinction matters when we are estimating costs, scheduling a downstream task, setting timeouts, or simply telling someone when they might expect their results.
+I tried four ways to put a 90% interval around a runtime prediction. Two of them landed at 89.08% and 90.08% overall coverage. On the largest jobs, one covered less than half the observations.
 
-It is tempting to reach for familiar measures of uncertainty, such as standard deviation and standard error. They are useful statistics, and there are plenty of situations where they are all we need. But they answer different questions from the one above.
+Here's how I got there.
 
-This post is an attempt to understand that difference through a small experiment, and to see where conformalized quantile regression (CQR) might be useful. The experiment is synthetic. It is not a benchmark from a real platform, and I would not use these numbers to configure anyone's production infrastructure.
-
-## What are we actually trying to estimate?
-
-Imagine a platform where workflows can range from a few gigabytes to several hundred gigabytes. Two jobs may use the same workflow but have different CPU allocations, memory limits, or storage throughput. A larger job may encounter memory pressure, more intermediate files, or an unusually slow stage.
-
-Here is a hypothetical example, just to illustrate the kind of question we are asking:
-
-| Input size | Predicted runtime | Plausible runtime range |
-| --- | ---: | ---: |
-| 1 GB | 5 min | 4–6 min |
-| 10 GB | 25 min | 18–35 min |
-| 100 GB | 120 min | 60–240 min |
-| 500 GB | 480 min | 180–1,200 min |
-
-The ranges above are not measured results or calibrated intervals. Notice, however, that a single error allowance would be rather inconvenient. The small jobs might be easy to predict. The large jobs might have a much wider range of possible outcomes.
-
-We do not just want to estimate the average runtime. We want a reasonable range for a **new, individual job**, using information we know before it starts.
-
-## Standard deviation and standard error
+## How certain am I about the next job?
 
 Suppose we have 1,000 independent observations from comparable jobs. Their average runtime is 100 minutes, and their sample standard deviation is 30 minutes.
 
-Standard deviation describes how much the observed runtimes vary around their mean. Standard error describes how uncertain our estimate of the mean is. For independent observations from the same population, the estimated standard error of the sample mean is:
-
-```text
-SE = SD / sqrt(n)
-   = 30 / sqrt(1000)
-   ≈ 0.95 minutes
-```
-
-Using a normal approximation, a 95% confidence interval for the population mean would be approximately:
-
-```text
-100 ± 1.96 × 0.95
-≈ [98.1, 101.9] minutes
-```
-
-If someone saw this interval in a monitoring dashboard, they might reasonably assume the next job would finish somewhere between 98 and 102 minutes. But that is not what the interval says.
-
-If individual runtimes were approximately normally distributed, a rough 95% prediction interval for a new observation would instead be:
-
-```text
-100 ± 1.96 × 30
-≈ [41, 159] minutes
-```
-
-Here I am treating the mean and standard deviation as well estimated and neglecting their small estimation uncertainty. An exact normal-theory prediction interval with estimated parameters uses a Student's t critical value and a factor of `sqrt(1 + 1/n)`.
+The standard error of the mean is about 0.95 minutes (`30 / sqrt(1000)`). A normal approximation gives me a 95% confidence interval of roughly 98 to 102 minutes for the mean. Individual jobs still have a standard deviation of 30 minutes.
 
 We could collect another million observations and make the standard error much smaller. That would not make the individual jobs any less variable.
 
-| Quantity | Question it helps answer |
-| --- | --- |
-| Standard deviation | How variable are the observations? |
-| Standard error | How uncertain is my estimate of a mean or another statistic? |
-| Confidence interval | What range is consistent with an unknown population parameter, under the stated procedure? |
-| Prediction interval | What range should contain a future observation, at the stated coverage level? |
-
-A confidence interval is not a prediction interval. This is the first distinction I would make before introducing a different algorithm.
-
-## What if variability depends on the job?
-
-For a regression model, one simple approach is to measure the standard deviation of its historical residuals (actual minus predicted runtime) and use a Gaussian prediction interval around its point prediction:
-
-```text
-predicted_runtime ± 1.645 × residual_SD
-```
-
-The multiplier is for a central 90% normal interval. This approximation needs something like centered, normally distributed residuals with constant variance, and ignores parameter-estimation uncertainty.
-
-If those assumptions are reasonable, I would be quite happy to start here. The calculation is easy, and the result is easy to explain.
-
-But the error distribution may depend on the input. The variation may grow with file size, and a job can be much later than predicted without being able to finish equally early. This gives us heteroscedasticity (nonconstant variance) and potentially asymmetric errors.
+It gets more interesting if I mix small and large jobs. In the synthetic workload below, a few extra minutes can matter quite a bit at one end of the graph and barely register at the other.
 
 ![Synthetic held-out workloads, with runtime dispersion increasing across input sizes and varying by workflow type.](/assets/images/cqr_runtime_distribution.png)
 
 The figure comes from the experiment later in this post. Both axes are logarithmic because the simulated input sizes and runtimes span several orders of magnitude.
 
-There are other reasonable ways to handle this. We could use different standard deviations for different workflow types, model the conditional variance, fit a log-runtime model, or choose an appropriate parametric distribution. None of those ideas becomes obsolete just because conformal prediction exists.
-
-What interests me about quantile regression is that it gives us a way to estimate the boundaries of a distribution directly, without first having to describe the entire distribution.
-
-## Predict the boundaries
+## Predicting two numbers
 
 An ordinary squared-error regression model attempts to estimate the conditional mean of the response. Quantile regression estimates a conditional quantile instead.
 
@@ -119,22 +51,9 @@ upper(x) = estimated 95th percentile of runtime given x
 
 Here `x` contains the features of the new job. The interval can change its width, and its upper and lower boundaries need not be symmetric around the mean prediction.
 
-The 95th percentile, for instance, is intended to be a value that about 95% of comparable observations fall at or below. It is not a confidence interval for the mean.
+I can fit those boundaries separately. That gives the model room to put a long tail on the slow side of a prediction. Whether the two fitted curves actually enclose 90% of future observations is another question.
 
-There is a catch. Our models are estimates. They may be inaccurate because of limited training data, misspecification, regularization, or a failure to learn the tails. Simply asking a model for the 5th and 95th percentiles does not mean the resulting intervals will cover 90% of future observations.
-
-This is where conformal calibration is useful.
-
-## Calibrate using data the model has not seen
-
-I find it helpful to separate two questions:
-
-- What shape should an interval have for a particular input?
-- How well do those intervals actually cover unseen observations?
-
-Quantile regression is responsible for the first question. Split conformal prediction gives us a way to address the second.
-
-We split our observations into three disjoint sets:
+Conformalized quantile regression (CQR) uses a separate calibration set to adjust the boundaries.
 
 ```text
 Training      Fit the prediction models
@@ -144,37 +63,13 @@ Test          Evaluate the completed procedure on untouched observations
 
 We do not use calibration or test labels to fit the quantile models. We should also avoid selecting models or tuning their hyperparameters based on the same calibration scores that we use for the guarantee.
 
-### A fixed-width conformal baseline
-
-Before adding quantile regression, consider a simpler model that predicts a single runtime `mu(x)`.
-
-For every calibration observation, compute:
-
-```text
-score_i = abs(y_i - mu(x_i))
-```
-
-Find the appropriate upper order statistic of these errors, called `q_hat`, and return:
-
-```text
-[mu(x) - q_hat, mu(x) + q_hat]
-```
-
-Unlike the Gaussian interval, this method does not require normal residuals. Under exchangeability, it provides a finite-sample marginal coverage guarantee. The main limitation of this particular score is that the nominal half-width is the same for all jobs.
-
-This is an important baseline. Conformal prediction by itself is already useful; quantile regression is not a prerequisite.
-
-### Conformalized quantile regression
-
-CQR starts with the estimated lower and upper quantiles. For each calibration observation, the score becomes:
+For each calibration job I take the larger of the two signed errors.
 
 ```text
 score_i = max(lower(x_i) - y_i, y_i - upper(x_i))
 ```
 
 A positive score means the true runtime is outside the interval. A negative score means it is inside, with some room to spare. Zero means it lies on a boundary.
-
-For a small example, imagine three raw intervals and their observed runtimes:
 
 | Raw interval (min) | Observed runtime | Score |
 | --- | ---: | ---: |
@@ -197,19 +92,17 @@ The calibrated prediction interval is then:
 [lower(x) - q_hat, upper(x) + q_hat]
 ```
 
-If the raw intervals systematically under-cover, the correction may be positive and expand them. If they are too conservative, it may be negative and shrink them. The learned variation in the interval shape comes from quantile regression; the usual CQR correction is a single scalar, not a separate local correction for every job.
+The same correction goes on every job. A negative correction shrinks the interval. In this run I added about 1.22 minutes on each side. Watch what that does to the 5 GB job in the lower panel.
 
 ![Animation showing the actual conformal correction across small workloads and a magnified comparison of the raw and corrected bounds for one 5 GB workload.](/assets/images/cqr_workload_calibration.gif)
 
-In the experiment below, the correction is about +1.22 minutes. It is applied to each boundary of the raw interval. The top panel shows how the interval changes across small workloads; the bottom panel zooms in on one 5 GB workload with the same CPU, memory, storage throughput and workflow type as the top panel. Both panels use fitted predictions and the actual calibration correction. The intermediate frames are only a visual explanation, not separate calibrated models.
+For comparison, I also calibrated a mean model. Take the absolute error of each calibration prediction, use the same rank rule and put the resulting distance on either side of the predicted mean. That's the fixed-width split conformal baseline below.
 
 ### What is the guarantee?
 
 If the calibration examples and the next example are exchangeable, conditional on the independently fitted model, the split conformal interval covers the next response with probability at least `1 - alpha`, marginally over the calibration data and the future example. Independent draws from the same distribution are a common sufficient condition for exchangeability.
 
-This does not require the quantile regression models to be correct. Better models should, however, help produce more informative intervals.
-
-It also does **not** mean that the interval for every specific input, every workflow, or every fixed calibration set has a 90% probability of coverage. That stronger kind of conditional guarantee is not what ordinary CQR provides.
+That leaves room for some very bad predictions in a particular group. I'd want to see coverage broken down by job size before deciding whether to use these intervals.
 
 ## A small workload experiment
 
@@ -239,27 +132,15 @@ All four are restricted to nonnegative runtimes. Thus the first and third have f
 
 In this figure, I hold the other features constant (8 CPUs, 32 GB of memory, 300 MB/s storage throughput, memory-intensive workflow) and vary only the input size. The lines are predictions from the fitted models, not additional measured jobs. The shaded areas are prediction intervals, not confidence bands for the mean.
 
-### Coverage is not enough
+## What the average hides
 
-Coverage is the fraction of test observations falling inside their predicted interval:
-
-```text
-coverage = mean(lower <= actual <= upper)
-```
-
-I could get 100% coverage by returning `[0, infinity]` for every job. That would not help much with scheduling.
-
-So I also measure mean interval width and the interval score, which penalizes both width and observations falling outside the interval:
+I measured how often the actual runtime fell inside the interval and how wide the interval was. The interval score also charges for misses in proportion to how far outside the interval the job landed. Lower scores are better.
 
 ```text
 score = (upper - lower)
       + (2 / alpha) × max(lower - actual, 0)
       + (2 / alpha) × max(actual - upper, 0)
 ```
-
-Lower interval scores are better. The score penalizes missed observations in proportion to their distance from the interval, which is useful when an occasional very large error matters.
-
-Here are the results from the default run (seed 42):
 
 | Method | Test coverage | Mean width (min) | Mean interval score |
 | --- | ---: | ---: | ---: |
@@ -268,29 +149,21 @@ Here are the results from the default run (seed 42):
 | Split conformal | 89.08% | 170.13 | 712.59 |
 | CQR | 90.08% | 184.60 | 329.16 |
 
-The Gaussian interval covers more observations than we asked for, but is very wide. Raw quantile regression misses the nominal target. Fixed-width split conformal comes reasonably close to the target and is actually narrower on average than CQR in this experiment. CQR has a much lower interval score than the fixed-width methods, but only a slightly lower score than raw quantile regression.
-
-I would not conclude from this one run that CQR is always better. Its interesting behavior becomes clearer when we stop averaging across all jobs.
-
-### The average hides where things go wrong
+On average, fixed-width split conformal gave me a narrower interval than CQR. Its interval score was more than twice as high. Sorting the jobs by input size helped explain why.
 
 ![Empirical coverage of the four methods for four predefined input size groups, with a horizontal 90% target line.](/assets/images/cqr_runtime_coverage.png)
 
 For the 891 jobs smaller than 10 GB, fixed-width split conformal covers every observation. For the 374 jobs between 200 and 500 GB, it covers only 47.59%. The CQR interval covers 95.40% and 86.36%, respectively. In the middle size groups its coverage is 89.24% and 84.75%.
 
-The improvement for the largest jobs is substantial in this simulated population. But CQR still under-covers several subgroups relative to the nominal 90% target. The global conformal guarantee has not failed simply because a subgroup has lower coverage.
-
 ![Mean prediction interval widths by input size, showing how the adaptive methods allocate more width to larger jobs.](/assets/images/cqr_runtime_width.png)
 
 For small jobs, the average split conformal interval is about 130 minutes wide, compared with about 8 minutes for CQR. For the largest group, the average CQR interval is about 823 minutes wide, compared with 238 minutes for split conformal.
 
-That is a trade-off, not free precision. We are allocating substantially more uncertainty where the data calls for it and much less where it may not be needed.
+So CQR spent much more of its width on the large jobs. Even then, it missed the 90% target in several groups. The overall result of 90.08% gives very little indication of that.
 
 ![Animated sliding-window diagnostic showing measured coverage and interval width on held-out jobs ordered by input size.](/assets/images/cqr_workload_coverage.gif)
 
-The animation moves through overlapping windows of 288 held-out jobs, sorted by input size. Each observation uses its own predicted interval. The two lines show the empirical coverage and mean interval width of the same windows; the markers track the current window. We do not refit or recalibrate while moving through the test set.
-
-Overlapping windows are a descriptive diagnostic, not independent measurements or proof of conditional coverage. The static subgroup plots above show the same general problem without animation.
+Each point uses a moving window of 288 held-out jobs sorted by input size. The windows overlap. I use them to look for patterns, with the fitted models and calibration held fixed throughout.
 
 ## When the question is really about timeouts
 
@@ -305,7 +178,7 @@ timeout(x) = upper(x) + conformal_quantile(scores, alpha)
 
 This is a one-sided conformal quantile bound, not the two-sided CQR interval used above. The simpler alternative is to calibrate `y_i - mu(x_i)` around the mean model instead.
 
-In the script, I compare these two approaches for four preselected target timeout rates. A simulated premature timeout happens when `actual_runtime > timeout`. I also measure `max(timeout - actual_runtime, 0)`, the amount of unused allowance. It is a proxy for conservative scheduling, not a measure of billed compute cost: a timeout setting alone does not reserve or consume resources on many platforms.
+I counted a premature timeout whenever the runtime exceeded the bound. I also recorded unused allowance as `max(timeout - runtime, 0)`. A high setting may cost nothing on a platform that bills only for time used, so I'd keep this quantity separate from a cost estimate.
 
 ![Observed premature-timeout rate versus mean unused allowance for fixed and adaptive one-sided conformal bounds.](/assets/images/cqr_timeout_tradeoff.png)
 
@@ -318,65 +191,13 @@ In the script, I compare these two approaches for four preselected target timeou
 
 At the 10% target, the fixed method uses less allowance, but also has more premature timeouts in this run. At the 1% target, the adaptive method uses much less allowance, but again has more premature timeouts, and its empirical rate is above the nominal target. Finite test-set coverage can vary even when a marginal guarantee applies. These are not comparisons at exactly matched observed risk.
 
-I would choose a method by considering the actual cost of a missed deadline, a retry, or wasted reserved capacity. A 10% acceptable timeout rate here is an illustration, not a recommendation for production. For a critical workflow, I would also use hard safety limits, retries, checkpoints, and failure-specific policies.
+The 1% rows make me hesitate. I'd save a lot of unused allowance with the adaptive bound. Would I accept the extra interrupted jobs? I'd want to know how much work each interruption loses and whether a job can resume.
 
-## The small piece of code that matters
-
-The complete experiment includes the simulator, model fitting, metrics, and plot generation. The conformal order statistic itself does not need a large library:
-
-```python
-import numpy as np
-
-
-def conformal_quantile(scores, alpha):
-    scores = np.asarray(scores, dtype=float)
-    if scores.ndim != 1 or not len(scores) or not np.isfinite(scores).all():
-        raise ValueError('Expected nonempty finite one-dimensional scores')
-    if not 0 < alpha < 1:
-        raise ValueError('alpha must be between zero and one')
-    k = int(np.ceil((len(scores) + 1) * (1 - alpha)))
-    return float(np.partition(scores, k - 1)[k - 1]) if k <= len(scores) else np.inf
-```
-
-After training both quantile models and obtaining ordered predictions on calibration and new inputs, the rest is straightforward:
-
-```python
-scores = np.maximum(lower_cal - y_cal, y_cal - upper_cal)
-q_hat = conformal_quantile(scores, alpha=0.10)
-
-lower = lower_new - q_hat
-upper = upper_new + q_hat
-```
-
-The full script additionally enforces nonnegative runtime bounds and handles empty intervals. The same calibration rule is used for the fixed-width and adaptive methods, so we are not comparing a calibrated model with an artificially weakened baseline.
-
-## When would I not use this?
-
-There is no need to introduce CQR just because a model has prediction errors. If I wanted to understand the mean runtime of a stable workload, standard error and a confidence interval might be exactly what I needed. If errors were approximately homogeneous, a simple residual-based prediction interval or split conformal method might be sufficient.
-
-CQR also needs enough representative calibration data, and useful quantile models. When a workflow version changes, the infrastructure changes, or the mix of submitted jobs changes, historical calibration data may no longer be exchangeable with new jobs. Recalibration can help, but it does not magically repair an unrepresentative calibration set.
+## Trying it on real jobs
 
 In a real platform, observations may be correlated by project, user, machine, or time. An honest evaluation would respect those dependencies, hold out relevant groups or later time periods, and investigate whether the exchangeability assumption remains plausible. I would also account for censored jobs: dropping timed-out or failed jobs from historical data can bias the runtime estimates precisely where they matter most.
 
-I would start with a simpler method and monitor coverage, width, and interval scores for the workload groups that matter operationally. If adaptive bounds solve a measured problem, CQR becomes a reasonable candidate. Otherwise I would keep the simpler method.
-
-## Which method would I start with?
-
-I find it helpful to decide what question I am asking before deciding which statistical method to use.
-
-| If I want to... | I would consider... |
-| --- | --- |
-| Describe how much observed runtimes vary | Standard deviation |
-| Estimate the mean runtime of comparable jobs | Standard error and a confidence interval |
-| Estimate a range for the next job | A prediction interval with appropriate assumptions |
-| Learn how the range changes with the input | Quantile regression or conditional variance modeling |
-| Calibrate a simple, fixed-width interval | Residual-based split conformal prediction |
-| Calibrate an adaptive interval | Conformalized quantile regression |
-| Choose an upper runtime allowance at a target miss rate | A one-sided conformal prediction bound |
-
-These are starting points, not rules. For example, a well-specified log-runtime model might be adequate for asymmetric runtimes. And if I only care about timeouts, I may not need a two-sided interval at all.
-
-I would check the assumptions, evaluate on unseen workloads, and only add complexity if it improves the decision I need to make. Calibration gives us a useful marginal guarantee under exchangeability, not a promise that a particular job will finish on time.
+In particular, if the current limit is two hours and the logs say a job was killed at two hours, I know it needed more time. I have no idea how much more. I'd sort that out before tuning either quantile model.
 
 ## Reproduce the experiment
 
@@ -395,19 +216,7 @@ To regenerate only the static figures and metrics, add `--no-gifs`. To see how t
 - [Download interval metrics (CSV)](/assets/data/cqr_workload_metrics.csv)
 - [Download timeout metrics (CSV)](/assets/data/cqr_timeout_metrics.csv)
 
-The original toy example from the earlier version of this post is still available as a [sliding-window GIF](/assets/images/cqr_local_coverage_vs_fixed.gif) and [Python script](/assets/scripts/cqr_local_coverage_vs_fixed.py). The workload experiment is separate from that example.
-
 ## References
 
 - Yaniv Romano, Evan Patterson, and Emmanuel J. Candès (2019). [Conformalized Quantile Regression](https://proceedings.neurips.cc/paper/2019/hash/5103c3584b063c431bd1268e9b5e76fb-Abstract.html). NeurIPS 2019.
 - Tilmann Gneiting and Adrian E. Raftery (2007). [Strictly Proper Scoring Rules, Prediction, and Estimation](https://doi.org/10.1198/016214506000001437). Journal of the American Statistical Association.
-
----
-
-I think the important part of this experiment is not that we have a more elaborate way to draw error bars. It is that we can ask a slightly different question of our models.
-
-Rather than asking only what is likely to happen on average, we can ask how much uncertainty is reasonable for the particular work in front of us, and check whether our answers have been reliable on data we have not seen.
-
-Sometimes standard deviation is enough. Sometimes a fixed-width interval is enough. And sometimes, when uncertainty changes substantially across the input space, it is worth trying something adaptive.
-
-Knowing which of those situations we are in is probably more valuable than knowing another algorithm.
