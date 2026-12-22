@@ -1,104 +1,160 @@
 ---
 title: "When an IP Address Becomes an Identity"
 date: 2026-12-23
-description: "Two devices swap addresses in a small lab. The graphs still look fine. How would I know which device I was monitoring?"
+description: "A small Python and SQLite experiment in reserving Docker IPs and recovering when the allocator crashes halfway through a launch."
 topic: "Engineering Notes"
 keywords:
+  - "Docker"
   - "IPAM"
-  - "monitoring"
-  - "networking"
-  - "resource identity"
-  - "recovery"
+  - "SQLite"
+  - "Python"
+  - "crash recovery"
 urlSlug: "when-an-ip-address-becomes-an-identity"
 pinned: false
 ---
 
-Suppose I have two temperature sensors in a lab. One sits near the window. The other sits next to a rack of equipment.
+There are two lines of code I'd like to put next to each other.
 
-Every minute I ask each sensor for a reading and append it to a file. I name the files after the IP addresses because, well, I already have the addresses.
+```python
+container_id = start_container(device, ip)
+save_container_id(device, container_id)
+```
+
+What happens if the process dies between them?
+
+Docker has a running container. My database has no record of its ID. A client may already be talking to it.
+
+I could run the first line again and see what happens. I'd prefer to find out what happened the first time.
+
+## Why keep the IP?
+
+One use for containers is to emulate network devices. A monitoring application might already have a few hundred targets registered by IP address. Each target has its own configuration and history.
+
+If a device disappears after a host restart, somebody will probably notice. If a different device answers at the old address, the graphs might look perfectly healthy.
+
+For services I control, I'd usually start with DNS. Here I want to leave the client alone. It will keep asking for the same address, so I'd like the same logical device to answer there.
+
+Docker already lets me request an address with `--ip`. On restart, Docker tries to apply that explicit address again. If it's unavailable, startup fails. I can also [keep those addresses out of the automatic pool](https://docs.docker.com/reference/cli/docker/network/connect/) by setting `--ip-range`.
+
+That takes care of a good part of the problem. I still need to decide which address to request when somebody adds a device, and how long to keep it.
+
+## Give the reservation a name
+
+I put together a [small Python script](/assets/scripts/ip_lab.py) for a single Docker host. It uses one SQLite file and a pool of addresses from `.17` through `.127`. Every process uses the same file.
+
+```sql
+CREATE TABLE leases (
+    device TEXT PRIMARY KEY NOT NULL,
+    ip TEXT NOT NULL UNIQUE,
+    token TEXT NOT NULL UNIQUE,
+    cid TEXT UNIQUE
+);
+```
+
+The device name is something I choose, say `edge-a`. It exists before Docker has anything to say about it.
+
+The token identifies this particular allocation. I generate it once, save it with the address and pass it to Docker as a label. If I ever retire `edge-a` and use the name again, I'd want a fresh token. Otherwise an old container with a familiar name could look surprisingly convincing.
+
+The container ID can wait. Initially, the row looks like this, with the token shortened for readability.
 
 ```text
-192.0.2.17.csv
-192.0.2.18.csv
+device    ip            token      cid
+edge-a    172.30.77.17  9bc1...    NULL
 ```
 
-One morning I rebuild the lab. Both sensors come back online. The graphs pick up where they left off.
+Now imagine two copies of the script starting at once. Both could read the same list of free addresses. I use [BEGIN IMMEDIATE](https://www.sqlite.org/lang_transaction.html) before reading the pool so only one writer at a time gets to choose and record an address. A second writer can wait or get a busy error. The unique constraint gives me a final check.
 
-A few hours later I open the window and the rack gets colder.
+I commit before calling Docker. Pulling an image can take a while, and keeping a write transaction open won't make Docker undo a successful launch if SQLite rolls back.
 
-## Both sensors are fine
+Only the process that inserted the row gets to launch the container. A second request for the same device goes straight to inspection. If it arrives a little too early, it may have to check again later.
 
-Imagine the sensors are small programs running in containers. I let the lab assign addresses as the containers come up. This morning they happened to start in a different order and got each other's addresses.
+## Kill the allocator
 
-| Address | Yesterday | Today |
-| --- | --- | --- |
-| 192.0.2.17 | Window | Rack |
-| 192.0.2.18 | Rack | Window |
+Try this in a fresh directory on a disposable Linux Docker host with Python 3.10 or later. Save the linked script as `ip_lab.py`. The example assumes the network name, container names and subnet are unused. Keep the same working directory and Docker context throughout.
 
-A check that polls both addresses gets two perfectly reasonable temperatures. Even looking for a sudden jump in the readings might tell me very little. At six in the morning the two ends of the room could be at roughly the same temperature.
+```bash
+docker network create --driver bridge \
+    --subnet 172.30.77.0/24 \
+    --ip-range 172.30.77.128/25 identity-lab
 
-I can fix the labels on the graphs in a minute. That leaves me with two files, each containing a bit of history from the wrong end of the room. When did the switch happen?
-
-I wish I'd written one more column.
-
-## What am I measuring?
-
-My first thought was to have each sensor return a serial number along with the temperature.
-
-Then I wondered what I'd do if the sensor by the window broke and I replaced it.
-
-If I'm interested in the temperature by the window, I'd like the graph to continue across the replacement. If I'm trying to work out whether a particular sensor has been drifting, joining the two sets of readings would be a fairly silly thing to do.
-
-I'd keep both pieces of information.
-
-```csv
-time,location,sensor_id,address,celsius
-06:01,window,s7,192.0.2.17,21.4
-06:02,window,s7,192.0.2.18,21.3
-06:03,window,s9,192.0.2.18,21.5
+docker pull busybox:1.37
+python3 ip_lab.py init
+python3 ip_lab.py launch edge-a --crash started
 ```
 
-At 06:02 the address changed. At 06:03 I replaced the sensor. I can still plot either graph.
+That last command deliberately exits with status 77. It calls `os._exit(77)` immediately after `docker run -d` returns, before the script records the container ID.
 
-There is a catch. If I fill in the location by looking up the IP in yesterday's spreadsheet, I've carefully preserved the original mistake in a nicer file format.
+Ask SQLite what happened.
 
-In this little lab I can give each simulated sensor a stable ID in its configuration and keep a record of where I put it. The collector can use the ID returned with the reading to look up the location at the time of collection. An unfamiliar ID gives me a reading to set aside until I know where it came from.
+```bash
+python3 ip_lab.py list
+```
 
-If I control both programs, I'd probably stop here.
+```text
+edge-a 172.30.77.17 pending
+```
 
-## Suppose I can't change the collector
+Now ask the device. Each container serves its name at `/id` so I can check the answer from a separate client on the bridge.
 
-Now suppose the collector is an old program that only understands a list of addresses. All it gets back from a sensor is a number.
+```bash
+docker run --rm --network identity-lab busybox:1.37 \
+    wget -qO- http://172.30.77.17:8080/id
+```
 
-For two sensors I'd put the address assignments in the lab configuration and keep those addresses out of the automatic pool. I'd want a failed startup to leave a gap in the graph if the requested address was unavailable.
+Once the HTTP server is ready, I expect `edge-a`. That's the awkward state I wanted. The client can use the device while the allocator is still wondering whether it exists.
 
-The interesting bit comes a few months later when I take the rack out of the lab.
+## Can I fill in the missing ID?
 
-Can I use its address for something else?
+```bash
+python3 ip_lab.py check edge-a
+python3 ip_lab.py check edge-a
+python3 ip_lab.py list
+```
 
-The container is gone. The address is free. The collector is still polling it once a minute.
+The script looks up `identity-edge-a` with `docker container inspect`. The name tells me where to look. Before accepting what I find, I check the allocation token, the requested and observed IPv4 addresses on the lab network, and whether the container is running. If I already have a container ID, that has to match too.
 
-I could leave the address unused for a week and have exactly the same problem next Monday.
+There's one more place for a race. I read the reservation, went off to talk to Docker and came back with an answer. Is it still the same reservation?
 
-## A small test for address reuse
+```sql
+UPDATE leases SET cid = ?
+WHERE device = ? AND token = ? AND ip = ?
+  AND (cid IS NULL OR cid = ?);
+```
 
-I'd try this with deliberately silly readings. Have one program always return 11 and another always return 99. That saves me opening the window.
+Both ID parameters get the ID I just inspected. I expect one matching row. Running the check twice can confirm the same container twice. It can't silently replace a recorded ID with a different one.
 
-1. Start the first program at a fixed address and wait for the collector to record 11.
-2. Remove the program and leave the collector running.
-3. Start the second program at the same address and let it return 99.
-4. Look at the history of the first program.
+This gives me a useful observation at one point in time. A container can still disappear immediately afterwards. The check also assumes I control who can create containers and set labels on the host.
 
-If 99 turns up in that history, I know what has to change before I can reuse the address.
+## Move the crash one line earlier
 
-I'd retire the old polling target, let any outstanding polls finish and close out its history. Then I'd add the replacement as a fresh target and repeat the test. Some collectors might reopen the old file simply because the address matches. In that case I'd need to archive the file first or give the new device a different address.
+```bash
+python3 ip_lab.py launch edge-b --crash reserved
+python3 ip_lab.py list
+python3 ip_lab.py check edge-b
+```
 
-## Did the collector get the message?
+Again the launch exits with 77. This time the script dies just after committing the reservation, before contacting Docker. The check should fail and leave `edge-b` pending.
 
-One last wrinkle. Suppose I automate the cleanup, send a request to remove the old polling target and get a timeout.
+From SQLite's point of view, both crashes produced the same evidence. A device, an address, a token and an empty container ID.
 
-I don't know whether the collector applied the change. For a lab this small I can leave the address set aside and check the collector when it's available again. If I can query its active configuration, I have somewhere useful to start. If all I have is a quiet graph, I know very little. The collector might just be offline.
+In the first case I found a running container that matched. In the second I know exactly why there's nothing to find because I put the crash there myself. A recovery process waking up ten minutes later doesn't have that luxury. A request could still be in flight. The host could be unreachable.
 
-That's a fairly long way to get from two CSV files to a rule for reusing an IP address.
+I leave the address alone. A timer can tell me how long I've been waiting. It can't tell me who owns the address.
 
-I started out wondering whether anything was still listening at the address. I'd also like to know who's still calling it and what they expect to find there.
+## What survives a reboot?
+
+The lab containers use Docker's [unless-stopped restart policy](https://docs.docker.com/engine/containers/start-containers-automatically/). To try a host reboot, keep the network, containers and database intact. After Docker comes back, repeat the check and the HTTP request for `edge-a`. Compare the full ID and address from `list` with the ones you recorded before rebooting.
+
+The script doesn't run a background repair loop. A stopped container keeps its reservation. A missing container needs investigation. I deliberately left automatic replacement and address release out of this experiment.
+
+For a permanent removal I'd first retire the monitoring target, drain outstanding work and confirm the old container was gone. Only then would I let another device take the address.
+
+For this throwaway lab, once you're done with the client, remove the resources in order. Keep the database if cleanup fails.
+
+```bash
+docker rm -f identity-edge-a &&
+    docker network rm identity-lab &&
+    rm lab.db
+```
+
+I started with a missing container ID. The most useful thing I had after the crash was the one ID I could write down before Docker started anything.
