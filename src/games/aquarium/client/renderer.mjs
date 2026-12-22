@@ -1,3 +1,4 @@
+import { WASTE_TTL } from "../nutrition.mjs";
 import { PLANTS, DECOR, SPECIES, HOUR } from "../species.mjs";
 import { clamp, quality } from "../model.mjs";
 import { aquariumLight } from "../daylight.mjs";
@@ -480,8 +481,11 @@ export class AsciiTank {
       const y = Math.min(this.ground(x) - 1, Math.round(particle.y * (this.rows - 1)));
       // Food is bright gold; its decayed crumbs and fish waste are brown.
       // Plants, decorations, and fish are drawn on top, not obscured by it.
-      const color = particle.resting > 0 ? WASTE_DARK : WASTE_BROWN;
-      this.put(x, y, particle.kind === "food" ? "," : particle.seed % 3 === 0 ? ":" : ";", color);
+      if(particle.resting>0&&motion.isGrazed("detritus",particle.x))continue;
+      const fade=clamp(((particle.age??0)/WASTE_TTL-.42)/.58);
+      const color=fade>.4?mixColor(WASTE_DARK,"#645648",fade*.85):particle.resting>0?WASTE_DARK:WASTE_BROWN;
+      const char=fade>.65||particle.mass<.06?".":particle.kind==="food"?",":particle.seed%3===0?":":";";
+      this.put(x,y,char,color);
     }
     const surface=state.plants.filter(p=>PLANTS[p.species].layer==="surface");
     const rooted=state.plants.filter(p=>PLANTS[p.species].layer==="bottom");
@@ -631,7 +635,11 @@ export class AsciiTank {
       // Fine glyphs, not coarse scenery cells: food no longer looks as
       // large as a shrimp. Keep the real pellet coordinate and color.
       const x=Math.round(pellet.x*(this.detailCols-1)),y=Math.round(pellet.y*(this.detailRows-1));
-      if(!this.detailCells[y*this.detailCols+x])this.putDetail(x,y,id%3===0?"+":id%3===1?"*":":","#f6c07a");
+      const decaying=pellet.stage==="decaying",settled=pellet.stage==="settled";
+      const char=decaying?(pellet.remaining<.35?".":","):settled?(id%3?"*":"+"):id%3===0?"+":id%3===1?"*":":";
+      const color=decaying?mixColor("#9e7a52","#d4aa6a",pellet.remaining):settled?"#e2bd80":pellet.source?.sinking?"#d6a477":"#f6c07a";
+      if(!this.detailCells[y*this.detailCols+x])this.putDetail(x,y,char,color);
+      else if(settled&&!this.detailCells[(y-1)*this.detailCols+x])this.putDetail(x,y-1,char,color);
     }
 
     // A stable, patchy ASCII film forms on the glass rather than replacing

@@ -1,3 +1,4 @@
+import { depositOrganic } from "../nutrition.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAquarium, addFish } from "../model.mjs";
@@ -114,9 +115,10 @@ test("brown sediment reflects persisted detritus, survives reload, and visibly s
       assert.ok(cleaned.length < dirty.length);
       assert.ok(cleaned.every(index => dirty.includes(index)), "remaining sediment does not jump to new positions");
       s.ecology.detritus = 0;
-      motion.dropWaste(0.5, 0.3, 19);
+      depositOrganic(s,{kind:"fish",mass:.2,x:.5,y:.3,createdAt:now});
+      motion.sync(s,now);
       assert.ok(sediment(s).length > 0, "falling brown particles are drawn on the grid");
-      motion.waste.length = 0;
+      s.deposits.length=0;motion.sync(s,now);
     }
   } finally { delete globalThis.window; }
 });

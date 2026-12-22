@@ -182,7 +182,7 @@ test("180-day mixed community care replay keeps ecology, life counts and IDs bou
     if (hour % 24 === 0) clean(s, now);
     if (hour % (5 * 24) === 0 && s.fish.length < 8) addFish(s, "neon", now);
     maxPopulation = Math.max(maxPopulation, s.fish.length + pendingCount(s));
-    const ids = [s.fish, s.plants, s.food, s.decor, s.broods, s.carcasses].flat().map(x => x.id);
+    const ids = [s.fish, s.plants, s.food, s.decor, s.broods, s.carcasses, s.deposits].flat().map(x => x.id);
     assert.equal(new Set(ids).size, ids.length);
     assert.ok(s.fish.length + pendingCount(s) <= LIMITS.fish);
     assert.ok(s.plants.length <= LIMITS.plants && s.carcasses.length <= LIMITS.carcasses);

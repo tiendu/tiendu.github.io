@@ -4,7 +4,8 @@ import { createAquarium, addFish, feed, quality } from "../model.mjs";
 import { createHabitat, advanceClock, cleanHabitat } from "../habitat.mjs";
 import { grazeNaturally } from "../ecology.mjs";
 import { TankMotion, MAX_VISIBLE_WASTE } from "../client/motion.mjs";
-import { SPECIES } from "../species.mjs";
+import { SPECIES, HOUR } from "../species.mjs";
+import { depositOrganic, FOOD_SINK } from "../nutrition.mjs";
 
 const T = 1760000000000;
 function tank(species, detritus = 80, algae = 0) {
@@ -14,8 +15,8 @@ function tank(species, detritus = 80, algae = 0) {
   const f = addFish(s, species, T); f.hunger = 60; f.x = 0.5; f.y = 0.83;
   return { s, f };
 }
-function replay(motion, state, seconds) {
-  for (let i = 0; i < seconds * 20; i++) motion.step(state, 0.05, T);
+function replay(motion, state, seconds, now=T) {
+  for (let i = 0; i < seconds * 20; i++) motion.step(state, 0.05, now);
 }
 
 test("natural meals report real substrate intake without charging pollution twice", () => {
@@ -42,14 +43,15 @@ test("natural meals report real substrate intake without charging pollution twic
   assert.ok(meal.filtered > 0);
 });
 
-test("a settled waste particle is sought and consumed visibly but fresh waste is ignored", () => {
+test("a settled waste particle is sought and visibly grazed but fresh waste is ignored", () => {
   const { s, f } = tank("cory"), motion = new TankMotion();
   motion.sync(s);
   const p = motion.fish.get(f.id);
-  motion.dropWaste(p.x + 0.08, p.y, 1);
-  const settled = motion.waste[0]; settled.resting = 0.4;
-  motion.dropWaste(p.x + 0.01, p.y - 0.08, 2);
-  const fresh = motion.waste[1];
+  s.createdAt=T-HOUR;
+  depositOrganic(s,{kind:"fish",mass:1,x:p.x+.06,y:p.y,createdAt:T-HOUR});
+  depositOrganic(s,{kind:"fish",mass:1,x:p.x+.01,y:p.y-.08,createdAt:T});
+  motion.sync(s,T);
+  const [settled,fresh]=motion.waste;
   grazeNaturally(s, f, meal => motion.noteMeal(meal));
   const saved = structuredClone(s);
   const target = motion.forageTarget(s, p);
@@ -59,7 +61,7 @@ test("a settled waste particle is sought and consumed visibly but fresh waste is
   assert.equal(p.behavior, "Scavenging waste");
   assert.ok(p.x > x);
   replay(motion, s, 1.5);
-  assert.ok(!motion.waste.includes(settled), "settled waste disappears when the scavenger reaches it");
+  assert.ok(motion.isGrazed("detritus",settled.x), "settled waste is locally masked when the scavenger reaches it");
   assert.ok(motion.waste.includes(fresh), "fresh falling waste is not eaten");
   assert.ok(motion.isGrazed("detritus", settled.x));
   assert.equal(p.forage, null, "one real meal permits one visible feeding action");
@@ -129,9 +131,10 @@ test("fresh pellets remain a priority, cleaning clears jobs and local markings e
   grazeNaturally(s, f, meal => motion.noteMeal(meal));
   const p = motion.fish.get(f.id);
   assert.ok(p.forage);
-  feed(s, p.x, T); motion.sync(s);
-  for (const pellet of motion.food.values()) { pellet.y = 0.8; pellet.x = p.x + 0.12; }
-  replay(motion, s, 0.1);
+  feed(s,p.x,T);
+  const now=T+FOOD_SINK*1.2;
+  s.habitat.simAt=now;motion.sync(s,now);
+  replay(motion,s,.1,now);
   assert.equal(p.behavior, "Feeding");
   assert.ok(p.forage);
   // Simulate previously cleared local marks, then clean while paused.
@@ -146,12 +149,15 @@ test("fresh pellets remain a priority, cleaning clears jobs and local markings e
 test("simultaneous scavengers cannot consume the same visual particle twice", () => {
   const { s, f } = tank("cory"), other = addFish(s,"cory",T), motion = new TankMotion();
   other.x=f.x; other.y=f.y; other.hunger=60; motion.sync(s);
-  motion.dropWaste(f.x,f.y,9); motion.waste[0].resting=1;
+  s.createdAt=T-HOUR;
+  depositOrganic(s,{kind:"fish",mass:1,x:f.x,y:f.y,createdAt:T-HOUR});
+  motion.sync(s,T);
   const particle=motion.waste[0];
+  for(const p of motion.fish.values()){p.x=particle.x;p.y=particle.y;}
   for(const fish of s.fish) grazeNaturally(s,fish,m => motion.noteMeal(m));
   for(const p of motion.fish.values()) assert.equal(motion.forageTarget(s,p).particle,particle);
   replay(motion,s,0.05);
-  assert.ok(!motion.waste.includes(particle));
+  assert.ok(motion.isGrazed("detritus",particle.x));
   // The other animal must re-target an extant substrate mark, or lose its job.
   const claimed = motion.fish.get(other.id).forage?.target;
   assert.notEqual(claimed?.particle,particle);

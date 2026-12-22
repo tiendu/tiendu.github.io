@@ -76,7 +76,8 @@ export function mountAquarium(root, audio = null) {
     setText("water-state", waterState[1]);
     setText("residents", state.fish.length + (state.fish.length === 1 ? " creature" : " creatures") + " · " + state.plants.length + (state.plants.length === 1 ? " plant" : " plants"));
     const hungry = state.fish.filter(f => f.hunger >= 65).length;
-    setText("appetite", !state.fish.length ? "Waiting for life" : hungry ? (hungry === 1 ? "1 hungry" : hungry + " hungry") : "Content");
+    const peckish = state.fish.filter(f => f.hunger >= 35).length;
+    setText("appetite", !state.fish.length ? "Waiting for life" : hungry ? hungry + " hungry" : peckish ? peckish + " peckish" : "Content");
     setText("quality", water + "%");
     for (const pool of ["oxygen", "glass", "algae", "nutrients", "detritus", "microbes", "biofilm"]) setText(pool, Math.round(e[pool]) + "%");
     setText("season", seasonFor(state,now));
@@ -193,15 +194,15 @@ export function mountAquarium(root, audio = null) {
 
   function tick(silent = false, active = !document.hidden) {
     const old = state.events[0], births = state.stats.born, arrivals = state.stats.added;
-    const oldTime = simTime(state);
+    const oldTime = simTime(state), hadParticles=Boolean(state.food.length||state.deposits.length);
     if (active) for (const fish of state.fish) {
       const pos = motion.fish.get(fish.id);
       if (pos) { fish.x = Math.max(0.06, Math.min(0.94, pos.x)); fish.y = pos.y; fish.dir = pos.dir; }
     }
     const hours = advanceClock(state, Date.now(), active,
-      active && !paused && !document.hidden ? meal => motion.noteMeal(meal) : null);
+      active && !paused && !document.hidden ? meal => motion.noteMeal(meal) : null, active && !paused && !document.hidden);
     if (simTime(state) !== oldTime) dirty = true;
-    if (hours) redraw = true;
+    if (hours || (simTime(state)!==oldTime&&(hadParticles||state.food.length||state.deposits.length))) redraw = true;
     motion.sync(state); renderControls();
     soundActivity*=.72;soundPan*=.82;
     updateWaterAmbience({water:quality(state),oxygen:state.ecology.oxygen,light:aquariumLight(state,simTime(state)).level,
@@ -220,9 +221,9 @@ export function mountAquarium(root, audio = null) {
     if (count) {
       soundActivity=.7;soundPan=(x-.5)*1.2;
       if(!paused)renderer.beginFeedRipple(x,motion.elapsed);
-      changed("Food is sinking. Watch the creatures gather.");
+      changed(state.fish.some(f=>f.hunger>=35)?"Food is sinking. Leftovers stay on the bed.":"Food added. Content residents may leave leftovers.");
       sound("aquariumFeed", Math.min(1, count / 16));
-    } else notify(state.fish.length ? "Let the last feeding settle." : "New life will arrive when the tank is healthy.");
+    } else notify(state.fish.length ? "Let the food settle before feeding again." : "New life will arrive when the tank is healthy.");
   }
 
   function exportSave() {

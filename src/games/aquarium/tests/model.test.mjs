@@ -72,17 +72,19 @@ test("uneaten pellets and waste lower water quality; cleaning restores it", () =
   assert.ok(quality(s) >= 95);
 });
 
-test("expired food feeds hungry fish offline, not twice", () => {
+test("offline fish eat edible food before expiry, not twice", () => {
   const s = blank();
   const f = addFish(s, "guppy", T);
   f.hunger = 60;
   feed(s, 0.4, T);
-  advance(s, T + FOOD_TTL);
+  advance(s,T+HOUR);
   assert.ok(f.hunger < 20);
   assert.equal(s.food.length, 0);
   const settled = f.hunger;
-  advance(s, T + FOOD_TTL);
-  assert.equal(f.hunger, settled);
+  advance(s,T+HOUR);
+  assert.equal(f.hunger,settled);
+  advance(s,T+FOOD_TTL);
+  assert.ok(f.hunger>settled&&f.hunger<40,"hunger resumes normally after the meal");
 });
 
 test("offline catch-up and incremental stepping agree", () => {
@@ -204,7 +206,8 @@ test("motion makes fish chase food without non-finite positions", () => {
     assert.ok(Number.isFinite(p.x) && p.x >= 0 && p.x <= 1);
     assert.ok(Number.isFinite(p.y) && p.y >= 0 && p.y <= 1);
   }
-  assert.equal(s.food.length, 0);
+  assert.ok(f.hunger<12);
+  assert.ok(s.food.length>0,"a satiated resident leaves excess food present");
 });
 
 test("corrupt fields are clamped or discarded, unknown versions rejected", () => {

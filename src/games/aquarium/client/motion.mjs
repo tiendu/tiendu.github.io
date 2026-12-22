@@ -1,5 +1,6 @@
-import { SPECIES, PLANTS, stageOf, personalityOf, DAY } from "../species.mjs";
-import { clamp, wantsFood, eatFood, decayFood } from "../model.mjs";
+import { SPECIES, PLANTS, stageOf, personalityOf, DAY, HOUR } from "../species.mjs";
+import { clamp, wantsFood, eatFood } from "../model.mjs";
+import { canEatPellet, foodStage, foodRemaining, particlePose, landingX, WASTE_TTL, DEPOSIT_LIMIT } from "../nutrition.mjs";
 import { aquariumLight } from "../daylight.mjs";
 import { sizeFactor, paceFactor } from "../genetics.mjs";
 import { viewScaleFor } from "./view.mjs";
@@ -34,8 +35,7 @@ export function swimProfile(species,time,phase=0){
     hop:style.hop?Math.max(0,pulse-.72)*.20:0};
 }
 
-export const MAX_VISIBLE_WASTE = 48;
-const wasteDelay = id => 3 + artHash(id * 19) * 9;
+export const MAX_VISIBLE_WASTE = DEPOSIT_LIMIT;
 
 export function fishBand(species) {
   const layer = SPECIES[species].layer;
@@ -73,6 +73,7 @@ export class TankMotion {
     this.fish = new Map();
     this.food = new Map();
     this.waste = [];
+    this.depositSyncAt = null; this.depositRef = null; this.depositCount = -1;
     this.grazed = [];
     this.lastCleanAt = null;
     this.schools = new Map();
@@ -92,19 +93,24 @@ export class TankMotion {
       // Always use the Normal projection for locomotion footprints.
       // Toggling the camera must not alter schooling or feeding trajectories.
       this.viewScale=normalScale;
+      this.depositSyncAt=null;this.particleGridDirty=true;
       for(const p of this.fish.values())p.viewScale=this.viewScale;
     }
   }
 
-  sync(state) {
+  bedAt(state,x) {
+    const seed=(Math.floor(state.createdAt/1000)%101)/11;
+    return clamp((substrateAt(Math.round(x*(this.cols-1)),this.cols,this.rows,seed)-1)/Math.max(1,this.rows-1),.11,.94);
+  }
+
+  sync(state,now=state.habitat?.simAt??state.lastTick) {
     const cleanedAt = state.habitat?.lastCleanAt ?? null;
     if (this.lastCleanAt !== null && cleanedAt !== this.lastCleanAt) {
       // Sync also runs when motion is paused. Cleaning clears visible waste
       // immediately, while the actual detritus pool is reduced by cleanEcology.
-      this.waste.length = 0;
+      this.waste.length = 0; this.depositSyncAt = null;
       this.grazed.length = 0;
-      for (const [id, p] of this.fish) {
-        p.nextWasteAt = this.elapsed + wasteDelay(id);
+      for (const p of this.fish.values()) {
         p.forage = null;
         p.nibbleUntil = 0;
       }
@@ -116,49 +122,51 @@ export class TankMotion {
       if (this.fish.has(f.id)) continue;
       const [low, high] = fishBand(f.species);
       this.fish.set(f.id, { x: clamp(f.x, 0.08, 0.92), y: clamp(f.y, low, high),
-        dir: f.dir, intentDir:f.dir, viewScale:this.viewScale??1, meals: 0, forage: null, nibbleUntil: 0, nextWasteAt: this.elapsed + wasteDelay(f.id), wasteCount: 0, phase: f.id * 1.73, tail: f.id * 1.73, finPhase:f.id*.91, turn: 0, vx: 0, vy: 0, z: 0.2 + (Math.sin(f.id * 12.3) + 1) * 0.3, behavior: "Swimming" });
+        dir: f.dir, intentDir:f.dir, viewScale:this.viewScale??1, meals: 0, forage: null, nibbleUntil: 0, phase: f.id * 1.73, tail: f.id * 1.73, finPhase:f.id*.91, turn: 0, vx: 0, vy: 0, z: 0.2 + (Math.sin(f.id * 12.3) + 1) * 0.3, behavior: "Swimming" });
     }
     const pellets = new Set(state.food.map(f => f.id));
     for (const id of this.food.keys()) if (!pellets.has(id)) this.food.delete(id);
     for (const f of state.food) {
-      if (!this.food.has(f.id)) this.food.set(f.id, { x: f.x, y: 0.10, resting: 0, drift: Math.sin(f.id * 2.3) * 0.008 });
+      const age=Math.max(0,now-f.createdAt);
+      const p=this.food.get(f.id)??{age:-1};
+      p.source=f;
+      p.stage=foodStage(f,now);
+      p.remaining=foodRemaining(f);
+      if(age>p.age||p.x===undefined||this.particleGridDirty)this.projectParticle(state,p,f,Math.max(age,p.age),false);
+      this.food.set(f.id,p);
     }
+    const deposits=state.deposits??[];
+    if(!this.particleGridDirty&&this.depositSyncAt===now&&this.depositRef===deposits&&this.depositCount===deposits.length)return;
+    this.depositSyncAt=now;this.depositRef=deposits;this.depositCount=deposits.length;
+    const previous=new Map(this.waste.map(p=>[p.id,p]));
+    this.waste=deposits.filter(d=>d.createdAt<=now&&now-d.createdAt<WASTE_TTL).map(d=>{
+      const age=Math.max(0,now-d.createdAt),p=previous.get(d.id)??{age:-1};
+      p.source=d;p.id=d.id;p.kind=d.kind;p.seed=d.id;p.mass=d.mass;
+      if(age>p.age||p.x===undefined||this.particleGridDirty)this.projectParticle(state,p,d,Math.max(age,p.age),true);
+      return p;
+    });
+    this.particleGridDirty=false;
   }
 
-  // These are illustrative particles, not a second source of pollution.
-  // The hourly ecology and food-consumption/decay functions own all accounting.
-  dropWaste(x, y, seed, kind = "fish") {
-    if (this.waste.length >= MAX_VISIBLE_WASTE) return;
-    this.waste.push({ x: clamp(x, 0.03, 0.97), y: clamp(y, 0.06, 0.96),
-      kind, seed, drift: (artHash(seed) - 0.5) * 0.008, resting: 0 });
+  projectParticle(state,p,source,age,waste) {
+    const pose=particlePose(source,age,this.bedAt(state,landingX(source,waste)),waste);
+    Object.assign(p,pose,{age});
   }
 
-  stepWaste(state, dt) {
-    const terrainSeed = (Math.floor(state.createdAt / 1000) % 101) / 11;
-    for (const particle of this.waste) {
-      const ground = (substrateAt(Math.round(particle.x * (this.cols - 1)), this.cols, this.rows, terrainSeed) - 1) / Math.max(1, this.rows - 1);
-      const bottom = Math.max(0, ground);
-      if (particle.y >= bottom || particle.resting > 0) {
-        // On landing the particle merges into the substrate, which is
-        // rendered from the persisted detritus pool even after a reload.
-        particle.y = bottom;
-        particle.resting += dt;
-      } else {
-        particle.x = clamp(particle.x + (particle.drift + currentAt(particle.x, particle.y, this.elapsed).x) * dt, 0.03, 0.97);
-        particle.y = Math.min(bottom, particle.y + dt * (0.060 + artHash(particle.seed + 1) * 0.025));
-      }
-    }
-    this.waste = this.waste.filter(p => p.resting < 4);
-    for (const f of state.fish) {
-      const pos = this.fish.get(f.id);
-      if (!pos || this.elapsed < pos.nextWasteAt) continue;
-      const seed = f.id * 31 + ++pos.wasteCount * 73;
-      const mass = clamp(SPECIES[f.species].load * sizeFactor(f), 0.45, 1.8);
-      // Larger, well-fed residents produce a slightly more frequent visual
-      // cue; stagger schedules so a school never drops waste all at once.
-      pos.nextWasteAt = this.elapsed + (15 + artHash(seed) * 13) / mass * (0.8 + f.hunger / 100 * 0.7);
-      this.dropWaste(pos.x - pos.dir * (stageOf(f) === 2 ? 0.035 : 0.022), pos.y + 0.043, seed);
-    }
+  advanceParticle(state,p,dt,now,waste) {
+    const clockAge=Math.max(0,now-p.source.createdAt);
+    const limit=state.habitat?clockAge+HOUR/25:Infinity;
+    const age=Math.max(clockAge,Math.min(limit,p.age+dt*HOUR/25));
+    if(p.progress>=1){
+      p.resting+=Math.max(0,age-p.age)/HOUR;p.age=age;
+    }else this.projectParticle(state,p,p.source,age,waste);
+  }
+
+  stepParticles(state,dt,now) {
+    // Interpolate up to the next one-second wall-clock tick. The saved clock
+    // alone controls spoiling, digestion and nutrition; this is presentation.
+    for(const p of this.food.values())this.advanceParticle(state,p,dt,now,false);
+    for(const p of this.waste)this.advanceParticle(state,p,dt,now,true);
   }
 
   // Animate an actual hourly meal, never invent additional food/health.
@@ -192,7 +200,7 @@ export class TankMotion {
       // Settled crumbs and organic waste are edible detritus cues. Ignore
       // fresh falling particles, and prefer nearby debris that can be reached.
       if (kind === "detritus") for (const particle of this.waste) {
-        if (particle.resting <= 0 || particle.resting >= 3.2) continue;
+        if (particle.resting <= 0 || this.isGrazed("detritus",particle.x)) continue;
         const distance = Math.hypot(particle.x - p.x, particle.y - p.y);
         if (distance < nearest && distance < 0.12) {
           nearest = distance;
@@ -219,7 +227,7 @@ export class TankMotion {
     let target = job.target;
     if (target) {
       if (target.particle) {
-        if (this.waste.includes(target.particle)) {
+        if (this.waste.includes(target.particle)&&!this.isGrazed("detritus",target.particle.x)) {
           target.x = target.particle.x;
           target.y = target.particle.y;
         } else target = null;
@@ -234,7 +242,6 @@ export class TankMotion {
   }
 
   finishForage(p, target) {
-    if (target.particle) this.waste = this.waste.filter(item => item !== target.particle);
     // A small visible cleared patch fades as the distributed organic pool
     // settles again. Global sediment already reflects the real hourly meal.
     this.grazed.push({ kind: target.kind, x: target.x, radius: 1.2 / Math.max(1, this.cols - 1), until: this.elapsed + 18 });
@@ -290,27 +297,14 @@ export class TankMotion {
     return result;
   }
 
-  step(state, dt, now = Date.now()) {
-    this.sync(state);
+  step(state, dt, now = state.habitat?.simAt??state.lastTick) {
+    this.sync(state,now);
     dt = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1);
     this.elapsed += dt;
     this.grazed = this.grazed.filter(p => p.until > this.elapsed);
     this.light = aquariumLight(state, now);
     let changed = false;
-    for (const [id, pellet] of this.food) {
-      pellet.x = clamp(pellet.x + (pellet.drift + currentAt(pellet.x, pellet.y, this.elapsed).x) * dt, 0.06, 0.94);
-      pellet.y = Math.min(0.93, pellet.y + dt * (0.042+artHash(id*13)*.014));
-      if (pellet.y >= 0.93) {
-        pellet.resting += dt;
-        if (pellet.resting > 5) {
-          if (decayFood(state, id)) {
-            changed = true;
-            this.dropWaste(pellet.x, pellet.y, id * 11, "food");
-          }
-          this.food.delete(id);
-        }
-      }
-    }
+    this.stepParticles(state,dt,now);
     const schoolSlots = this.schoolTargets(state, dt);
     // Read a snapshot so separation is independent of fish iteration order.
     const previous = new Map(state.fish.map(f => {
@@ -344,7 +338,7 @@ export class TankMotion {
 
       if (wantsFood(f)) {
         for (const [id, pellet] of this.food) {
-          if (def.layer === "bottom" && pellet.y < 0.67) continue;
+          if (!canEatPellet(f,pellet.source,now)||def.layer === "bottom" && pellet.y < 0.67) continue;
           const distance = Math.hypot(pellet.x - p.x, (pellet.y - p.y) * 0.75);
           if (distance < nearest) { nearest = distance; target = { id, x: pellet.x, y: pellet.y }; }
         }
@@ -359,8 +353,10 @@ export class TankMotion {
         desiredX = speed * 1.65 * dx / length;
         desiredY = speed * 1.4 * dy / length;
         if (Math.abs(dx) < 0.035 && Math.abs(dy) < 0.045) {
-          changed = eatFood(state, f.id, target.id) || changed;
-          this.food.delete(target.id);
+          if(eatFood(state,f.id,target.id,now)){
+            changed=true;
+            this.food.delete(target.id);
+          }
           target = null;
         }
       } else if (naturalTarget) {
@@ -489,7 +485,6 @@ export class TankMotion {
       p.tail += dt * (resting ? .75+swim.stroke*.25 : swim.stroke + Math.abs(p.vx) * 26);
       p.finPhase=(p.finPhase??p.phase)+dt*(resting?.65:1.15+swim.stroke*.32+Math.abs(p.vy)*18);
     }
-    if (dt > 0) this.stepWaste(state, dt);
     return changed;
   }
 }

@@ -23,19 +23,13 @@ schooling, genetic inheritance (including rare golden/albino variants), natural
 grazing, floating plants, decomposition and animated currents. Mature plants
 and grazing residents buffer pollution; sustained neglect grows a visible
 green glass film, drops water quality and oxygen, and harms fish. Brown ASCII
-particles drift down from residents and uneaten pellets; deposits accumulate
-on the substrate in proportion to the existing detritus pool. Cleaning removes
-falling particles and most sediment; grazers and decomposition also reduce
-sediment. After a successful simulated meal, detritus eaters (shrimp, snails,
-corydoras, kuhli loaches and Otocinclus) can seek nearby settled organic
-particles or substrate deposits; algae grazers seek green patches. When
-a resident reaches its target, the particle disappears and a small local
-patch briefly clears. Pellet feeding takes priority for hungry fish. Clams
-continue to filter dissolved nutrients without moving. The local patches are
-visual cues to the hourly ecological accounting, not extra meals or a second
-pollution calculation: they naturally fade, while the actual detritus and
-algae pools remain persisted. Away and paused time use the same ecology
-without animation. No save-format change or additional controls. Residents
+particles drift down after feeding and during basal excretion; unconsumed
+pellets and organic deposits persist on the substrate. Scavengers and
+decomposition reduce the detritus pool, and cleaning clears solid deposits
+and most sediment. Grazing cues reflect existing meals, not extra nutrient
+or pollution charges. Clams continue to filter without moving. Away and
+paused time use the same biological clock without running motion frames.
+Residents
 can die from age, hunger or poor water. A viable empty tank schedules fresh
 arrivals after a short recovery interval rather than requiring a restart.
 
@@ -229,3 +223,41 @@ Floating vegetation drifts within a tiny bounded range; rooted plants remain
 anchored and bend independently. These presentation effects never add food,
 water quality, oxygen or nutrients to a save. Feed/Clean and save schema 5
 are unchanged.
+
+
+## Feeding & nutrient cycle (v5.3 / additive save schema 5)
+
+The two care actions remain unchanged. Feed now has a four-active-second
+cooldown; each press provides a moderate portion sized to the residents
+(excluding filter feeders), capped at 24 pellets per press and 60 in the tank.
+Small residents, juveniles and larger adults derive different satiety from
+a pellet. A content animal stops pursuing food. Multiple portions can feed a
+crowded hungry community; feeding a content tank still risks overfeeding.
+A proportion of each portion sinks faster for substrate feeders; ordinary
+swimmers can eat those pellets later if the bottom residents leave them.
+
+At one simulated hour per 25 active seconds:
+- Food sinks in roughly 8–22 seconds (heavy or ordinary); settled pellets
+  remain edible. At 70 seconds, remnants start to decay; by 120 seconds
+  they have completely dissolved. The decomposing fraction is charged to
+  pollution and detritus only once. Scavengers may eat partially spoiled
+  food, receiving only its remaining nutritional value.
+- Digestion releases a visible organic deposit about 16–33 seconds after a
+  meal. Basal excretion continues even without a manual feeding. Brown
+  waste sinks, settles and fades into diffuse sediment over about 200
+  seconds. Microbial decomposition and settled-deposit grazing reduce the
+  same accounted organic pool; expired visual marks never remove bulk mass.
+- Food origin, age, remaining fraction, sinking type, delayed digestion and
+  up to 96 physical deposit marks persist in the existing localStorage
+  key. Reloading never restarts the food or waste timer. Old saves default
+  missing fields safely; no schema/key bump is necessary. Clearing the
+  tank removes leftover pellets and solid marks immediately; residual
+  detritus, dissolved nutrients and gut contents are not reset to zero.
+- The active simulation uses contact-based pellet intake. Reduced-motion,
+  paused and away tanks receive abstract meals at chronological simulated
+  hour boundaries while the pellets are still edible. Expiry never
+  teleports a pellet into a fish. The away-clock slowdown and cap remain
+  unchanged. Motion projects age and location from persisted data, and
+  does not independently decay food or generate nutrient mass.
+
+All timings and nutrition values are fictional game-balancing parameters.

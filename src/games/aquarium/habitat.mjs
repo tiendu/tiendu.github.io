@@ -3,6 +3,7 @@
 import { DAY, HOUR, SPECIES, PLANTS, DECOR, LEGACY_TIMINGS, LIMITS } from "./species.mjs";
 import { createAquarium, restoreAquarium, advance, clean, feed, random, record, addFish, addPlant, addDecor, carryingCapacity, pendingCount, quality, clamp } from "./model.mjs";
 
+import { FEED_GAP } from "./nutrition.mjs";
 import { observeVariant, noteJournal } from "./journal.mjs";
 import { aquascapeLayout, layoutWeight } from "./layout.mjs";
 
@@ -143,7 +144,7 @@ export function habitatHour(s, now) {
 
 // Call with explicit foreground/away state; split large absence into no more
 // than one simulated day even when browser timer callbacks keep firing.
-export function advanceClock(s, realNow = Date.now(), active = true, onMeal = null) {
+export function advanceClock(s, realNow = Date.now(), active = true, onMeal = null, animateFeeding = false) {
   const h = s.habitat;
   if (!h || !Number.isFinite(realNow) || realNow <= h.realAt) return 0;
   const elapsed = realNow - h.realAt;
@@ -155,13 +156,13 @@ export function advanceClock(s, realNow = Date.now(), active = true, onMeal = nu
   if (!foreground) h.awayUsed += delta;
   h.realAt = realNow;
   h.simAt += delta;
-  return advance(s, h.simAt, habitatHour, foreground ? onMeal : null);
+  return advance(s, h.simAt, habitatHour, foreground ? onMeal : null, foreground && animateFeeding);
 }
 
 export const simTime = s => s.habitat.simAt;
 export const canClean = s => simTime(s) - s.habitat.lastCleanAt >= actionGap;
 export const canFeed = s => s.fish.some(f => !SPECIES[f.species].filter) && s.food.length < LIMITS.food
-  && simTime(s) - s.habitat.lastFeedAt >= 0.5 * HOUR;
+  && simTime(s) - s.habitat.lastFeedAt >= FEED_GAP;
 export function feedHabitat(s, x = 0.5) {
   if (!canFeed(s)) return 0;
   const count = feed(s, x, simTime(s));

@@ -1,5 +1,6 @@
-import { SPECIES, PLANTS } from "./species.mjs";
+import { SPECIES, PLANTS, HOUR } from "./species.mjs";
 import { sizeFactor } from "./genetics.mjs";
+import { scaleDeposits, grazeDeposits, reconcileDeposits, depositOrganic, availableDetritus } from "./nutrition.mjs";
 
 const boundEco = n => Math.max(0, Math.min(100, n));
 const safeEco = (n, fallback) => boundEco(Number.isFinite(n) ? n : fallback);
@@ -31,6 +32,7 @@ export function cleanEcology(state) {
   // Remove sludge, some dissolved nutrients and a little algae, but leave
   // enough living biofilm for grazers. Cleaning is not a total tank reset.
   e.detritus *= 0.32;
+  if(state.deposits)state.deposits.length=0;
   e.nutrients *= 0.65;
   e.algae *= 0.65;
   e.glass *= 0.28;
@@ -47,8 +49,15 @@ export function applyEcology(state, light) {
   const floating = state.plants.reduce((sum, plant) => sum + (PLANTS[plant.species].layer === "surface" ? plant.growth * 0.065 : 0), 0);
   const usableLight = light * (1 - Math.min(0.68, floating)) * (1 - Math.min(0.42, e.glass * 0.0042));
 
-  // Excretion and fallen food are recycled instead of vanishing.
-  e.detritus = boundEco(e.detritus + load * 0.095);
+  // Previously all basal excretion entered the diffuse pool. Give a
+  // rotating subset of that same load a physical origin. Feeding-related
+  // digestion produces its own delayed deposits in the model.
+  for(const fish of state.fish){
+    const mass=SPECIES[fish.species].load*sizeFactor(fish)*.095;
+    if(fish.hunger<85&&(Math.floor(state.lastTick/HOUR)+fish.id)%3===0){
+      depositOrganic(state,{kind:"fish",mass,x:fish.x-fish.dir*.025,y:fish.y+.035,createdAt:state.lastTick});
+    }else e.detritus=boundEco(e.detritus+mass);
+  }
   // Beneficial decomposers establish on plants and hardscape, and
   // decline when oxygen is poor. Mineralization moves existing organic mass.
   const surfaces=Math.min(1,.18+state.decor.length*.07+plants*.47);
@@ -57,6 +66,7 @@ export function applyEcology(state, light) {
   const microbialTarget=boundEco(8+surfaces*66*oxygenSupport+substrateFood*22*oxygenSupport);
   e.microbes=boundEco(e.microbes+(microbialTarget-e.microbes)*.042);
   const mineralized = Math.min(e.detritus, 0.055 + e.detritus * (.038+e.microbes*.00027));
+  if(e.detritus>0)scaleDeposits(state,1-mineralized/e.detritus);
   e.detritus -= mineralized;
   e.nutrients = boundEco(e.nutrients + mineralized * 0.93 + load * 0.075 + 0.08);
 
@@ -102,13 +112,13 @@ export function applyEcology(state, light) {
 
 // Fish need food, but shrimp and snails can live largely on biofilm and
 // detritus in a lightly stocked tank. Corydoras forage only opportunistically.
-export function grazeNaturally(state, fish, onMeal = null) {
+export function grazeNaturally(state, fish, onMeal = null, now=state.lastTick) {
   const def = SPECIES[fish.species];
   if (fish.hunger < 6 || fish.health <= 0) return 0;
   const e = state.ecology;
   const appetite = fish.hunger / 3.5;
   const algae = Math.min(e.algae, def.graze || 0, appetite);
-  const detritus = Math.min(e.detritus, def.scavenge || 0, Math.max(0, appetite - algae));
+  const detritus = Math.min(availableDetritus(state,now), def.scavenge || 0, Math.max(0, appetite - algae));
   const filtered = Math.min(e.nutrients, def.filter || 0, Math.max(0, appetite - algae - detritus));
   e.nutrients -= filtered;
   const biofilm = Math.min(e.biofilm, (def.biofilm ?? (def.graze||0)*.22)*e.biofilm/(e.biofilm+2.5), Math.max(0,appetite-algae-detritus-filtered));
@@ -117,10 +127,12 @@ export function grazeNaturally(state, fish, onMeal = null) {
   if (!consumed) return 0;
   e.algae -= algae;
   e.glass = boundEco(e.glass - algae * 0.17);
+  grazeDeposits(state,detritus,fish.x,now);
   e.detritus -= detritus;
   // A fraction of the meal returns as dissolved nutrients.
   e.nutrients = boundEco(e.nutrients + consumed * 0.78);
   e.detritus = boundEco(e.detritus + consumed * 0.09);
+  reconcileDeposits(state);
   state.waste = boundEco(state.waste - consumed * 0.13);
   fish.hunger = Math.max(0, fish.hunger - consumed * 3.5);
   // Optional presentation observer: report what was actually removed. The

@@ -6,12 +6,14 @@ import { initialEcology, normalizeEcology, organicInput, cleanEcology, applyEcol
 
 import { emptyJournal, normalizeJournal, observeResident, observePlant, observeDeath, observeVariant, noteJournal, updateJournal } from "./journal.mjs";
 
+import { foodSinkTime, FOOD_SPOIL, FOOD_TTL, DEPOSIT_LIMIT, WASTE_TTL, foodRemaining, remainingAt, pelletRelief, feedPortion, wantsFood, canEatPellet, depositOrganic, reconcileDeposits, landingX } from "./nutrition.mjs";
+
 export const SAVE_VERSION = 5;
 export const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 const finite = (v, fallback = 0) => Number.isFinite(v) ? v : fallback;
 const coord = (v) => clamp(finite(v, 0.5), 0.06, 0.94);
-export const FOOD_TTL = 2 * HOUR;
+export { FOOD_TTL, wantsFood };
 const MAX_CATCHUP_HOURS = 24 * 180;
 
 export function random(state) {
@@ -47,7 +49,7 @@ function makeFish(state, species, now, parents = null) {
     ...(parents?{lineage:parents.map(p=>p.id)}:{}),
     sex: random(state) < 0.5 ? "F" : "M",
     color, genes: inheritGenes(() => random(state), parents), bornAt: now, growthHours: 0, hunger: 28,
-    health: 100, lastBredAt: now,
+    health: 100, lastBredAt: now, gutWaste: 0, digestAt: null,
     x: coord(random(state)), y: random(state), dir: random(state) < 0.5 ? -1 : 1,
     generation: parents ? Math.max(...parents.map(p => p.generation)) + 1 : 1,
   };
@@ -92,7 +94,7 @@ export function addDecor(state, species, x, now = Date.now()) {
 export function createAquarium(now = Date.now(), seed = Math.floor(Math.random() * 0x100000000), sparse = false) {
   const state = {
     version: SAVE_VERSION, revision: 0, savedAt: now, monochrome: false, createdAt: now, lastTick: now, seed: seed >>> 0,
-    nextId: 1, waste: 7, ecology: initialEcology(7), fish: [], plants: [], decor: [], food: [], broods: [], carcasses: [], events: [], journal: emptyJournal(),
+    nextId: 1, waste: 7, ecology: initialEcology(7), fish: [], plants: [], decor: [], food: [], deposits: [], broods: [], carcasses: [], events: [], journal: emptyJournal(),
     stats: { added: 0, born: 0, lost: 0, released: 0, sprouted: 0 },
   };
   for (const [species, x, growth] of (sparse ? [["grass", 0.16, 0.76], ["vallisneria", 0.78, 0.82], ["moss", 0.40, 0.6]] : [
@@ -184,43 +186,79 @@ export function clean(state, now = Date.now()) {
 
 export function feed(state, x = 0.5, now = Date.now()) {
   advance(state, now);
-  if (!state.fish.length) return 0;
-  const amount = Math.min(LIMITS.food - state.food.length, Math.min(24, Math.max(2, Math.ceil(state.fish.length * 1.25))));
+  const portion = state.fish.reduce((sum,f)=>sum+feedPortion(f),0);
+  if (!portion) return 0;
+  const amount = Math.min(LIMITS.food - state.food.length, Math.min(24, Math.max(2, Math.ceil(portion))));
+  const bottom=state.fish.reduce((sum,f)=>sum+(SPECIES[f.species].layer==="bottom"?feedPortion(f):0),0);
+  const sinkingCount=bottom===0?0:bottom===portion?amount:Math.min(Math.max(0,amount-1),Math.max(1,Math.round(amount*bottom/portion)));
   for (let i = 0; i < amount; i++) {
-    state.food.push({ id: nextId(state), x: coord(x + (random(state) - 0.5) * 0.40), createdAt: now });
+    const sinking=i<sinkingCount;
+    state.food.push({ id:nextId(state),x:coord(x+(random(state)-.5)*(sinking ? .52 : .40)),createdAt:now,remaining:1,sinking });
   }
   if (amount) record(state, "Scattered " + amount + " food pellets.", now);
   return amount;
 }
 
-export const wantsFood = (fish) => fish.hunger >= 12 && fish.health > 0 && !SPECIES[fish.species].filter;
+// Delayed digestion belongs to the resident, not an animation timer. A
+// cluster of pellets creates one bounded excretion event instead of one each.
+function excrete(state,fish,now) {
+  if(!(fish.gutWaste>0)||fish.digestAt===null||fish.digestAt>now)return;
+  depositOrganic(state,{kind:"fish",mass:fish.gutWaste,x:fish.x-fish.dir*.025,y:fish.y+.035,createdAt:fish.digestAt});
+  fish.gutWaste=0;fish.digestAt=null;
+}
 
-export function eatFood(state, fishId, pelletId) {
+export function eatFood(state, fishId, pelletId, now=state.habitat?.simAt??state.lastTick) {
   const fish = state.fish.find(item => item.id === fishId);
   const pelletIndex = state.food.findIndex(item => item.id === pelletId);
-  if (!fish || pelletIndex < 0 || !wantsFood(fish)) return false;
+  if (!fish || pelletIndex < 0 || !canEatPellet(fish,state.food[pelletIndex],now)) return false;
+  const pellet=state.food[pelletIndex];
+  now=Math.max(now,pellet.createdAt);
+  spoilFood(state,pellet,Math.min(foodRemaining(pellet),remainingAt(pellet,now)),now);
+  const portion=foodRemaining(pellet);
   state.food.splice(pelletIndex, 1);
-  fish.hunger = Math.max(0, fish.hunger - 35);
-  state.waste = clamp(state.waste + 0.16, 0, 100);
-  organicInput(state, 0.42);
+  fish.hunger = Math.max(0, fish.hunger - pelletRelief(fish)*portion);
+  state.waste = clamp(state.waste + 0.16*portion, 0, 100);
+  excrete(state,fish,now);
+  fish.gutWaste=(fish.gutWaste??0)+.42*portion;
+  if(fish.digestAt==null)fish.digestAt=now+(.65+(fish.id%11)*.065)*HOUR;
   return true;
 }
 
-export function decayFood(state, pelletId) {
+// Convert only the newly spoiled fraction, so repeated ticks, animation
+// pauses, reloads and offline catch-up cannot bill the same pellet twice.
+function spoilFood(state,pellet,target,now) {
+  const lost=Math.max(0,foodRemaining(pellet)-target);
+  if(lost<=0)return false;
+  pellet.remaining=target;
+  state.waste=clamp(state.waste+2.3*lost,0,100);
+  depositOrganic(state,{kind:"food",mass:2.4*lost,x:landingX(pellet),y:.93,
+    createdAt:Math.min(now,pellet.createdAt+FOOD_SPOIL),source:pellet.id});
+  return true;
+}
+
+export function decayFood(state, pelletId, now=state.habitat?.simAt??state.lastTick) {
   const index = state.food.findIndex(pellet => pellet.id === pelletId);
   if (index < 0) return false;
+  spoilFood(state,state.food[index],0,now);
   state.food.splice(index, 1);
-  state.waste = clamp(state.waste + 2.3, 0, 100);
-  organicInput(state, 2.4);
   return true;
 }
 
-function settleExpiredFood(state, now) {
-  for (const pellet of [...state.food]) {
-    if (now - pellet.createdAt < FOOD_TTL) continue;
-    const hungriest = state.fish.filter(wantsFood).sort((a, b) => b.hunger - a.hunger || a.id - b.id)[0];
-    if (!hungriest || !eatFood(state, hungriest.id, pellet.id)) decayFood(state, pellet.id);
+function advanceNutrition(state, now, abstractMeals=false) {
+  for(const fish of state.fish)excrete(state,fish,now);
+  for(const pellet of state.food)spoilFood(state,pellet,Math.min(foodRemaining(pellet),remainingAt(pellet,now)),now);
+  state.food=state.food.filter(p=>foodRemaining(p)>1e-9);
+  if(abstractMeals){
+    // Paused or away tanks still get meals at chronological hour boundaries.
+    // Never teleport an already-expired pellet into a fish at lifetime end.
+    for(const pellet of [...state.food]){
+      if(now-pellet.createdAt<foodSinkTime(pellet))continue;
+      const hungry=state.fish.filter(f=>canEatPellet(f,pellet,now))
+        .sort((a,b)=>b.hunger-a.hunger||a.id-b.id)[0];
+      if(hungry)eatFood(state,hungry.id,pellet.id,now);
+    }
   }
+  reconcileDeposits(state,now);
 }
 
 function parentSnapshot(f) {
@@ -320,9 +358,8 @@ function propagatePlants(state, now) {
   }
 }
 
-function hourlyTick(state, now, onMeal) {
-  // Resolve old feed chronologically, before hunger increases for this hour.
-  settleExpiredFood(state, now);
+function hourlyTick(state, now, onMeal, animateFeeding) {
+  advanceNutrition(state, now, !animateFeeding);
   decayCarcasses(state);
   const eco = applyEcology(state, aquariumLight(state, now).level);
   const water = quality(state);
@@ -351,7 +388,7 @@ function hourlyTick(state, now, onMeal) {
     // In the accelerated game, ordinary fish get hungry in a few minutes.
     const naturalRelief = Math.min(1.9, naturalFood * 0.13 + state.ecology.algae * 0.009);
     fish.hunger = clamp(fish.hunger + Math.max(0.65, (5.2 - naturalRelief) * (def.cleaner ? 0.31 : 1) * metabolismFactor(fish)), 0, 100);
-    grazeNaturally(state, fish, onMeal);
+    grazeNaturally(state, fish, onMeal, now);
     if (fish.hunger > 92) fish.health -= (fish.hunger - 92) / 8 * 2.8;
     if (water < 55) fish.health -= (55 - water) * 0.055;
     if (eco.oxygen < 35) fish.health -= (35 - eco.oxygen) * 0.045;
@@ -363,6 +400,9 @@ function hourlyTick(state, now, onMeal) {
     // Newly added fish may have been added after the current hourly boundary.
     const old = now - fish.bornAt >= def.lifespanDays * DAY;
     if (old || fish.health <= 0) {
+      if(fish.gutWaste>0){
+        fish.digestAt=now;excrete(state,fish,now);
+      }
       state.stats.lost++;
       observeDeath(state,fish,now);
       if (state.carcasses.length >= LIMITS.carcasses) organicInput(state, state.carcasses.shift().mass);
@@ -378,13 +418,13 @@ function hourlyTick(state, now, onMeal) {
   updateJournal(state,now);
 }
 
-export function advance(state, now = Date.now(), afterTick = null, onMeal = null) {
+export function advance(state, now = Date.now(), afterTick = null, onMeal = null, animateFeeding = false) {
   if (!Number.isFinite(now) || now < state.lastTick) return 0;
   const hours = Math.floor((now - state.lastTick) / HOUR);
   const ticks = Math.min(hours, MAX_CATCHUP_HOURS);
   for (let i = 0; i < ticks; i++) {
     state.lastTick += HOUR;
-    hourlyTick(state, state.lastTick, onMeal);
+    hourlyTick(state, state.lastTick, onMeal, animateFeeding);
     afterTick?.(state, state.lastTick);
   }
   // A self-sustaining tank can have descendants younger than the absence.
@@ -396,13 +436,16 @@ export function advance(state, now = Date.now(), afterTick = null, onMeal = null
     for (const fish of state.fish) {
       fish.bornAt += skipped;
       fish.lastBredAt += skipped;
+      if(fish.digestAt!==null)fish.digestAt+=skipped;
     }
     for (const plant of state.plants) plant.lastSpreadAt += skipped;
     for (const brood of state.broods) { brood.laidAt += skipped; brood.hatchAt += skipped; }
     for (const body of state.carcasses) body.deathAt += skipped;
+    for(const p of state.food)p.createdAt+=skipped;
+    for(const d of state.deposits)d.createdAt+=skipped;
     record(state, "Long absence: simulated 180 days, then suspended the tank until your return.", state.lastTick);
   }
-  settleExpiredFood(state, now);
+  advanceNutrition(state,now);
   return hours;
 }
 
@@ -420,7 +463,7 @@ export function restoreAquarium(raw, now = Date.now()) {
     version: SAVE_VERSION, revision: clamp(Math.floor(finite(raw.revision)), 0, Number.MAX_SAFE_INTEGER - 1000), savedAt: clamp(finite(raw.savedAt, raw.lastTick), createdAt, now), monochrome: raw.monochrome === true, createdAt, lastTick: clamp(raw.lastTick, createdAt, now),
     seed: finite(raw.seed, 1) >>> 0, nextId: 1, waste: clamp(finite(raw.waste, 7), 0, 100),
     ecology: normalizeEcology(raw.ecology, clamp(finite(raw.waste, 7), 0, 100)),
-    fish: [], plants: [], decor: [], food: [], broods: [], carcasses: [], events: [], journal: emptyJournal(),
+    fish: [], plants: [], decor: [], food: [], deposits: [], broods: [], carcasses: [], events: [], journal: emptyJournal(),
     stats: { added: 0, born: 0, lost: 0, released: 0, sprouted: 0 },
   };
   const ids = new Set();
@@ -440,6 +483,8 @@ export function restoreAquarium(raw, now = Date.now()) {
       bornAt: clamp(finite(f.bornAt, createdAt), Math.max(0, createdAt - def.lifespanDays * DAY), now),
       growthHours: clamp(finite(f.growthHours), 0, def.matureDays * 24),
       hunger: clamp(finite(f.hunger, 28), 0, 100), health: clamp(finite(f.health, 100), 0, 100),
+      gutWaste: clamp(finite(f.gutWaste),0,8),
+      digestAt: Number.isFinite(f.gutWaste)&&f.gutWaste>0?clamp(finite(f.digestAt,now),createdAt,now+2*HOUR):null,
       lastBredAt: clamp(finite(f.lastBredAt, createdAt), createdAt, now),
       generation: clamp(Math.floor(finite(f.generation, 1)), 1, 1_000_000),
       x: coord(f.x), y: clamp(finite(f.y, 0.5)), dir: f.dir === -1 ? -1 : 1,
@@ -457,8 +502,14 @@ export function restoreAquarium(raw, now = Date.now()) {
   }
   for (const p of raw.food.slice(0, LIMITS.food)) {
     if (!accept(p)) continue;
-    state.food.push({ id: p.id, x: coord(p.x), createdAt: clamp(finite(p.createdAt, now), createdAt, now) });
+    const remaining=clamp(finite(p.remaining,1));
+    if(remaining>0)state.food.push({ id: p.id, x: coord(p.x), createdAt: clamp(finite(p.createdAt, now), createdAt, now),remaining,sinking:p.sinking===true });
   }
+  for(const d of (Array.isArray(raw.deposits)?raw.deposits:[]).slice(0,DEPOSIT_LIMIT)){
+    if(!d||!["food","fish"].includes(d.kind)||!Number.isFinite(d.mass)||d.mass<=0||!Number.isFinite(d.createdAt)||now-d.createdAt>=WASTE_TTL||!accept(d))continue;
+    state.deposits.push({id:d.id,kind:d.kind,mass:clamp(d.mass,0,100),x:clamp(finite(d.x,.5),.03,.97),y:clamp(finite(d.y,.93),.06,.96),createdAt:clamp(d.createdAt,createdAt,now),...(validId(d.source)?{source:d.source}:{})});
+  }
+  reconcileDeposits(state,now);
   for (const b of (Array.isArray(raw.broods) ? raw.broods : []).slice(0, LIMITS.broods)) {
     if (!b || !own(SPECIES, b.species) || !SPECIES[b.species].reproduction || !Array.isArray(b.parents) || b.parents.length !== 2 || !b.parents.every(p => p && validId(p.id))) continue;
     const def = SPECIES[b.species];

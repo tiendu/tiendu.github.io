@@ -76,14 +76,14 @@ function mockController() {
   for (const plant of legacy.plants) delete plant.lastSpreadAt;
   legacy.fish[0].name = "Legacy";
   const values = new Map([[LEGACY_STORAGE_KEY, JSON.stringify(legacy)]]);
-  let frame, scheduled=0,canceled=0;
+  let frame, interval, scheduled=0,canceled=0;
   globalThis.window = { localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) },
     devicePixelRatio: 1, matchMedia: () => ({ matches: false, addEventListener() {} }),
     requestAnimationFrame: handler => { frame = handler; return ++scheduled; },
     cancelAnimationFrame: () => {frame=null;canceled++;},
-    setInterval() {}, addEventListener() {}, confirm: () => true };
+    setInterval(handler) { interval=handler; }, addEventListener() {}, confirm: () => true };
   globalThis.document = doc;
-  return { root, field, click, panel, values, doc, frame: now => frame(now), pending:()=>Boolean(frame), scheduled:()=>scheduled, canceled:()=>canceled };
+  return { root, field, click, panel, values, doc, frame: now => frame(now), pending:()=>Boolean(frame), scheduled:()=>scheduled, canceled:()=>canceled, tick:()=>interval() };
 }
 
 test("controller migrates a saved tank, shows genes & ecosystem metrics, toggles ambient and saves care actions", () => {
@@ -206,4 +206,24 @@ test("visibility changes stop animation scheduling and resume exactly once witho
     mock.frame(100000);assert.ok(mock.pending());
     assert.equal(JSON.parse(mock.values.get(STORAGE_KEY)).version,5);
   }finally{delete globalThis.window;delete globalThis.document;}
+});
+
+test("Feed unlocks after four seconds; repeated portions persist in localStorage",()=>{
+  const originalNow=Date.now;
+  let now=1760000000000;Date.now=()=>now;
+  try{
+    const {root,click,tick,values}=mockController();
+    mountAquarium(root);
+    const button=root.querySelector('[data-action="feed"]');
+    click("feed");
+    const first=JSON.parse(values.get(STORAGE_KEY)).food.length;
+    assert.ok(first>0);assert.equal(button.disabled,true);
+    now+=3999;tick();assert.equal(button.disabled,true);
+    now+=1;tick();assert.equal(button.disabled,false);
+    click("feed");
+    const saved=JSON.parse(values.get(STORAGE_KEY));
+    assert.ok(saved.food.length>first);
+    assert.ok(saved.food.every(p=>p.remaining===1));
+    assert.equal(button.disabled,true);
+  }finally{Date.now=originalNow;delete globalThis.window;delete globalThis.document;}
 });
