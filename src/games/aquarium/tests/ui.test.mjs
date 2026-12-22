@@ -76,13 +76,14 @@ function mockController() {
   for (const plant of legacy.plants) delete plant.lastSpreadAt;
   legacy.fish[0].name = "Legacy";
   const values = new Map([[LEGACY_STORAGE_KEY, JSON.stringify(legacy)]]);
-  let frame;
+  let frame, scheduled=0,canceled=0;
   globalThis.window = { localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) },
     devicePixelRatio: 1, matchMedia: () => ({ matches: false, addEventListener() {} }),
-    requestAnimationFrame: handler => { frame = handler; },
+    requestAnimationFrame: handler => { frame = handler; return ++scheduled; },
+    cancelAnimationFrame: () => {frame=null;canceled++;},
     setInterval() {}, addEventListener() {}, confirm: () => true };
   globalThis.document = doc;
-  return { root, field, click, panel, values, doc, frame: now => frame(now) };
+  return { root, field, click, panel, values, doc, frame: now => frame(now), pending:()=>Boolean(frame), scheduled:()=>scheduled, canceled:()=>canceled };
 }
 
 test("controller migrates a saved tank, shows genes & ecosystem metrics, toggles ambient and saves care actions", () => {
@@ -187,4 +188,22 @@ test("view control cycles and persists a presentation preference without modifyi
     assert.match(field("view-label").textContent,/WIDE/);
     assert.equal(values.get(STORAGE_KEY),saved);
   }finally{globalThis.window=originalWindow;globalThis.document=originalDocument;}
+});
+
+
+test("visibility changes stop animation scheduling and resume exactly once without catch-up painting",()=>{
+  const mock=mockController();
+  try{
+    mountAquarium(mock.root);
+    assert.ok(mock.pending());
+    mock.frame(100);const scheduled=mock.scheduled();
+    mock.doc.hidden=true;mock.doc.emit("visibilitychange");
+    assert.equal(mock.pending(),false);assert.equal(mock.canceled(),1);
+    mock.doc.hidden=false;mock.doc.emit("visibilitychange");
+    assert.equal(mock.scheduled(),scheduled+1);assert.ok(mock.pending());
+    mock.doc.emit("visibilitychange");
+    assert.equal(mock.scheduled(),scheduled+1);
+    mock.frame(100000);assert.ok(mock.pending());
+    assert.equal(JSON.parse(mock.values.get(STORAGE_KEY)).version,5);
+  }finally{delete globalThis.window;delete globalThis.document;}
 });

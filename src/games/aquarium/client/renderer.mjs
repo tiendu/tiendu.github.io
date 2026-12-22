@@ -9,6 +9,8 @@ import { currentAt } from "./flow.mjs";
 import { sceneryDepth } from "../layout.mjs";
 import { seasonFor } from "../journal.mjs";
 import { distantScenery } from "./backdrop.mjs";
+import { waterParticles, surfaceRipple, cleaningFlecks } from "./effects.mjs";
+import { RetainedPaint, GlyphMaskPainter } from "./paint.mjs";
 import { waterPalette, waterRays, causticLevel, submergedColor } from "./water.mjs";
 
 const MIRROR = { "<": ">", ">": "<", "[": "]", "]": "[", "(": ")", ")": "(", "{": "}", "}": "{", "/": "\\", "\\": "/", "'": "'" };
@@ -35,6 +37,10 @@ export class AsciiTank {
     this.rows = 0;
     this.hits = [];
     this.sceneCache = new Map();
+    this.retained=new RetainedPaint();
+    this.maskPainter=new GlyphMaskPainter(canvas,this.ctx);
+    this.shadeCache=new Map();
+    this.ambientIdle=false;
     this.fishPaletteCache = new Map();
     this.renderCost=0;
     this.sceneDensity=1;
@@ -92,6 +98,7 @@ export class AsciiTank {
     this.sceneCache.clear();
     this.fishPaletteCache.clear();
     this.rootKey=null;
+    this.retained.reset();this.maskPainter.reset();this.shadeCache.clear();this.backgroundKey=null;
     this.sceneGrid = {cols:this.detailCols,rows:this.detailRows,sx:this.detailScaleX,sy:this.detailScaleY,
       aspect:this.detailCellH/this.detailCellW};
     this.detailToCoarse = new Int32Array(this.detailCells.length);
@@ -164,6 +171,7 @@ export class AsciiTank {
   }
 
   beginCleanWave(time) { this.cleanStarted = time; this.cleanHaze=this.water?.haze; }
+  beginFeedRipple(x,time) {this.feedRipple={x:clamp(x),time};}
 
   // Cache colored static scenery and slowly deforming plant layers.
   // A draw reuses immutable cells, not freshly allocated geometry or palettes.
@@ -247,34 +255,47 @@ export class AsciiTank {
     const cx=Math.round(plant.x*(this.detailCols-1));
     const base=floating?Math.round(sy*1.50):(this.rootAnchor(plant)??Math.floor(this.ground(cx/sx)*sy)-1);
     const vitality=Math.round((plant.vitality??100)/10)*10;
-    const pose=Math.floor(time*5)/5;
+    const rate=this.sceneDensity<.7||this.ambientIdle?2.5:4;
+    const pose=Math.floor(time*rate)/rate;
     // Distant plants are smaller and less prominent; surface roots keep
     // their real attachment point. Scale growth geometry before placement.
     const g=this.plantGrid(plant,z,floating);
     const slot=causticLevel(plant.x,base/this.detailRows,this.sceneTime,this.sceneLight.level,this.sceneLight.haze);
     const showBloom=plant.species==="lily"&&plant.bloomed===true&&this.sceneLight.level>.28&&vitality>=65;
-    const key=[plant.species,plant.seed,cx,base,this.viewScale,showBloom,Math.round(plant.growth*16),vitality,pose,this.lightKey,slot,this.sceneDensity].join(":");
+    const key=[plant.species,plant.seed,cx,base,this.viewScale,showBloom,Math.round(plant.growth*16),vitality,this.lightKey,slot,this.sceneDensity].join(":");
     const marks=this.sceneMarks("plant:"+plant.id,key,()=>{
       const shape=plantScenery({...plant,showBloom},g);
       const palette=this.sceneShade(def.color,z,{plant:true,vitality},slot);
       const wilt=this.sceneShade("#b4a15e",z,{plant:true,vitality:75},slot);
-      const flow=currentAt(plant.x,.5,pose).x*60, phase=plant.seed*9;
-      const rows=new Map(), result=[];
+      const result=[];
       for(const m of shape){
-        if(this.sceneDensity<1&&z<.6&&".,:;+".includes(m.char)&&hash(m.x*13+m.y*43+plant.seed)<1-this.sceneDensity)continue;
-        if(!rows.has(m.y)){
-          const distance=floating?Math.max(0,m.y):Math.max(0,-m.y);
-          rows.set(m.y,Math.round((Math.sin(pose*.65+phase+distance*.075)+flow)*Math.min(2.0,distance*.041)));
-        }
-        const bob=floating?Math.round(Math.sin(pose*.31+phase)*.55):0;
+        if(this.sceneDensity<1&&".,:;+".includes(m.char)&&hash(m.x*13+m.y*43+plant.seed)<1-this.sceneDensity)continue;
         const aging=hash(m.x*23+m.y*89+plant.seed*47);
         if(vitality<40&&aging>(.82+vitality*.003)&&".,:;".includes(m.char))continue;
         const withered=vitality<65&&aging>(.65+vitality*.0035);
-        result.push({x:cx+m.x+rows.get(m.y),y:base+m.y+bob,cell:{char:m.char,color:withered?wilt(m.code):palette(m.code)}});
+        result.push({x:m.x,y:m.y,cell:{char:m.char,color:withered?wilt(m.code):palette(m.code)}});
       }
       return result;
     });
-    this.paintScene(marks);
+    const warped=this.sceneMarks("plant-pose:"+plant.id,key+":"+pose,()=>{
+      const flow=currentAt(plant.x,.5,pose).x*53, phase=plant.seed*9;
+      const rows=new Map(), drift=floating&&plant.species!=="lily"?Math.round(Math.sin(pose*.18+phase)*sx*.9):0;
+      const bob=floating&&plant.species!=="lily"?Math.round(Math.sin(pose*.42+phase)*.60):0;
+      const result=[];
+      for(const m of marks){
+        if(!rows.has(m.y)){
+          const distance=floating?Math.abs(m.y):Math.max(0,-m.y);
+          rows.set(m.y,Math.min(2.5,distance*.045)*(Math.sin(pose*.62+phase+distance*.072)+flow));
+        }
+        // Different branches bend differently; true roots remain fixed.
+        const distance=Math.abs(m.y),flex=Math.min(1.15,distance*.035)*Math.sin(pose*.83+m.x*.17+phase);
+        const stemLength=Math.max(1,Math.floor(this.ground(cx/sx)*sy)-base);
+        const anchor=plant.species==="lily"?Math.max(0,1-Math.max(0,m.y)/stemLength):1;
+        result.push({x:cx+m.x+Math.round((rows.get(m.y)+flex+drift)*anchor),y:base+m.y+bob,cell:m.cell});
+      }
+      return result;
+    });
+    this.paintScene(warped);
   }
 
   ground(x) { return substrateAt(x,this.cols,this.rows,this.terrainSeed||0); }
@@ -300,7 +321,7 @@ export class AsciiTank {
   }
 
   substrate(state) {
-    const key=[this.terrainSeed,this.lightKey,this.sceneDensity,Math.floor(this.sceneTime*.7),state.decor.map(d=>d.x).join(",")].join(":");
+    const key=[this.terrainSeed,this.lightKey,this.sceneDensity,Math.floor(this.sceneTime*.45),state.decor.map(d=>d.x).join(",")].join(":");
     this.paintScene(this.sceneMarks("bed",key,()=>{
       const shape=gravelScenery(this.sceneGrid,this.terrainSeed,x=>this.ground(x));
       const palettes=Array.from({length:4},(_,slot)=>this.sceneShade("#8a7d65",.58,{},slot));
@@ -347,12 +368,21 @@ export class AsciiTank {
   // A budget reduces low-contrast scenery detail, never fish, food or
   // ecological cues. Recover gradually instead of oscillating at a threshold.
   adaptRenderCost(ms) {
-    if(!Number.isFinite(ms))return;
-    this.renderCost=this.renderCost*.88+ms*.12;
-    const target=this.width<600?48:32;
-    if(this.renderCost>target*1.55)this.sceneDensity=.48;
-    else if(this.renderCost>target*1.18)this.sceneDensity=.68;
-    else if(this.renderCost<target*.66)this.sceneDensity=1;
+    if(!Number.isFinite(ms)||ms<0)return;
+    this.renderCost=this.renderCost?this.renderCost*.90+ms*.10:ms;
+    const target=this.width<600?29:15;
+    if(this.renderCost>target*1.75)this.sceneDensity=.48;
+    else if(this.renderCost>target*1.12&&this.sceneDensity>.68)this.sceneDensity=.68;
+    else if(this.renderCost<target*.66){
+      this.recoveryFrames=(this.recoveryFrames??0)+1;
+      if(this.recoveryFrames>=25){this.sceneDensity=this.sceneDensity<.68?.68:1;this.recoveryFrames=0;}
+      return;
+    }
+    this.recoveryFrames=0;
+  }
+  frameInterval() {
+    const base=this.ambientIdle?80:this.width<600?1000/30:1000/60;
+    return Math.max(base,Math.min(125,this.renderCost*1.2));
   }
 
   draw(state, motion, selectedId = null, placement = false, now = Date.now()) {
@@ -367,7 +397,7 @@ export class AsciiTank {
     this.hits = [];
     const t = motion.elapsed;
     if(this.lastSceneT>t||this.lastCreatedAt!==undefined&&this.lastCreatedAt!==state.createdAt){
-      this.cleanStarted=null;this.cleanHaze=null;
+      this.cleanStarted=null;this.cleanHaze=null;this.feedRipple=null;
     }
     this.lastSceneT=t;this.lastCreatedAt=state.createdAt;
     const water = quality(state);
@@ -386,34 +416,37 @@ export class AsciiTank {
     this.terrainSeed = (Math.floor(state.createdAt / 1000) % 101) / 11;
     this.assembleRoots(state);
     const ctx = this.ctx;
-    const gradient = ctx.createLinearGradient(0, 0, 0, this.height);
     const tint = state.monochrome ? monochromeColor : color => color;
-    gradient.addColorStop(0,tint(this.water.top));
-    gradient.addColorStop(.52,tint(this.water.mid));
-    gradient.addColorStop(1,tint(this.water.bed));
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, this.width, this.height);
+    const backgroundWater=waterPalette({...light,level:Math.round(light.level*64)/64},Math.round(haze*64)/64);
+    const backgroundKey=[this.width,this.height,this.dpr,state.monochrome,backgroundWater.top,backgroundWater.mid,backgroundWater.bed].join(":");
+    if(this.backgroundKey!==backgroundKey){
+      this.backgroundKey=backgroundKey;this.gradient=ctx.createLinearGradient(0,0,0,this.height);
+      this.gradient.addColorStop(0,tint(backgroundWater.top));this.gradient.addColorStop(.52,tint(backgroundWater.mid));this.gradient.addColorStop(1,tint(backgroundWater.bed));
+    }
 
     const background=this.sceneMarks("backdrop",[state.createdAt,this.cols,this.rows,this.lightKey].join(":"),()=>distantScenery(state,this.cols,this.rows,this.sceneLight));
     for(const m of background)this.put(m.x,m.y,m.char,m.color);
-    // Dim, slow drifting water particles; keep empty water genuinely empty.
-    for (let i = 0; i < Math.floor(this.cols * this.rows * (1 / 47 + haze * 0.08)); i++) {
-      const x = Math.floor((hash(i + 102) * this.cols + Math.sin(t * 0.13 + i) * 1.7 + this.cols) % this.cols);
-      const y = Math.floor(hash(i + 500) * Math.max(1, this.rows - 5)) + 2;
-      this.put(x, y, i % 5 === 0 ? "'" : ".", mixColor(i % 5 === 0 ? "#2c5054" : "#193438", "#5b683b", haze));
-    }
+    // Stable material colors and slow depth-dependent drift.
+    for(const m of waterParticles(this.cols,this.rows,t,this.sceneLight,this.sceneDensity))this.put(m.x,m.y,m.char,m.color);
 
     const rays=this.sceneMarks("rays",[this.lightKey,this.sceneTime].join(":"),()=>waterRays(this.cols,this.rows,this.sceneTime,this.sceneLight));
     for(const m of rays)this.put(m.x,m.y,m.char,m.color);
     // Fine waterline, deliberately sparse enough to leave the open water calm.
-    const ripple=mixColor(this.water.mid,this.water.beam,.27+illumination*.39);
+    const ripple=mixColor(this.sceneLight.mid,this.sceneLight.beam,.27+binLight*(1-binHaze*.36)*.39);
+    const rippleSoft=mixColor(this.sceneLight.mid,ripple,.56),rippleFaint=mixColor(this.sceneLight.mid,ripple,.35);
     for(let x=0;x<this.detailCols;x++){
       const wave=Math.sin(x*.24+t*.8)+.35*Math.sin(x*.52-t*.62);
       const y=Math.max(0,Math.round(this.detailScaleY*.22+wave*.40));
       const chr=wave>.40?"~":wave<-.65?"-":x%3===0?".":"-";
       this.putDetail(x,y,chr,ripple);
-      if(wave>.65&&x%3===0)this.putDetail(x,y+1,"-",mixColor(this.water.mid,ripple,.56));
-      if(illumination>.35&&wave>.82&&x%5===0)this.putDetail(x,y+2,".",mixColor(this.water.mid,ripple,.35));
+      if(wave>.65&&x%3===0)this.putDetail(x,y+1,"-",rippleSoft);
+      if(illumination>.35&&wave>.82&&x%5===0)this.putDetail(x,y+2,".",rippleFaint);
+    }
+    if(this.feedRipple){
+      const age=t-this.feedRipple.time;
+      for(const m of surfaceRipple(this.feedRipple.x,age,this.detailCols,this.detailRows))
+        this.putDetail(m.x,m.y,m.char,mixColor(this.water.mid,this.water.beam,m.strength));
+      if(age>2.2)this.feedRipple=null;
     }
     this.substrate(state);
     this.contactShadows(state,motion,now);
@@ -456,7 +489,8 @@ export class AsciiTank {
     // and plants, then foreground leaves, are interleaved by depth.
     for(const p of [...surface,...rooted.filter(p=>this.plantDepth(p)<.30)])this.plant(p,t);
     for(const p of surface){
-      const x=Math.round(p.x*this.detailCols),r=Math.round((2+p.growth*3)*this.detailScaleX*clamp(.60+.40*this.viewScale,.78,1.16));
+      const drift=p.species==="lily"?0:Math.round(Math.sin(t*.18+p.seed*9)*this.detailScaleX*.9);
+      const x=Math.round(p.x*this.detailCols)+drift,r=Math.round((2+p.growth*3)*this.detailScaleX*clamp(.60+.40*this.viewScale,.78,1.16));
       const y=Math.round(this.detailScaleY*1.3);
       for(let dx=-r;dx<=r;dx++){
         const flicker=Math.sin(dx*.51+t*.7+p.seed*9);
@@ -484,8 +518,8 @@ export class AsciiTank {
       const x=Math.round((i%2?.06:.92)*this.detailCols+Math.sin(progress*10+i)*this.detailScaleX*1.3);
       const y=Math.round((1-progress)*(this.detailRows-this.detailScaleY*5)+this.detailScaleY*2);
       const chr=progress>.82?"O":progress>.43?"o":progress>.18?".":"'";
-      this.putDetail(x,y,chr,mixColor(this.water.mid,this.water.beam,.18+progress*.31));
-      if(progress>.86)this.putDetail(x-1,y-1,".",mixColor(this.water.mid,this.water.beam,.25));
+      this.putDetail(x,y,chr,mixColor(this.sceneLight.mid,this.sceneLight.beam,.18+Math.round(progress*8)/8*.31));
+      if(progress>.86)this.putDetail(x-1,y-1,".",mixColor(this.sceneLight.mid,this.sceneLight.beam,.25));
     }
 
     // Healthy mature plants pearl in daylight. No oxygen accounting here.
@@ -493,8 +527,8 @@ export class AsciiTank {
       if(p.growth<.70||p.vitality<65)continue;
       const progress=(hash(p.seed*191)+t*.065)%1;
       const x=Math.round(p.x*this.detailCols+Math.sin(progress*6+p.seed*9)*2);
-      const y=Math.round(this.ground(x/this.detailScaleX)*this.detailScaleY-progress*this.detailRows*.65-3);
-      this.putDetail(x,y,progress>.6?"o":".",mixColor(this.water.mid,this.water.beam,.38));
+      const y=Math.round(this.ground(x/this.detailScaleX)*this.detailScaleY-progress*this.detailRows*.55-Math.round(p.growth*this.detailScaleY*3));
+      this.putDetail(x,y,progress>.6?"o":".",mixColor(this.sceneLight.mid,this.sceneLight.beam,.38));
     }
 
 
@@ -568,7 +602,7 @@ export class AsciiTank {
       occupied.push({ x, y, w: width, h: height,z });
       const baseColor = f.rare === "golden" ? "#e3c576" : f.rare === "albino" ? "#e4d5c5" : art.color;
       const faded = mixColor(baseColor, "#777e6b", Math.round((100 - f.health) / 10) * 0.085);
-      const color = mixColor(faded, "#305758", Math.round((1 - (this.spriteZ ?? 0.5)) * 5) * 0.025 + haze * 0.15);
+      const color = mixColor(faded, "#305758", Math.round((1 - (this.spriteZ ?? 0.5)) * 5) * 0.025 + binHaze * 0.15);
       const protect = f.id === selectedId || (pos.z ?? 0.5) >= 0.58;
       if (f.id === selectedId) {
         this.putDetail(x - 1, y + Math.floor(height / 2), "[", "#f9d6a3", true);
@@ -618,43 +652,80 @@ export class AsciiTank {
         this.put(x, y, glass > 62 && patch > 0.5 ? ";" : ".", mixColor("#34492b", "#6b8540", glass / 130));
       }
     }
+    if(Number.isFinite(this.cleanStarted)){
+      for(const m of cleaningFlecks(cleanProgress,this.detailCols,this.detailRows,this.terrainSeed))
+        if(!this.detailCells[m.y*this.detailCols+m.x])this.putDetail(m.x,m.y,m.char,mixColor(this.water.mid,this.water.beam,m.strength));
+    }
     this.respectFish = false;
     if (Number.isFinite(this.cleanStarted)) {
       const progress = (t - this.cleanStarted) / 1.6;
       if (progress >= 0 && progress < 1) {
         const row = Math.round(progress * (this.rows - 2));
+        this.respectFish=true;
         for (let x = 0; x < this.cols; x += 2) this.put(x, row + Math.round(Math.sin(x * 0.32 + progress * 6)), "~", mixColor(this.water.mid,"#8cc4b7",.8*(1-progress)+.12));
+        this.respectFish=false;
       }
     }
 
-    ctx.textBaseline = "middle";
+    ctx.textBaseline="middle";
+    const quantized=Math.round(illumination*16)/16;
     const colorTransform=brightness=>{
-      const shades=new Map();
+      const key=[state.monochrome,brightness].join(":");
+      let shades=this.shadeCache.get(key);
+      if(!shades){
+        if(this.shadeCache.size>=4)this.shadeCache.delete(this.shadeCache.keys().next().value);
+        shades=new Map();this.shadeCache.set(key,shades);
+      }
       return color=>{
+        if(shades.size>=4096)shades.clear();
         if(!shades.has(color))shades.set(color,tint(mixColor("#152032",color,brightness)));
         return shades.get(color);
       };
     };
-    const quantized=Math.round(illumination*16)/16;
     const layers=[
       {cells:this.cells,cols:this.cols,cellW:this.cellW,cellH:this.cellH,font:this.fontSize,weight:400,color:colorTransform(.52+quantized*.48)},
       {cells:this.detailCells,cols:this.detailCols,cellW:this.detailCellW,cellH:this.detailCellH,font:this.detailFontSize,weight:600,color:colorTransform(.90+quantized*.10)},
     ];
-    for(const layer of layers){
-      const {cells,cols,cellW,cellH,font,weight,color}=layer;
-      ctx.font=weight+" "+font+"px "+this.fontFamily;
-      ctx.textAlign="center";
-      const groups=new Map();
-      for(let index=0;index<cells.length;index++){
-        const cell=cells[index];if(!cell)continue;
-        if(!groups.has(cell.color))groups.set(cell.color,[]);
-        groups.get(cell.color).push(index);
-      }
-      for(const [shade,items] of groups){
-        ctx.fillStyle=color(shade);
-        for(const index of items)ctx.fillText(cells[index].char,this.left+(index%cols+.5)*cellW,this.top+(Math.floor(index/cols)+.5)*cellH);
-      }
+    const clipped=typeof ctx.save==="function"&&typeof ctx.clip==="function"&&typeof ctx.restore==="function"&&typeof ctx.rect==="function"&&typeof ctx.beginPath==="function";
+    const paintKey=[backgroundKey,quantized,this.fontFamily].join(":");
+    const regions=this.retained.regions(layers,this.width,this.height,this.left,this.top,paintKey,!clipped);
+    if(!regions.length)return;
+    if(this.maskPainter.paint(layers,this.width,this.height,this.dpr,this.left,this.top,this.fontFamily,backgroundKey,
+      [tint(backgroundWater.top),tint(backgroundWater.mid),tint(backgroundWater.bed)],regions)){
+      this.retained.stats.glyphs=this.maskPainter.stats.glyphs;
+      this.usedMasks=true;return;
     }
+    // When a device cannot use the pixel buffer, repaint once with the
+    // standards-only Canvas2D path and retain subsequent dirty regions.
+    if(this.usedMasks){this.usedMasks=false;this.retained.reset();regions.splice(0,regions.length,{x:0,y:0,w:this.width,h:this.height,full:true});}
+    for(const r of regions){
+      ctx.setTransform?.(this.dpr,0,0,this.dpr,0,0);
+      if(!r.full){ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();}
+      ctx.fillStyle=this.gradient;ctx.fillRect(r.x,r.y,r.w,r.h);
+      // Direct drawing groups ink changes, and clips only when the dirty
+        // area is small. It is also the fallback on minimal canvas contexts.
+        for(const layer of layers){
+          const {cells,cols,cellW,cellH,font,weight,color}=layer,pad=Math.ceil(font*.75+1);
+          ctx.font=weight+" "+font+"px "+this.fontFamily;ctx.textAlign="center";ctx.textBaseline="middle";
+          const startX=Math.max(0,Math.floor((r.x-this.left-pad)/cellW)),endX=Math.min(cols-1,Math.floor((r.x+r.w-this.left+pad)/cellW));
+          const startY=Math.max(0,Math.floor((r.y-this.top-pad)/cellH)),endY=Math.min(cells.length/cols-1,Math.floor((r.y+r.h-this.top+pad)/cellH));
+          const groups=new Map();
+          for(let y=startY;y<=endY;y++)for(let x=startX;x<=endX;x++){
+            const index=y*cols+x,cell=cells[index];if(!cell)continue;
+            if(!groups.has(cell.color))groups.set(cell.color,[]);
+            groups.get(cell.color).push(index);
+          }
+          for(const [shade,indices] of groups){
+            ctx.fillStyle=color(shade);
+            for(const index of indices){
+              this.retained.stats.glyphs++;
+              ctx.fillText(cells[index].char,this.left+(index%cols+.5)*cellW,this.top+(Math.floor(index/cols)+.5)*cellH);
+            }
+          }
+        }
+      if(!r.full)ctx.restore();
+    }
+    ctx.setTransform?.(this.dpr,0,0,this.dpr,0,0);
   }
 
   coordinates(event) {

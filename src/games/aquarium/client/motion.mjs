@@ -42,6 +42,32 @@ export function fishBand(species) {
   return layer === "bottom" ? [0.72, 0.91] : layer === "upper" ? [0.13, 0.53] : [0.20, 0.75];
 }
 
+// The index is built from the immutable step snapshot. Keep resident order
+// stable for deterministic mate/territory decisions and separation forces.
+export class NeighborGrid {
+  constructor(fish,positions,cell=.22){
+    this.cell=cell;this.buckets=new Map();this.maxW=0;this.maxH=0;this.positions=positions;
+    for(let i=0;i<fish.length;i++){
+      const f=fish[i],p=positions.get(f.id),key=this.key(Math.floor(p.x/cell),Math.floor(p.y/cell));
+      if(!this.buckets.has(key))this.buckets.set(key,[]);
+      this.buckets.get(key).push({f,i});
+      this.maxW=Math.max(this.maxW,p.w);this.maxH=Math.max(this.maxH,p.h);
+    }
+  }
+  key(x,y){return x+","+y;}
+  query(x,y,rx,ry){
+    const rows=[];
+    for(let iy=Math.floor((y-ry)/this.cell);iy<=Math.floor((y+ry)/this.cell);iy++)
+      for(let ix=Math.floor((x-rx)/this.cell);ix<=Math.floor((x+rx)/this.cell);ix++){
+        for(const entry of this.buckets.get(this.key(ix,iy))??[]){
+          const p=this.positions.get(entry.f.id);
+          if(Math.abs(p.x-x)<=rx&&Math.abs(p.y-y)<=ry)rows.push(entry);
+        }
+      }
+    return rows.sort((a,b)=>a.i-b.i).map(entry=>entry.f);
+  }
+}
+
 export class TankMotion {
   constructor() {
     this.fish = new Map();
@@ -90,7 +116,7 @@ export class TankMotion {
       if (this.fish.has(f.id)) continue;
       const [low, high] = fishBand(f.species);
       this.fish.set(f.id, { x: clamp(f.x, 0.08, 0.92), y: clamp(f.y, low, high),
-        dir: f.dir, intentDir:f.dir, viewScale:this.viewScale??1, meals: 0, forage: null, nibbleUntil: 0, nextWasteAt: this.elapsed + wasteDelay(f.id), wasteCount: 0, phase: f.id * 1.73, tail: f.id * 1.73, turn: 0, vx: 0, vy: 0, z: 0.2 + (Math.sin(f.id * 12.3) + 1) * 0.3, behavior: "Swimming" });
+        dir: f.dir, intentDir:f.dir, viewScale:this.viewScale??1, meals: 0, forage: null, nibbleUntil: 0, nextWasteAt: this.elapsed + wasteDelay(f.id), wasteCount: 0, phase: f.id * 1.73, tail: f.id * 1.73, finPhase:f.id*.91, turn: 0, vx: 0, vy: 0, z: 0.2 + (Math.sin(f.id * 12.3) + 1) * 0.3, behavior: "Swimming" });
     }
     const pellets = new Set(state.food.map(f => f.id));
     for (const id of this.food.keys()) if (!pellets.has(id)) this.food.delete(id);
@@ -238,7 +264,7 @@ export class TankMotion {
       const shoalDepth= .50+.27*Math.sin(this.elapsed*.069+school.phase);
       // A shared cruising center leads the shoal. Formation slots are stable
       // for an individual, and turn together on either end of the aquarium.
-      const footprints = members.map(f => fishArt(f, { ...this.fish.get(f.id), tail: 0, turn: 0 }));
+      const footprints = members.map(f => fishArt(f, { ...this.fish.get(f.id), tail: 0, turn: 0,finPhase:undefined }));
       const slotWidth = Math.max(0.068, ...footprints.map(art => (art.width + 2) / this.detailCols));
       const slotHeight = Math.max(0.065, ...footprints.map(art => (art.height + 1) / this.detailRows));
       const columns = Math.min(5, Math.max(2, Math.floor(0.62 / slotWidth)), Math.ceil(Math.sqrt(members.length * 1.6)));
@@ -273,7 +299,7 @@ export class TankMotion {
     let changed = false;
     for (const [id, pellet] of this.food) {
       pellet.x = clamp(pellet.x + (pellet.drift + currentAt(pellet.x, pellet.y, this.elapsed).x) * dt, 0.06, 0.94);
-      pellet.y = Math.min(0.93, pellet.y + dt * 0.048);
+      pellet.y = Math.min(0.93, pellet.y + dt * (0.042+artHash(id*13)*.014));
       if (pellet.y >= 0.93) {
         pellet.resting += dt;
         if (pellet.resting > 5) {
@@ -289,9 +315,14 @@ export class TankMotion {
     // Read a snapshot so separation is independent of fish iteration order.
     const previous = new Map(state.fish.map(f => {
       const p = this.fish.get(f.id);
-      const art = fishArt(f, p, now);
+      // Collision footprints use neutral, stable poses rather than
+      // reconstructing several animated silhouettes on every motion step.
+      const art = fishArt(f,{...p,tail:0,turn:0,finPhase:undefined},now);
       return [f.id, { x: p.x, y: p.y, z:p.z,w: (art.width + 2) / this.detailCols, h: art.height / this.detailRows }];
     }));
+    const neighbors=new NeighborGrid(state.fish,previous);
+    const woody=state.decor.filter(d=>d.species==="wood"),caves=state.decor.filter(d=>d.species==="cave"||d.species==="rock");
+    const pads=state.plants.filter(a=>PLANTS[a.species].layer==="surface"),leafies=state.plants.filter(a=>PLANTS[a.species].layer==="bottom"&&a.growth>.4);
     const shelters = [
       ...state.plants.filter(p => PLANTS[p.species].layer === "bottom" && p.growth > 0.35).map(p => ({ x: p.x, y: 0.78 - p.growth * 0.16 })),
       ...state.decor.map(d => ({ x: d.x, y: 0.84 })),
@@ -360,6 +391,8 @@ export class TankMotion {
           const preferred = resting ? Math.min(0.87, high + 0.10)
             : low + (high - low) * (0.40 + 0.30 * Math.sin(this.elapsed * 0.42 + p.phase));
           desiredY = (preferred - p.y) * (resting ? 0.28 : 0.42);
+          const pause=(f.species==="betta"||f.species==="angelfish"||f.species==="gourami")&&Math.sin(this.elapsed*.41+p.phase)<-.76;
+          if(pause&&!resting){desiredX*=.24;desiredY*=.52;p.behavior="Hovering";}
           // Scavengers spend longer near rocks and plants when a biofilm is
           // established; the actual food-chain accounting is hourly.
           if (isCrawler) {
@@ -369,7 +402,7 @@ export class TankMotion {
         }
         const trait = personalityOf(f);
         const pulse = Math.sin(this.elapsed * 0.26 + p.phase);
-        const near = state.fish.filter(other => other.id !== f.id && Math.hypot(previous.get(other.id).x - p.x, previous.get(other.id).y - p.y) < 0.26);
+        const near = neighbors.query(p.x,p.y,.26,.26).filter(other => other.id !== f.id && Math.hypot(previous.get(other.id).x - p.x, previous.get(other.id).y - p.y) < 0.26);
         const eligible = other => other.species === f.species && other.sex !== f.sex && stageOf(other) === 2 && other.health >= 85 && other.hunger <= 55 && now - other.lastBredAt >= def.breedDays * DAY;
         const mate = !resting && def.breedDays && stage === 2 && f.health >= 85 && f.hunger <= 55 && now - f.lastBredAt >= def.breedDays * DAY && near.find(eligible);
         const intruder = !resting && trait === 3 && !def.school && def.layer !== "bottom" && pulse > 0.6 && near.find(o => o.species === f.species);
@@ -388,10 +421,10 @@ export class TankMotion {
         // above always take precedence; no additional nutrients are granted.
         if ((!interest || p.behavior==="Exploring" || (f.species==="kuhli"&&p.behavior==="Hiding")) && !resting && pulse > -.15) {
           const closest = (items) => items.reduce((best,a)=>!best||Math.abs(a.x-p.x)<Math.abs(best.x-p.x)?a:best,null);
-          const wood = closest(state.decor.filter(d=>d.species==="wood"));
-          const cave = closest(state.decor.filter(d=>d.species==="cave"||d.species==="rock"));
-          const pad = closest(state.plants.filter(a=>PLANTS[a.species].layer==="surface"));
-          const leafy = closest(state.plants.filter(a=>PLANTS[a.species].layer==="bottom"&&a.growth>.4));
+          const wood = closest(woody);
+          const cave = closest(caves);
+          const pad = closest(pads);
+          const leafy = closest(leafies);
           if(f.species==="hillstream"&&cave){
             interest={x:cave.x,y:.80};p.behavior="On rock";
           }else if(f.species==="crayfish"&&(cave||wood)){
@@ -421,12 +454,12 @@ export class TankMotion {
           desiredY = clamp((interest.y - p.y) * 0.55, -speed, speed);
           if(!resting&&!slot)desiredX*=swim.cruise;
         }
-        for (const other of state.fish) {
+        const self=previous.get(f.id);
+        for (const other of neighbors.query(p.x,p.y,(self.w+neighbors.maxW)/2+.012,(self.h+neighbors.maxH)/2+.012)) {
           if (other.id === f.id) continue;
           const q = previous.get(other.id);
           const dx = p.x - q.x, dy = p.y - q.y;
           if(Math.abs(q.z-p.z)>.24)continue;
-          const self = previous.get(f.id);
           const radiusX = (self.w + q.w) / 2 + 0.012;
           const radiusY = (self.h + q.h) / 2 + 0.012;
           if (Math.abs(dx) < radiusX && Math.abs(dy) < radiusY) {
@@ -447,13 +480,14 @@ export class TankMotion {
       p.vy += (desiredY - p.vy) * smoothing;
       p.x = clamp(p.x + p.vx * dt, 0.055, 0.945);
       p.y = clamp(p.y + p.vy * dt, 0.11, 0.94);
-      p.turn = Math.max(0, p.turn - dt * 2.8);
+      p.turn = Math.max(0, p.turn - dt * 2.5);
       if (Math.abs(p.vx) > Math.max(.003,Math.min(.012,speed*.19))) {
         const dir = p.vx < 0 ? -1 : 1;
         if (p.dir !== dir) p.turn = 1;
         p.dir = dir;
       }
       p.tail += dt * (resting ? .75+swim.stroke*.25 : swim.stroke + Math.abs(p.vx) * 26);
+      p.finPhase=(p.finPhase??p.phase)+dt*(resting?.65:1.15+swim.stroke*.32+Math.abs(p.vy)*18);
     }
     if (dt > 0) this.stepWaste(state, dt);
     return changed;

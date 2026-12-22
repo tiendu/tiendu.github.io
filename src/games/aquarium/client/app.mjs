@@ -27,6 +27,7 @@ export function mountAquarium(root, audio = null) {
   let selectedFish = state.fish[0]?.id ?? null, lastSaveAt = 0, lastJournal = "", lastNaturalist = "", lastClock = "", lastList = "";
   let motion = new TankMotion(), ambient = false, stopped = false, frameTime = 0, renderedAt = 0;
   let ambientInput=0, controlsIdle=false, fullscreenOwned=false, soundActivity=0, soundPan=0;
+  let raf=null, lastGrid=null;
   const canvas = q("tank"), renderer = new AsciiTank(canvas);
   renderer.setViewMode(readView(storage));
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -186,7 +187,7 @@ export function mountAquarium(root, audio = null) {
 
   function replaceTank(next) {
     state = next; protectedSave = false; selectedFish = next.fish[0]?.id ?? null;
-    q("name").dataset.fish = ""; motion = new TankMotion();
+    q("name").dataset.fish = ""; motion = new TankMotion();lastGrid=null;
     changed("Tank loaded.", false); commit(true);
   }
 
@@ -218,6 +219,7 @@ export function mountAquarium(root, audio = null) {
     const count = feedHabitat(state, x);
     if (count) {
       soundActivity=.7;soundPan=(x-.5)*1.2;
+      if(!paused)renderer.beginFeedRipple(x,motion.elapsed);
       changed("Food is sinking. Watch the creatures gather.");
       sound("aquariumFeed", Math.min(1, count / 16));
     } else notify(state.fish.length ? "Let the last feeding settle." : "New life will arrive when the tank is healthy.");
@@ -295,20 +297,33 @@ export function mountAquarium(root, audio = null) {
   });
   q("import-file").addEventListener("change", () => { const file = q("import-file").files?.[0]; q("import-file").value = ""; void importSave(file); });
 
+  function scheduleFrame(){
+    if(!stopped&&!document.hidden&&raf===null)raf=window.requestAnimationFrame(frame)??0;
+  }
+  function cancelFrame(){
+    if(raf!==null)window.cancelAnimationFrame?.(raf);
+    raf=null;frameTime=0;renderedAt=0;
+  }
   function frame(now) {
-    if (stopped) return;
+    raf=null;
+    if (stopped||document.hidden) return;
     if (!document.hidden) {
       const idle=ambient&&now-ambientInput>3500;
       if(idle!==controlsIdle){controlsIdle=idle;root.classList.toggle("aquarium-controls-idle",idle);}
       if (renderer.resize()) redraw = true;
-      const baseInterval = renderer.width < 600 ? 50 : 33;
-      // Motion and care continue on their own cadence; expensive paint is
-      // capped independently. Slow devices step the same elapsed time.
-      const interval = Math.max(baseInterval, Math.min(86, renderer.renderCost*1.12));
-      if (!paused && renderer.ctx && (!frameTime || now-frameTime>=28)) {
-        const dt = frameTime ? Math.min(0.1, (now-frameTime)/1000) : 0;
-        motion.setGrid(renderer.cols,renderer.rows,renderer.detailCols,renderer.detailRows,renderer.normalViewScale);
-        if(motion.step(state,dt,simTime(state)))dirty=true;
+      renderer.ambientIdle=idle;
+      const interval=renderer.frameInterval();
+      // Fixed bounded substeps keep food/grazing behavior stable when paint
+      // is slow. Never replay uncapped elapsed time after hiding the page.
+      const grid=[renderer.cols,renderer.rows,renderer.detailCols,renderer.detailRows,renderer.normalViewScale].join(":");
+      if(lastGrid!==grid){motion.setGrid(renderer.cols,renderer.rows,renderer.detailCols,renderer.detailRows,renderer.normalViewScale);lastGrid=grid;}
+      if (!paused && renderer.ctx && (!frameTime || now-frameTime>=25)) {
+        let remaining=frameTime?Math.min(.25,(now-frameTime)/1000):0;
+        do {
+          const dt=Math.min(.05,remaining);
+          if(motion.step(state,dt,simTime(state)))dirty=true;
+          remaining-=dt;
+        }while(remaining>1e-6);
         frameTime=now;
       }
       if (redraw || (!paused && now-renderedAt>=interval)) {
@@ -319,11 +334,11 @@ export function mountAquarium(root, audio = null) {
         renderedAt=now;redraw=false;
       }
     }
-    window.requestAnimationFrame(frame);
+    scheduleFrame();
   }
 
   function adoptExternal(next) {
-    state = next; dirty = false; motion = new TankMotion(); motion.sync(state); redraw = true;
+    state = next; dirty = false; motion = new TankMotion();lastGrid=null; motion.sync(state); redraw = true;
     renderControls(); showWarning("");
   }
   window.addEventListener("storage", event => {
@@ -333,15 +348,15 @@ export function mountAquarium(root, audio = null) {
       if (next && next.revision > state.revision) { adoptExternal(next); notify("Tank updated from another tab."); }
     } catch { /* Keep current session. */ }
   });
-  window.addEventListener("pagehide", () => { tick(true, !document.hidden); commit(); stopped = true; });
+  window.addEventListener("pagehide", () => { tick(true, !document.hidden); commit(); stopped = true;cancelFrame(); });
   window.addEventListener("pageshow", event => {
     if (!event.persisted) return;
-    stopped = false; frameTime = 0; tick(true, false); window.requestAnimationFrame(frame);
+    stopped = false; frameTime = 0; tick(true, false); redraw=true;scheduleFrame();
   });
   document.addEventListener("visibilitychange", () => {
     frameTime = 0;
-    if (document.hidden) { tick(true, true); commit(); }
-    else tick(true, false);
+    if (document.hidden) { cancelFrame();tick(true, true); commit(); }
+    else {tick(true, false);redraw=true;scheduleFrame();}
   });
   if (typeof ResizeObserver === "function") new ResizeObserver(() => { redraw = true; }).observe(canvas);
   if (typeof reduced.addEventListener === "function") reduced.addEventListener("change", event => { if (event.matches) setPaused(true); });
@@ -349,5 +364,5 @@ export function mountAquarium(root, audio = null) {
   showWarning(saved.warning); setPaused(paused);
   changed(saved.warning || state.events[0]?.message || "Your aquarium is ready.");
   window.setInterval(() => { if (!stopped && !document.hidden) tick(); }, 1000);
-  window.requestAnimationFrame(frame);
+  scheduleFrame();
 }

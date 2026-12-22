@@ -37,7 +37,7 @@ export function mixColor(a, b, amount) {
 // Geometry is cached by bounded appearance states, independent of resident
 // ID and random simulation state. Limit memory even in long-lived tanks.
 const artCache = new Map();
-const MAX_ART_CACHE = 512;
+const MAX_ART_CACHE = 1024;
 // Adult reference lengths, in fine glyphs at medium depth/desktop normal.
 // These are illustrative proportions, not aquarium husbandry measurements.
 // The smallest species deliberately have a visual minimum to remain legible.
@@ -64,19 +64,26 @@ export function fishArt(fish, motion = {}, now = null) {
   const stage = stageOf(fish), genes = normalizeGenes(fish.genes, fish.id);
   const wave = Math.sin(motion.tail ?? motion.phase ?? fish.id);
   const pose = wave > 0.35 ? 1 : wave < -0.35 ? -1 : 0;
-  const turning = (motion.turn || 0) > 0.65;
+  const turning = (motion.turn || 0) > 0.65 ? 2 : (motion.turn || 0) > 0.28 ? 1 : 0;
   const fry = Number.isFinite(now) && isFry(fish, now);
   const scale = perspectiveScale(fish,motion);
-  const key = [fish.species, stage, genes.size, genes.fins, genes.pattern, pose, turning, fry,scale].join(":");
+  // Keep extra articulation on the silhouettes where it can be seen.
+  const finPose=stage>0&&scale*CREATURE_FORMS[fish.species].width>=16&&
+    ["betta","angelfish","gourami","guppy","cory","kuhli"].includes(fish.species)&&Number.isFinite(motion.finPhase)
+    ? (Math.sin(motion.finPhase)>.15?1:-1):0;
+  const key = [fish.species, stage, genes.size, genes.fins, genes.pattern, pose, turning, fry,scale,finPose].join(":");
   let shape = artCache.get(key);
   if (!shape) {
-    shape = sculptFish(fish.species, stage, genes, pose, turning, fry,scale);
+    shape = sculptFish(fish.species, stage, genes, pose, turning, fry,scale,finPose);
     Object.freeze(shape.lines);
     for (const row of shape.materials) Object.freeze(row);
     Object.freeze(shape.materials);
     Object.freeze(shape);
     if (artCache.size >= MAX_ART_CACHE) artCache.delete(artCache.keys().next().value);
     artCache.set(key, shape);
+  }else{
+    // LRU: repeated schooling poses survive uncommon one-off anatomy.
+    artCache.delete(key);artCache.set(key,shape);
   }
   return { ...shape, pattern: genes.pattern, color: SPECIES[fish.species].colors[fish.color] };
 }

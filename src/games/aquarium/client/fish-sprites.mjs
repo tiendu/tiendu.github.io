@@ -264,12 +264,13 @@ function trimVolume(grid, codes) {
 
 // Sampling is performed only once per cached stage/genes/pose combination.
 // Sub-cell sampling explicitly handles the small variable-coverage silhouette.
-export function sculptFish(species, stage, genes, pose, turning, fry, scale=1) {
+export function sculptFish(species, stage, genes, pose, turning, fry, scale=1, finPose=0) {
   if (fry) return {lines:[" .:o="],width:5,height:1,materials:[[0,code("body",.55),code("body",.72),code("eye",1),code("body",.51)]]};
   const form=CREATURE_FORMS[species], size=[.56,.79,1][stage]*[.90,1,1.10][genes.size];
   const baseW=form.width*size*scale;
-  const stretch=[.82,.92,1][stage]*(1+(genes.fins-1)*.17)*(turning?.72:1);
-  const foreshorten=turning&&form.tail>0?.81:1;
+  const turnAmount=turning===true||turning===2?1:turning===1?.48:0;
+  const stretch=[.82,.92,1][stage]*(1+(genes.fins-1)*.17)*(1-.28*turnAmount);
+  const foreshorten=form.tail>0?1-.19*turnAmount:1;
   const tail=form.tail;
   const extent=species==="shrimp"||species==="amano"||species==="crayfish"?1.13:species==="cory"||species==="kuhli"?1.075:species==="snail"||species==="ramshorn"?1.05:1.0;
   const toX=x=>x<tail?x*stretch:tail*stretch+x-tail;
@@ -282,12 +283,15 @@ export function sculptFish(species, stage, genes, pose, turning, fry, scale=1) {
   const warpedY=(x,y)=>{
     if(species==="kuhli") return y-.049*Math.sin(x*8+pose*.8)*Math.sin(Math.PI*SAT(x));
     const flex=tail>0?Math.max(0,1-x/tail):0;
-    return (y-pose*.057*flex*flex-(turning?.045*Math.sin(Math.PI*SAT(x)):0))/(1+(genes.fins-1)*.12*flex);
+    return (y-pose*.057*flex*flex-(.045*turnAmount*Math.sin(Math.PI*SAT(x))))/(1+(genes.fins-1)*.12*flex);
   };
   const at=(sx,sy,noise)=>{
     const x=fromX(sx/(baseW*foreshorten)),y=warpedY(x,minY+sy*dy);
     const b=species==="snail"||species==="ramshorn"||species==="clam"?shellAt(species,x,y,pose):bodyAt(species,form,x,y,genes,noise);
-    return b||finAt(species,form,x,y,noise,genes)||rayAt(form,x,y,dy,pose);
+    // Fins breathe independently of the tail. Only the membrane/rays warp,
+    // leaving the body, eye and signature pattern anatomically stable.
+    const finY=y-finPose*.041*Math.sin(x*8+1.3)*Math.min(1,Math.abs(y)*5);
+    return b||finAt(species,form,x,finY,noise,genes)||rayAt(form,x,finY,dy,pose);
   };
   for(let row=0;row<height;row++)for(let col=0;col<width;col++){
     const noise=grain(col,row);

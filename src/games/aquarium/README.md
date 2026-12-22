@@ -199,3 +199,33 @@ and depth, fast swimmers dart, and some small residents make short hops.
 Camera distance does not change motion footprints. Contact shadows darken
 only existing substrate marks; fine food particles remain at their actual
 simulation positions. Plants and hardscape retain their anchors.
+
+## Living Waters (v5.2 / save schema 5)
+
+Rendering and care remain independent. The renderer retains a snapshot of
+both glyph grids, repaints dirty regions against a cached water gradient,
+and falls back to a full repaint when most of the screen changes or clipping
+is unavailable. Plant geometry, material colors and their slower swaying
+poses have separate cache lifetimes. The original printable-ASCII geometry
+is preserved; no image art or external assets are introduced.
+
+A bounded, color-independent ASCII mask atlas rasterizes each character
+once per font and device pixel ratio, then blends those masks into a reusable
+opaque pixel buffer with the existing lighting colors. This avoids repeated
+native text shaping and canvas uploads. When pixel buffers are unavailable
+or the canvas exceeds the memory budget, grouped Canvas2D text drawing
+remains available. Cache entries are invalidated on resize. Performance is
+adaptive: target cadence is up to 30 frames/s on narrow screens and 60 on
+desktop, with a slower idle ambient cadence and decorative density reduced
+on sustained high paint costs. These are targets, not device guarantees.
+Rendering stops when hidden. On return, the existing ecological clock
+handles away time; movement does not replay hidden frames.
+
+Normal camera footprints use a neutral pose and a spatial neighbor index.
+Fins have a separate phase, turns have intermediate stages, slow swimmers
+occasionally hover, and pellets sink at slightly different rates. Feeding
+and cleaning get deterministic visual ripples and transient lifting flecks.
+Floating vegetation drifts within a tiny bounded range; rooted plants remain
+anchored and bend independently. These presentation effects never add food,
+water quality, oxygen or nutrients to a save. Feed/Clean and save schema 5
+are unchanged.
