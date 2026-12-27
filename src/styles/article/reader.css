@@ -284,15 +284,6 @@
   text-decoration-color: currentColor;
 }
 
-.post-content a[target="_blank"]::after {
-  content: "\2197\FE0E";
-  font-family: var(--font-panel);
-  font-size: 0.84em;
-  letter-spacing: 0.02em;
-  margin-left: 0.2em;
-  vertical-align: 0.08em;
-}
-
 .post-content ul,
 .post-content ol {
   margin: 0 0 1.25rem;

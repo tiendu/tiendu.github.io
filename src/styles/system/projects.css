@@ -52,15 +52,6 @@
   text-underline-offset: 0.16em;
 }
 
-.external-mark {
-  color: var(--system-text);
-  font-family: var(--font-panel);
-  font-size: 0.62em;
-  letter-spacing: 0.02em;
-  margin-left: 0.24em;
-  vertical-align: 0.16em;
-}
-
 .project-summary {
   color: var(--system-text);
   font-size: clamp(1.04rem, 1.2vw, 1.1rem);

@@ -22,13 +22,3 @@ export const CONTACT_LINKS = [
   { href: SITE.email, label: "EMAIL", external: false },
   { href: SITE.github, label: "GITHUB", external: true },
 ] as const;
-
-export function getSystemRevision(date = new Date()): string {
-  return date
-    .toLocaleString("en-US", {
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    })
-    .toUpperCase();
-}
