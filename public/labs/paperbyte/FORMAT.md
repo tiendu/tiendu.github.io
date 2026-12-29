@@ -1,4 +1,57 @@
-# PaperByte v1
+# PaperByte v2 — pixel images
+
+A noise-like PNG contains the actual original file bytes, not a URL. The
+decoder runs locally. The format is **not encrypted**: anyone who has
+the PNG and decoder can recover the contents.
+
+## Wire format
+
+The carrier is an opaque, square, 8-bit RGB PNG. Read the RGB channels
+in row-major order, R then G then B, and ignore the alpha channel (255).
+Integers below are unsigned, big-endian.
+
+The first 24 RGB bytes are an unscrambled header:
+
+| Offset | Size | Field |
+|---:|---:|---|
+| 0 | 8 | Magic: ASCII PBYTE2 followed by 0x1a and 0x0a |
+| 8 | 4 | Nonzero random xorshift32 seed |
+| 12 | 4 | UTF-8 JSON metadata byte length, max 1024 |
+| 16 | 4 | File byte length, max 20 MiB |
+| 20 | 4 | IEEE CRC32 of the original metadata bytes followed by file bytes |
+
+Metadata is UTF-8 JSON with string fields `name` and `mime`. The
+payload is the metadata followed by the exact original file bytes.
+All RGB bytes after the header are XORed against a public noise stream:
+start the 32-bit unsigned state at the header seed; for each byte apply
+`state ^= state << 13; state ^= state >>> 17; state ^= state << 5`
+(with 32-bit truncation) and use the low eight bits of the new state.
+The bytes after the payload are zero before XOR. Padding is not part of
+the checksum. The square side length is
+`max(64, ceil(sqrt((24 + metadata length + file length) / 3)))`.
+
+To decode, validate the header, dimensions and bounds, undo the XOR for
+the declared metadata/file lengths, check the CRC32, parse metadata and
+return the original bytes. CRC32 detects accidental corruption, not
+authenticity. The noise stream is reversible without a secret.
+
+## Sharing and limitations
+
+- Saving or uploading a file preserves its exact bytes. A clipboard
+  photo may already be converted by the operating system before paste.
+- Share the original carrier PNG **as a file**, not a screenshot or
+  an image that a chat service may resize or re-encode as JPEG.
+  Lossless pixel-preserving PNG re-encoding is fine.
+- Pixel images do not work with a camera or on paper. Use the old QR
+  decoder for version 1 codes.
+- The first visit needs internet for the offline app cache.
+- Maximum original file size: 20 MiB. The PNG is usually about the same
+  size as the data, plus metadata, padding, and PNG overhead.
+- No encryption or error correction beyond the checksum.
+
+---
+
+# Legacy PaperByte v1 — QR codes
 
 A QR is a container, not a URL. This experimental format stores actual bytes.
 No server is involved. There is no secrecy: anyone with a code can decode it.

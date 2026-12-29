@@ -203,3 +203,43 @@ test("32-code sheet fits a compact grid and recognizes both old and resized expo
   assert.ok(!matchesSheet(32,2,2));
   assert.throws(()=>sheetLayout(33));
 });
+
+test("Pixel carrier round-trips original data, filename and MIME without QR limits", async () => {
+  const {encodePixels,decodePixels,isPixelCarrier,MAX_FILE_BYTES,MAX_SIDE} = await import("../public/labs/paperbyte/pixels.mjs");
+  for (const length of [0,1,123,65537,1_000_000,MAX_FILE_BYTES]) {
+    const original = {...file(randomBytes(length),"ảnh bí mật.jpg"), mime:"image/jpeg"};
+    const carrier = encodePixels(original,0x12345678);
+    assert.ok(isPixelCarrier(carrier.data.subarray(0,12)));
+    assert.equal(carrier.width,carrier.height);
+    assert.ok(carrier.width<=MAX_SIDE);
+    assert.equal(carrier.data.length,carrier.width*carrier.height*4);
+    assert.deepEqual(decodePixels(carrier),original);
+  }
+  assert.throws(()=>encodePixels(file(new Uint8Array(MAX_FILE_BYTES+1)),1),/20 MiB/);
+});
+
+test("Pixel whitening changes carrier appearance but not recovered bytes", async () => {
+  const {encodePixels,decodePixels} = await import("../public/labs/paperbyte/pixels.mjs");
+  const original = file(new Uint8Array(2000));
+  const a = encodePixels(original,123), b = encodePixels(original,456);
+  assert.notDeepEqual(a.data,b.data);
+  const rgb = new Set(a.data.filter((_,i)=>i%4!==3));
+  assert.ok(rgb.size>240);
+  for(let i=3;i<a.data.length;i+=4) assert.equal(a.data[i],255);
+  assert.deepEqual(decodePixels(a),original);
+  assert.deepEqual(decodePixels(b),original);
+});
+
+test("Pixel decoder rejects changed payload or dimensions and ignores unrelated images", async () => {
+  const {encodePixels,decodePixels} = await import("../public/labs/paperbyte/pixels.mjs");
+  const original = file(randomBytes(10000));
+  const carrier = encodePixels(original,123);
+  const damaged = {...carrier,data:new Uint8ClampedArray(carrier.data)};
+  damaged.data[100]^=1;
+  assert.throws(()=>decodePixels(damaged),/damaged/);
+  assert.throws(()=>decodePixels({...carrier,width:carrier.width+1}),/damaged/);
+  const bogusLength = {...carrier,data:new Uint8ClampedArray(carrier.data)};
+  bogusLength.data[16+Math.floor(16/3)]=255;
+  assert.throws(()=>decodePixels(bogusLength),/damaged/);
+  assert.equal(decodePixels({width:64,height:64,data:new Uint8ClampedArray(64*64*4)}),null);
+});

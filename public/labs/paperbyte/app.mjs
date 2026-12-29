@@ -1,15 +1,13 @@
-import qrcode from "./vendor/qrcode.mjs";
 import { fromPaste, readClipboard } from "./clipboard.mjs";
-import { pack, encodeFile, Receiver, safeName, parseFrame, PREFIX } from "./codec.mjs?v=2";
-import { imageBudget, candidateSizes, visualLoss, fitQuality } from "./photo.mjs";
-import { SCAN_TILE, sheetLayout, sheetCandidates, matchesSheet } from "./sheet.mjs";
+import { Receiver, safeName, parseFrame, PREFIX } from "./codec.mjs?v=2";
+import { MAX_FILE_BYTES, MAX_CARRIER_BYTES, MAX_SIDE, encodePixels, decodePixels, isPixelCarrier } from "./pixels.mjs";
+import { SCAN_TILE, sheetCandidates, matchesSheet } from "./sheet.mjs";
 
 const $ = id => document.getElementById(id);
 const receiver = new Receiver();
-const MAX_SOURCE_BYTES = 20 * 1024 * 1024;
 let generated = null, decoded = null, stream = null, cameraToken = 0,
   frameRequest = 0, previousScan = "", lastScanTime = 0, activeMode = "encode",
-  encodeToken = 0, receiveToken = 0, previewUrl = "", decodedUrl = "", pastedFile = null, pasteToken = 0;
+  encodeToken = 0, receiveToken = 0, encodedUrl = "", decodedUrl = "", pastedFile = null, pasteToken = 0;
 const cameraCanvas = document.createElement("canvas");
 
 function status(id, message, error = false) {
@@ -18,7 +16,7 @@ function status(id, message, error = false) {
   node.dataset.error = String(error);
 }
 function revoke(kind) {
-  if (kind === "preview" && previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ""; }
+  if (kind === "encoded" && encodedUrl) { URL.revokeObjectURL(encodedUrl); encodedUrl = ""; }
   if (kind === "decoded" && decodedUrl) { URL.revokeObjectURL(decodedUrl); decodedUrl = ""; }
 }
 function safeImageType(bytes) {
@@ -27,19 +25,15 @@ function safeImageType(bytes) {
   if ([137,80,78,71,13,10,26,10].every((n,i) => bytes[i] === n)) return "image/png";
   if (String.fromCharCode(...bytes.slice(0,4)) === "RIFF" && String.fromCharCode(...bytes.slice(8,12)) === "WEBP") return "image/webp";
   if (["GIF87a", "GIF89a"].includes(String.fromCharCode(...bytes.slice(0,6)))) return "image/gif";
+  if (String.fromCharCode(...bytes.slice(4,8)) === "ftyp") {
+    const brand = String.fromCharCode(...bytes.slice(8,12));
+    if (["avif","avis"].includes(brand)) return "image/avif";
+    if (["heic","heix","hevc","hevx"].includes(brand)) return "image/heic";
+  }
   return "";
 }
 function describe(file) {
   return file.bytes.length.toLocaleString() + " bytes · " + (file.mime || "unknown type");
-}
-function setPreview(file, changed) {
-  revoke("preview");
-  const type = safeImageType(file.bytes);
-  $("preview-box").hidden = !type;
-  if (!type) { $("image-preview").removeAttribute("src"); return; }
-  previewUrl = URL.createObjectURL(new Blob([file.bytes], { type }));
-  $("image-preview").src = previewUrl;
-  $("preview-caption").textContent = changed ? "Compressed preview — this is the image stored in the QR." : "Original image — no changes to the file.";
 }
 function showMode(mode) {
   pasteToken++;
@@ -53,28 +47,12 @@ function showMode(mode) {
 $("encode-tab").addEventListener("click", () => showMode("encode"));
 $("decode-tab").addEventListener("click", () => showMode("decode"));
 
-function makeQR(text) {
-  const qr = qrcode(0, "M");
-  qr.addData(text, "Alphanumeric");
-  qr.make();
-  const count = qr.getModuleCount(), scale = 5, quiet = 4;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = (count + quiet * 2) * scale;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#000";
-  for (let y = 0; y < count; y++) for (let x = 0; x < count; x++) {
-    if (qr.isDark(y, x)) ctx.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale);
-  }
-  return canvas;
-}
-
 function canvasBlob(canvas, mime = "image/png", quality) {
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Image encoding failed.")), mime, quality));
 }
 async function loadBitmap(blob) {
   if ("createImageBitmap" in window) {
-    try { return await createImageBitmap(blob); } catch { /* browser image decoder fallback */ }
+    try { return await createImageBitmap(blob, {colorSpaceConversion:"none",premultiplyAlpha:"none"}); } catch { /* browser image decoder fallback */ }
   }
   const url = URL.createObjectURL(blob);
   try {
@@ -92,76 +70,11 @@ async function readImage(blob) {
   }
   return bitmap;
 }
-async function fitPhoto(file, raw, token) {
-  const original = {name: safeName(file.name), mime: file.type || "application/octet-stream", bytes: raw};
-  try { pack(original); return original; } catch { /* compress only when the full 32-code envelope would overflow */ }
-  const active = () => { if (token !== encodeToken) throw new Error("Cancelled."); };
-  const bitmap = await readImage(file);
-  try {
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d");
-    const comparison = document.createElement("canvas");
-    const view = comparison.getContext("2d", {willReadFrequently:true});
-    const ratio = Math.min(1, 768 / Math.max(bitmap.width, bitmap.height));
-    comparison.width = Math.max(1, Math.round(bitmap.width * ratio));
-    comparison.height = Math.max(1, Math.round(bitmap.height * ratio));
-    const paint = (context, source) => {
-      const {width, height} = context.canvas;
-      context.imageSmoothingEnabled = true;
-      context.imageSmoothingQuality = "high";
-      context.fillStyle = "#fff";
-      context.fillRect(0, 0, width, height);
-      context.drawImage(source, 0, 0, width, height);
-    };
-    paint(view, bitmap);
-    const reference = view.getImageData(0, 0, comparison.width, comparison.height).data;
-    const base = safeName(file.name).replace(/\.[^.]+$/, "");
-    const sizes = candidateSizes(bitmap.width, bitmap.height);
-    let best = null;
-    const unsupported = new Set();
-    for (let i = 0; i < sizes.length; i++) {
-      active();
-      const [width,height] = sizes[i];
-      // If a candidate already exists, don't spend time on tiny thumbnails.
-      if (best && Math.max(width,height) < 480) break;
-      canvas.width = width; canvas.height = height;
-      paint(ctx, bitmap);
-      status("encode-status", "Optimizing image quality locally… " + (i + 1) + "/" + sizes.length);
-      for (const mime of ["image/webp", "image/jpeg"]) {
-        if (unsupported.has(mime)) continue;
-        const name = safeName(base + (mime === "image/webp" ? ".webp" : ".jpg"));
-        const budget = imageBudget(name,mime);
-        const blob = await fitQuality(async quality => {
-          active();
-          const encoded = await canvasBlob(canvas,mime,quality);
-          active();
-          if (encoded.type !== mime) { unsupported.add(mime); return null; }
-          return encoded;
-        },budget);
-        if (!blob) continue;
-        const candidate = await loadBitmap(blob);
-        try {
-          active();
-          paint(view,candidate);
-          const loss = visualLoss(reference,view.getImageData(0,0,comparison.width,comparison.height).data,comparison.width,comparison.height);
-          if (!best || loss < best.loss || (loss === best.loss && width * height > best.width * best.height)) {
-            best = {blob, name, mime, width, height, loss};
-          }
-        } finally { candidate.close?.(); }
-      }
-    }
-    if (!best) throw new Error("Couldn't fit this image in 32 QR codes. Try a smaller photo.");
-    const result = {name:best.name, mime:best.mime, bytes:new Uint8Array(await best.blob.arrayBuffer()), width:best.width, height:best.height};
-    pack(result); // final, exact envelope size validation
-    return result;
-  } finally { bitmap.close?.(); }
-}
 function clearGenerated() {
   generated = null;
-  revoke("preview");
-  $("qr-sheet").replaceChildren();
+  revoke("encoded");
+  $("encoded-image").removeAttribute("src");
   $("encode-output").hidden = true;
-  $("image-preview").removeAttribute("src");
 }
 function resetEncodeResult() {
   encodeToken++;
@@ -201,7 +114,7 @@ $("clear-input").addEventListener("click", () => {
 });
 function useEncodePaste({files, text}) {
   if (files.length) {
-    if (files[0].size > MAX_SOURCE_BYTES) {
+    if (files[0].size > MAX_FILE_BYTES) {
       status("encode-status", "Choose a file under 20 MiB.", true);
       return;
     }
@@ -210,13 +123,13 @@ function useEncodePaste({files, text}) {
     renderSource();
     resetEncodeResult();
     status("encode-status", files.length > 1
-      ? "First pasted file selected. Generate QR when ready."
-      : "Pasted file selected. Generate QR when ready.");
+      ? "First pasted file selected. Create the image when ready."
+      : "Pasted file selected. Create the image when ready.");
   } else if (text) {
     clearFileSource();
     $("note").value = text;
     resetEncodeResult();
-    status("encode-status", "Pasted note. Generate QR when ready.");
+    status("encode-status", "Pasted note. Create the image when ready.");
   } else status("encode-status", "Clipboard contains no supported file or text.", true);
 }
 $("encode-button").addEventListener("click", async () => {
@@ -224,44 +137,38 @@ $("encode-button").addEventListener("click", async () => {
   clearGenerated();
   $("encode-button").disabled = true;
   status("encode-status", "Encoding locally…");
+  let canvas;
   try {
     const source = pastedFile || $("file-input").files[0];
-    let file, changed = false;
+    let file;
     if (source) {
-      if (source.size > MAX_SOURCE_BYTES) throw new Error("Choose a file under 20 MiB.");
-      const bytes = new Uint8Array(await source.arrayBuffer());
-      if ($("fit-photo").checked && safeImageType(bytes)) {
-        file = await fitPhoto(source, bytes, token);
-        changed = file.bytes !== bytes;
-      } else file = {name: safeName(source.name), mime: source.type || "application/octet-stream", bytes};
+      if (source.size > MAX_FILE_BYTES) throw new Error("Choose a file up to 20 MiB.");
+      file = {name:safeName(source.name),mime:source.type || "application/octet-stream",bytes:new Uint8Array(await source.arrayBuffer())};
     } else {
       const note = $("note").value;
       if (!note.length) throw new Error("Choose a file or write a note first.");
-      file = {name:"note.txt", mime:"text/plain", bytes:new TextEncoder().encode(note)};
+      file = {name:"note.txt",mime:"text/plain",bytes:new TextEncoder().encode(note)};
     }
     if (token !== encodeToken) return;
-    const result = encodeFile(file);
-    const sheet = $("qr-sheet");
-    sheet.classList.toggle("single", result.frames.length === 1);
-    const canvases = [];
-    for (let i = 0; i < result.frames.length; i++) {
-      const canvas = makeQR(result.frames[i]);
-      const fig = document.createElement("figure");
-      const caption = document.createElement("figcaption");
-      caption.textContent = result.id + " · " + String(i + 1) + "/" + result.frames.length;
-      canvas.setAttribute("aria-label", "PaperByte QR code " + (i + 1) + " of " + result.frames.length);
-      fig.append(canvas, caption);
-      sheet.append(fig);
-      canvases.push(canvas);
-    }
-    generated = {...result, file, canvases};
-    $("result-name").textContent = file.name;
-    $("result-meta").textContent = describe(file) + (file.width ? " · " + file.width + " × " + file.height : "") + " · " + result.frames.length + (result.frames.length === 1 ? " QR code" : " QR codes") + (changed ? " · optimized image" : " · exact bytes");
-    setPreview(file, changed);
+    const {width,height,data,id} = encodePixels(file);
+    canvas = document.createElement("canvas");
+    canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    ctx.putImageData(new ImageData(data,width,height),0,0);
+    const blob = await canvasBlob(canvas);
+    if (token !== encodeToken) return;
+    generated = {blob, id, width, height};
+    encodedUrl = URL.createObjectURL(blob);
+    $("encoded-image").src = encodedUrl;
+    $("result-name").textContent = "paperbyte-" + id + ".png";
+    $("result-meta").textContent = width + " × " + height + " pixels · " + blob.size.toLocaleString() + " bytes PNG · " + file.bytes.length.toLocaleString() + " original bytes";
     $("encode-output").hidden = false;
-    status("encode-status", "Ready. Your data is in the QR pattern.");
+    status("encode-status", "Ready. The original file is inside these pixels.");
   } catch (error) { if (token === encodeToken) { clearGenerated(); status("encode-status", error.message, true); } }
-  finally { if (token === encodeToken) $("encode-button").disabled = false; }
+  finally {
+    if (canvas) { canvas.width = canvas.height = 1; }
+    if (token === encodeToken) $("encode-button").disabled = false;
+  }
 });
 function download(blob, name) {
   const url = URL.createObjectURL(blob);
@@ -271,41 +178,17 @@ function download(blob, name) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
-function makeSheet(current) {
-  const {cols,rows} = sheetLayout(current.canvases.length);
-  const canvas = document.createElement("canvas");
-  canvas.width = cols * SCAN_TILE;
-  canvas.height = rows * SCAN_TILE;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#111"; ctx.font = "18px monospace"; ctx.textAlign = "center";
-  ctx.imageSmoothingEnabled = false;
-  current.canvases.forEach((qr, i) => {
-    const col = i % cols, row = Math.floor(i / cols);
-    const modules = qr.width / 5, scale = Math.floor((SCAN_TILE - 44) / modules), side = modules * scale;
-    const x = col * SCAN_TILE + Math.floor((SCAN_TILE - side) / 2);
-    const y = row * SCAN_TILE + Math.floor((SCAN_TILE - 44 - side) / 2);
-    ctx.drawImage(qr, x, y, side, side);
-    ctx.fillText(current.id + " · " + (i + 1) + "/" + current.canvases.length, col * SCAN_TILE + SCAN_TILE / 2, row * SCAN_TILE + SCAN_TILE - 17);
-  });
-  return canvas;
-}
-$("save-sheet").addEventListener("click", async () => {
-  if (!generated) return;
-  const current = generated;
-  try { download(await canvasBlob(makeSheet(current)), "paperbyte-" + current.id + ".png"); }
-  catch (error) { status("encode-status", error.message, true); }
+$("save-sheet").addEventListener("click", () => {
+  if (generated) download(generated.blob,"paperbyte-" + generated.id + ".png");
 });
 $("copy-sheet").addEventListener("click", async () => {
   if (!generated) return;
   try {
     if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") throw new Error("Clipboard unavailable.");
-    // Pass the PNG promise straight to write() to retain Safari's user gesture.
-    await navigator.clipboard.write([new ClipboardItem({"image/png":canvasBlob(makeSheet(generated))})]);
-    status("encode-status","QR sheet copied. Paste or send the whole image.");
+    await navigator.clipboard.write([new ClipboardItem({"image/png":generated.blob})]);
+    status("encode-status","Encoded image copied. Paste or send the whole PNG.");
   } catch { status("encode-status","Clipboard copy unavailable. Use Save PNG instead.",true); }
 });
-$("print-sheet").addEventListener("click", () => { if (generated) window.print(); });
 
 function stopCamera() {
   cameraToken++;
@@ -317,9 +200,10 @@ function stopCamera() {
   $("camera-box").hidden = true;
   $("camera-toggle").textContent = "Start camera";
 }
-function finish(file) {
+function finish(file, pixel = false) {
   decoded = file;
   stopCamera();
+  if (pixel) { receiver.reset(); $("scan-progress").hidden = true; }
   revoke("decoded");
   $("decoded-name").textContent = file.name;
   $("decoded-meta").textContent = describe(file) + " · checksum verified";
@@ -331,13 +215,18 @@ function finish(file) {
     decodedUrl = URL.createObjectURL(new Blob([file.bytes], { type:imageType }));
     $("decoded-image").src = decodedUrl;
   } else $("decoded-image").removeAttribute("src");
-  $("decoded-text").textContent = file.mime === "text/plain" ? new TextDecoder().decode(file.bytes) : "";
-  status("decode-status", "Recovered locally. All codes verified. Ready for another QR.");
+  const textLimit = 65536;
+  $("decoded-text").textContent = file.mime === "text/plain"
+    ? new TextDecoder().decode(file.bytes.subarray(0,textLimit)) + (file.bytes.length > textLimit ? "\n… Preview truncated. Download for the full file." : "")
+    : "";
+  $("decoded-image-hint").hidden = true;
+  status("decode-status", pixel ? "Original file recovered. Checksum verified. Ready for another image." : "Recovered locally. All codes verified. Ready for another image.");
 }
 function accept(text) {
   try {
     if (decoded) return;
     const result = receiver.add(text);
+    $("scan-progress").hidden = false;
     $("progress").max = result.total;
     $("progress").value = result.count;
     $("progress-label").textContent = result.count + "/" + result.total + " codes";
@@ -366,6 +255,7 @@ function cameraFrame(time, token) {
   }
   if (token === cameraToken && stream && !decoded) frameRequest = requestAnimationFrame(t => cameraFrame(t, token));
 }
+$("legacy-qr").addEventListener("toggle", () => { if (!$("legacy-qr").open) stopCamera(); });
 $("camera-toggle").addEventListener("click", async () => {
   if (stream || $("camera-toggle").textContent === "Cancel camera") { stopCamera(); return; }
   if (!navigator.mediaDevices?.getUserMedia) { status("decode-status", "Camera unavailable. Use HTTPS or upload a QR image.", true); return; }
@@ -395,15 +285,36 @@ async function scanImages(files) {
   if (decoded) clearDecode();
   else stopCamera();
   const token = ++receiveToken;
-  status("decode-status", "Reading QR locally…");
+  status("decode-status", "Reading image locally…");
   try {
     for (const file of files) {
       if (decoded || token !== receiveToken) break;
-      if (file.size > MAX_SOURCE_BYTES) throw new Error("QR image exceeds 20 MiB.");
+      if (file.size > MAX_CARRIER_BYTES) throw new Error("Encoded image exceeds 32 MiB.");
       const image = await readImage(file);
       try {
         if (token !== receiveToken) break;
         const canvas = document.createElement("canvas");
+        // Probe only the first three pixels before allocating the whole raster.
+        if (image.width >= 3 && image.height >= 1) {
+          canvas.width = 3; canvas.height = 1;
+          let ctx = canvas.getContext("2d", {willReadFrequently:true});
+          ctx.drawImage(image,0,0,3,1,0,0,3,1);
+          if (isPixelCarrier(ctx.getImageData(0,0,3,1).data)) {
+            if (image.width !== image.height || image.width > MAX_SIDE) throw new Error("This PaperByte image is damaged. Use the original PNG.");
+            canvas.width = image.width; canvas.height = image.height;
+            ctx = canvas.getContext("2d", {willReadFrequently:true});
+            try {
+              ctx.drawImage(image,0,0);
+              const recovered = decodePixels(ctx.getImageData(0,0,canvas.width,canvas.height));
+              if (!recovered) throw new Error("This PaperByte image is damaged. Use the original PNG.");
+              finish(recovered,true);
+            } finally { canvas.width = canvas.height = 1; }
+            continue;
+          }
+        }
+        // Keep the normal pixel flow fast even when a chat app altered the
+        // PNG. Older QR files can be recovered explicitly in the legacy panel.
+        if (!$("legacy-qr").open) throw new Error("Not a readable PaperByte PNG. Use the original, unmodified PNG. For old QR codes, open the legacy section and try again.");
         let found = false;
         for (const {cols,rows} of sheetCandidates(image.width,image.height)) {
           if (token !== receiveToken || decoded || found) break;
@@ -431,7 +342,7 @@ async function scanImages(files) {
           canvas.getContext("2d", { willReadFrequently:true }).drawImage(image, 0, 0, canvas.width, canvas.height);
           const text = scanCanvas(canvas);
           if (text) accept(text);
-          else status("decode-status", "No QR found in " + safeName(file.name) + ". Try the original PNG sheet or a clearer image of one code.", true);
+          else status("decode-status", "Not a readable PaperByte image: " + safeName(file.name) + ". Use the original PNG file, not a resized image or screenshot.", true);
         }
         if (found && !decoded && token === receiveToken) status("decode-status", "Some codes are missing. Paste the original PNG sheet or scan the remaining codes.", true);
       } finally { image.close?.(); }
@@ -445,7 +356,7 @@ $("scan-file").addEventListener("change", () => {
 });
 async function useDecodePaste({files, text}) {
   if (files.length) {
-    status("decode-status", "Reading pasted QR locally…");
+    status("decode-status", "Reading pasted image locally…");
     await scanImages(files);
   } else if (text.startsWith(PREFIX)) {
     // Validate before replacing a successfully recovered file.
@@ -453,7 +364,7 @@ async function useDecodePaste({files, text}) {
     if (decoded) clearDecode();
     else { receiveToken++; stopCamera(); }
     accept(text);
-  } else status("decode-status", "Paste a QR image or a raw PaperByte code.", true);
+  } else status("decode-status", "Paste a PaperByte PNG image or an old PaperByte QR code.", true);
 }
 async function pasteFromButton(mode) {
   const token = ++pasteToken;
@@ -493,18 +404,25 @@ function clearDecode() {
   $("decoded-name").textContent = "";
   $("decoded-meta").textContent = "";
   $("decoded-image").hidden = true;
+  $("decoded-image-hint").hidden = true;
   $("decoded-text").hidden = true;
   $("decoded-image").removeAttribute("src");
   $("decoded-text").textContent = "";
+  $("scan-progress").hidden = true;
   $("progress").value = 0;
   $("progress").max = 1;
   $("progress-label").textContent = "0 codes";
   $("scan-file").value = "";
-  status("decode-status", "Waiting for a PaperByte code.");
+  status("decode-status", "Waiting for a PaperByte image.");
 }
 $("reset-receiver").addEventListener("click", () => {
   pasteToken++;
   clearDecode();
+});
+$("decoded-image").addEventListener("error", () => {
+  if (!decoded) return;
+  $("decoded-image").hidden = true;
+  $("decoded-image-hint").hidden = false;
 });
 $("download-file").addEventListener("click", () => {
   if (decoded) download(new Blob([decoded.bytes], {type:"application/octet-stream"}), decoded.name);
