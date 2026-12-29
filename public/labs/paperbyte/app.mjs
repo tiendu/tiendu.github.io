@@ -445,7 +445,7 @@ $("download-file").addEventListener("click", () => {
 window.addEventListener("pagehide", stopCamera);
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopCamera(); });
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js").then(() => navigator.serviceWorker.ready).then(() => {
+  navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(() => navigator.serviceWorker.ready).then(() => {
     $("offline-status").textContent = "Offline ready · No uploads";
   }).catch(() => { $("offline-status").textContent = "Local processing · Offline setup unavailable"; });
 }

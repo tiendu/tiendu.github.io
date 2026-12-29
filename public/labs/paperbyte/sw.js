@@ -1,8 +1,9 @@
-const CACHE = "paperbyte-v2";
-const FILES = ["./", "./index.html", "./style.css", "./app.mjs", "./codec.mjs", "./clipboard.mjs", "./manifest.webmanifest", "./icon.svg", "./FORMAT.md", "./vendor/qrcode.mjs", "./vendor/jsQR.js", "./vendor/qrcode-LICENSE.txt", "./vendor/jsQR-LICENSE.txt"];
+const CACHE = "paperbyte-v3";
+const FILES = ["./", "./index.html", "./style.css?v=2", "./app.mjs?v=2", "./codec.mjs", "./clipboard.mjs", "./manifest.webmanifest", "./icon.svg", "./FORMAT.md", "./vendor/qrcode.mjs", "./vendor/jsQR.js", "./vendor/qrcode-LICENSE.txt", "./vendor/jsQR-LICENSE.txt"];
 self.addEventListener("install", event => event.waitUntil((async () => {
   const cache = await caches.open(CACHE);
-  await cache.addAll(FILES);
+  // Avoid fetching an older HTTP-cached shell while installing a new version.
+  await cache.addAll(FILES.map(url => new Request(url, { cache: "reload" })));
   await self.skipWaiting();
 })()));
 self.addEventListener("activate", event => event.waitUntil((async () => {
@@ -13,12 +14,17 @@ self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== location.origin || !url.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
   event.respondWith((async () => {
-    const cached = await caches.match(event.request, { cacheName: CACHE });
-    if (cached) return cached;
-    try { return await fetch(event.request); }
-    catch (error) {
-      if (event.request.mode === "navigate") return (await caches.open(CACHE)).match("./");
-      throw error;
+    const cache = await caches.open(CACHE);
+    // Revalidate the app shell online; serve the fully cached shell offline.
+    if (event.request.mode === "navigate") {
+      try {
+        const response = await fetch(event.request, { cache: "no-cache" });
+        if (response.ok) return response;
+      } catch { /* go offline */ }
+      return (await cache.match(event.request)) || (await cache.match("./"));
     }
+    const cached = await cache.match(event.request);
+    if (cached) return cached;
+    return fetch(event.request);
   })());
 });
