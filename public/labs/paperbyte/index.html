@@ -9,7 +9,7 @@
   <title>PaperByte · Tien's Labs</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=2">
+  <link rel="stylesheet" href="./style.css?v=3">
 </head>
 <body>
   <main class="paperbyte">
@@ -38,8 +38,8 @@
           </div>
           <p class="hint clipboard-source" id="encode-source" role="status" hidden></p>
           <p class="hint">Copy an image and paste anywhere in this tab, or use the Paste button.</p>
-          <label class="check"><input type="checkbox" id="fit-photo" checked> Fit a photo into one QR <small>(lossy)</small></label>
-          <p class="hint">Uncheck to keep original bytes. Files up to approximately 64 KiB use multiple codes.</p>
+          <label class="check"><input type="checkbox" id="fit-photo" checked> Optimize photos to fit up to 32 QR codes</label>
+          <p class="hint">Original images are kept when they fit. Larger photos are optimized for quality within a 64 KiB data budget. Uncheck to require exact bytes.</p>
         </div>
         <div>
           <label for="note">Or write a note</label>
@@ -57,7 +57,8 @@
         <div class="result-header">
           <div><h3 id="result-name"></h3><p id="result-meta" class="hint"></p></div>
           <div class="action-row">
-            <button type="button" id="save-sheet">Save PNG</button>
+            <button type="button" id="save-sheet">Save QR sheet</button>
+            <button type="button" id="copy-sheet">Copy QR sheet</button>
             <button type="button" id="print-sheet">Print</button>
           </div>
         </div>
@@ -66,7 +67,7 @@
           <p class="hint" id="preview-caption"></p>
         </div>
         <div id="qr-sheet" class="qr-sheet"></div>
-        <p class="hint">Scan each code with PaperByte's decoder. Order does not matter. Keep all codes together; the printed pattern is the data.</p>
+        <p class="hint">Send the saved PNG sheet as a file for the best reliability. Paste the entire sheet into Decode to reveal the image, or scan individual codes.</p>
       </section>
     </section>
 
@@ -100,6 +101,6 @@
     <noscript>PaperByte needs JavaScript to encode and decode files locally.</noscript>
   </main>
   <script src="./vendor/jsQR.js"></script>
-  <script type="module" src="./app.mjs?v=3"></script>
+  <script type="module" src="./app.mjs?v=4"></script>
 </body>
 </html>

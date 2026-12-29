@@ -7,8 +7,7 @@ No server is involved. There is no secrecy: anyone with a code can decode it.
 
 1. Build a file envelope: an unsigned 16-bit big-endian byte length of metadata,
    followed by that many bytes of UTF-8 JSON (fields `name` and `mime`), then the
-   raw file bytes. The metadata is limited to 1024 bytes. An image fitted into
-   one QR is a newly compressed image, not an exact copy of the source.
+   raw file bytes. The metadata is limited to 1024 bytes. An image optimized to fit the full 32-code budget may be newly compressed, not an exact copy of the source.
 2. Calculate the standard IEEE CRC32 of the entire envelope.
 3. Split into chunks of 2048 bytes, except the final chunk. Limit: 32 chunks.
 4. For each chunk, prepend the 4-byte big-endian CRC32, then a 2-byte
@@ -26,9 +25,8 @@ CRC32 detects accidental corruption, not deliberate tampering or sender identity
 
 - A single QR stores roughly 2 KiB minus metadata. A full file envelope may use
   up to 32 codes (64 KiB including metadata).
-- Photo fitting is explicitly lossy. For original bytes, turn fitting off.
-- The exported PNG sheet uses 640-pixel square tiles in a 1-, 2- or 4-column
-  grid; the app can scan that sheet directly. For paper or arbitrary photos,
+- Original photo bytes are retained when they fit the full 32-code envelope. Larger photos are optimized locally across sizes and WebP/JPEG quality settings. For original bytes only, turn fitting off.
+- The exported PNG sheet uses 640-pixel square tiles in a 1-, 2-, 4- or 6-column grid; 25–32 codes use a 6-column sheet (up to 3840 × 3840 pixels). Legacy 4-column sheets also decode. The app can scan the original sheet directly and attempts proportionally resized copies. For best results, share the original PNG as a file. For paper or arbitrary photos,
   scan each QR individually. Dense codes need good light and a sharp camera.
 - Copied images or notes can be pasted directly in the app; pasted QR screenshots are decoded locally. Clipboard access is only requested on a user-initiated paste.
 - After a completed decode, the next scan or paste replaces the current result. Clear discards any incomplete scan or recovered result without a page reload.

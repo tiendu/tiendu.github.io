@@ -173,3 +173,33 @@ test("Decoder accepts consecutive pastes without reload; Clear cancels a partial
     }
   }
 });
+
+test("Photo fitting uses the full 32-QR budget including UTF-8 metadata", async () => {
+  const {imageBudget, candidateSizes, fitQuality, visualLoss} = await import("../public/labs/paperbyte/photo.mjs");
+  const name = "ảnh đẹp.webp", mime = "image/webp";
+  const budget = imageBudget(name,mime);
+  assert.equal(pack({name,mime,bytes:new Uint8Array(budget)}).length, CHUNK_BYTES*MAX_CHUNKS);
+  assert.equal(encodeFile({name,mime,bytes:new Uint8Array(budget)}).frames.length,32);
+  assert.throws(() => pack({name,mime,bytes:new Uint8Array(budget+1)}),/too large/);
+  assert.deepEqual(candidateSizes(6000,4000)[0], [1600,1067]);
+  assert.deepEqual(candidateSizes(90,120), [[90,120]]);
+  const fit = await fitQuality(async q => ({size:Math.round(q*1000)}), 700);
+  assert.ok(fit.size <= 700 && fit.size > 680);
+  assert.equal(await fitQuality(async () => null,700),null);
+  const reference = Uint8ClampedArray.from({length:16*16*4},(_,i)=>i%4===3 ? 255 : i%8===0 ? 20 : 200);
+  assert.equal(visualLoss(reference,reference,16,16),0);
+  assert.ok(visualLoss(reference,new Uint8ClampedArray(reference.length),16,16)>0);
+});
+
+test("32-code sheet fits a compact grid and recognizes both old and resized exports", async () => {
+  const {sheetLayout,sheetCandidates,matchesSheet,SCAN_TILE} = await import("../public/labs/paperbyte/sheet.mjs");
+  assert.deepEqual(sheetLayout(32),{cols:6,rows:6});
+  assert.deepEqual(sheetLayout(32,true),{cols:4,rows:8});
+  assert.deepEqual(sheetCandidates(6*SCAN_TILE,6*SCAN_TILE)[0],{cols:6,rows:6});
+  assert.deepEqual(sheetCandidates(2560,5120)[0],{cols:4,rows:8});
+  assert.ok(sheetCandidates(3000,3000).some(g=>g.cols===6&&g.rows===6));
+  assert.ok(matchesSheet(32,4,8));
+  assert.ok(matchesSheet(32,6,6));
+  assert.ok(!matchesSheet(32,2,2));
+  assert.throws(()=>sheetLayout(33));
+});
