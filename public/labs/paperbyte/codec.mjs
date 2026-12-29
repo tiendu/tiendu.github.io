@@ -114,11 +114,11 @@ export class Receiver {
   reset() { this.id = null; this.total = 0; this.frames = new Map(); }
   add(text) {
     const f = parseFrame(text);
-    if (this.id !== null && (this.id !== f.id || this.total !== f.total)) throw new Error("This code belongs to a different file. Reset before scanning it.");
+    if (this.id !== null && (this.id !== f.id || this.total !== f.total)) throw new Error("This code belongs to a different file. Clear before scanning it.");
     this.id = f.id;
     this.total = f.total;
     const previous = this.frames.get(f.index);
-    if (previous && (previous.length !== f.bytes.length || !previous.every((v, i) => v === f.bytes[i]))) throw new Error("Conflicting copy of a code. Reset and scan again.");
+    if (previous && (previous.length !== f.bytes.length || !previous.every((v, i) => v === f.bytes[i]))) throw new Error("Conflicting copy of a code. Clear and scan again.");
     this.frames.set(f.index, f.bytes);
     if (this.frames.size !== this.total) return { count: this.frames.size, total: this.total, file: null };
     const size = [...this.frames.values()].reduce((n, b) => n + b.length, 0);
@@ -129,7 +129,7 @@ export class Receiver {
       envelope.set(bytes, offset);
       offset += bytes.length;
     }
-    if (crc32(envelope) !== this.id) throw new Error("Checksum failed. Reset and scan again.");
+    if (crc32(envelope) !== this.id) throw new Error("Checksum failed. Clear and scan again.");
     const file = unpack(envelope);
     return { count: this.total, total: this.total, file };
   }

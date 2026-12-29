@@ -1,6 +1,6 @@
 import qrcode from "./vendor/qrcode.mjs";
 import { fromPaste, readClipboard } from "./clipboard.mjs";
-import { CHUNK_BYTES, MAX_CHUNKS, pack, encodeFile, Receiver, safeName, PREFIX } from "./codec.mjs";
+import { CHUNK_BYTES, MAX_CHUNKS, pack, encodeFile, Receiver, safeName, parseFrame, PREFIX } from "./codec.mjs?v=2";
 
 const $ = id => document.getElementById(id);
 const receiver = new Receiver();
@@ -286,7 +286,7 @@ function finish(file) {
     $("decoded-image").src = decodedUrl;
   } else $("decoded-image").removeAttribute("src");
   $("decoded-text").textContent = file.mime === "text/plain" ? new TextDecoder().decode(file.bytes) : "";
-  status("decode-status", "Recovered locally. All codes verified.");
+  status("decode-status", "Recovered locally. All codes verified. Ready for another QR.");
 }
 function accept(text) {
   try {
@@ -322,8 +322,10 @@ function cameraFrame(time, token) {
 }
 $("camera-toggle").addEventListener("click", async () => {
   if (stream || $("camera-toggle").textContent === "Cancel camera") { stopCamera(); return; }
-  if (decoded) { status("decode-status", "Reset to scan another file."); return; }
   if (!navigator.mediaDevices?.getUserMedia) { status("decode-status", "Camera unavailable. Use HTTPS or upload a QR image.", true); return; }
+  pasteToken++;
+  if (decoded) clearDecode();
+  else receiveToken++;
   const token = ++cameraToken;
   $("camera-toggle").textContent = "Cancel camera";
   try {
@@ -343,9 +345,11 @@ $("camera-toggle").addEventListener("click", async () => {
   }
 });
 async function scanImages(files) {
-  stopCamera();
-  if (decoded) { status("decode-status", "Reset to scan another file."); $("scan-file").value = ""; return; }
+  if (!files.length) return;
+  if (decoded) clearDecode();
+  else stopCamera();
   const token = ++receiveToken;
+  status("decode-status", "Reading QR locally…");
   try {
     for (const file of files) {
       if (decoded || token !== receiveToken) break;
@@ -385,13 +389,14 @@ $("scan-file").addEventListener("change", () => {
   scanImages([...$("scan-file").files]);
 });
 async function useDecodePaste({files, text}) {
-  if (decoded) { status("decode-status", "Reset to scan another file."); return; }
   if (files.length) {
     status("decode-status", "Reading pasted QR locally…");
     await scanImages(files);
   } else if (text.startsWith(PREFIX)) {
-    receiveToken++;
-    stopCamera();
+    // Validate before replacing a successfully recovered file.
+    try { parseFrame(text); } catch (error) { status("decode-status", error.message, true); return; }
+    if (decoded) clearDecode();
+    else { receiveToken++; stopCamera(); }
     accept(text);
   } else status("decode-status", "Paste a QR image or a raw PaperByte code.", true);
 }
@@ -422,8 +427,7 @@ document.addEventListener("paste", event => {
   if (activeMode === "encode") useEncodePaste(content);
   else useDecodePaste(content);
 });
-$("reset-receiver").addEventListener("click", () => {
-  pasteToken++;
+function clearDecode() {
   receiveToken++;
   stopCamera();
   receiver.reset();
@@ -431,6 +435,10 @@ $("reset-receiver").addEventListener("click", () => {
   previousScan = "";
   revoke("decoded");
   $("decoded-output").hidden = true;
+  $("decoded-name").textContent = "";
+  $("decoded-meta").textContent = "";
+  $("decoded-image").hidden = true;
+  $("decoded-text").hidden = true;
   $("decoded-image").removeAttribute("src");
   $("decoded-text").textContent = "";
   $("progress").value = 0;
@@ -438,6 +446,10 @@ $("reset-receiver").addEventListener("click", () => {
   $("progress-label").textContent = "0 codes";
   $("scan-file").value = "";
   status("decode-status", "Waiting for a PaperByte code.");
+}
+$("reset-receiver").addEventListener("click", () => {
+  pasteToken++;
+  clearDecode();
 });
 $("download-file").addEventListener("click", () => {
   if (decoded) download(new Blob([decoded.bytes], {type:"application/octet-stream"}), decoded.name);

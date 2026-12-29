@@ -31,6 +31,7 @@ CRC32 detects accidental corruption, not deliberate tampering or sender identity
   grid; the app can scan that sheet directly. For paper or arbitrary photos,
   scan each QR individually. Dense codes need good light and a sharp camera.
 - Copied images or notes can be pasted directly in the app; pasted QR screenshots are decoded locally. Clipboard access is only requested on a user-initiated paste.
+- After a completed decode, the next scan or paste replaces the current result. Clear discards any incomplete scan or recovered result without a page reload.
 - The first visit needs internet to cache the static decoder. Save the decoder
   and this open format for long-term preservation.
 - No encryption, animated QR or cross-code redundancy in v1.

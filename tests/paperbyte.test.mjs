@@ -109,3 +109,67 @@ test("Explicit clipboard read prefers PNG, supports plain text and rejects unava
   assert.equal(content.text,"note");
   await assert.rejects(readClipboard({}),/unavailable/);
 });
+
+test("Decoder accepts consecutive pastes without reload; Clear cancels a partial file", async () => {
+  const nodes = new Map();
+  class Node extends EventTarget {
+    constructor() {
+      super();
+      this.dataset = {};
+      this.hidden = true;
+      this.textContent = "";
+      this.files = [];
+      this.value = "";
+    }
+    setAttribute() {}
+    removeAttribute() {}
+  }
+  const doc = new EventTarget();
+  doc.getElementById = id => {
+    if (!nodes.has(id)) nodes.set(id, new Node());
+    return nodes.get(id);
+  };
+  doc.createElement = () => new Node();
+  const globals = {document:doc, window:new EventTarget(), cancelAnimationFrame:()=>{}};
+  const previous = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis,key)]));
+  Object.assign(globalThis, globals);
+  try {
+    await import("../public/labs/paperbyte/app.mjs");
+    const get = doc.getElementById;
+    const click = id => get(id).dispatchEvent(new Event("click"));
+    const paste = text => {
+      const event = new Event("paste", {cancelable:true});
+      Object.defineProperty(event, "clipboardData", {value:{files:[],items:[],getData:()=>text}});
+      doc.dispatchEvent(event);
+    };
+    const note = text => encodeFile({name:"note.txt", mime:"text/plain", bytes:new TextEncoder().encode(text)}).frames;
+    click("decode-tab");
+    paste(note("first")[0]);
+    assert.equal(get("decoded-text").textContent,"first");
+    paste(note("second")[0]);
+    assert.equal(get("decoded-text").textContent,"second");
+    assert.equal(get("decoded-output").hidden,false);
+    paste("PB1:bad");
+    assert.equal(get("decoded-text").textContent,"second");
+    const multi = note("x".repeat(CHUNK_BYTES+10));
+    paste(multi[0]);
+    assert.equal(get("decoded-output").hidden,true);
+    assert.equal(get("progress-label").textContent,"1/2 codes");
+    paste(multi[0]);
+    assert.equal(get("progress-label").textContent,"1/2 codes");
+    paste(multi[1]);
+    assert.equal(get("decoded-text").textContent,"x".repeat(CHUNK_BYTES+10));
+    paste(multi[0]);
+    click("reset-receiver");
+    assert.equal(get("decoded-output").hidden,true);
+    assert.equal(get("progress-label").textContent,"0 codes");
+    assert.equal(get("decoded-text").textContent,"");
+    paste(note("after clear")[0]);
+    assert.equal(get("decoded-text").textContent,"after clear");
+  } finally {
+    for (const [key,descriptor] of Object.entries(previous)) {
+      if (descriptor) Object.defineProperty(globalThis,key,descriptor);
+      else delete globalThis[key];
+    }
+  }
+});

@@ -75,13 +75,13 @@
       <p class="hint">Scan one code at a time, choose a QR image, or paste it from the clipboard. PaperByte PNG sheets are supported.</p>
       <div class="action-row">
         <button type="button" class="primary" id="camera-toggle">Start camera</button>
-        <button type="button" id="reset-receiver">Reset</button>
+        <button type="button" id="reset-receiver">Clear</button>
       </div>
       <div id="camera-box" class="camera-box" hidden><video id="camera" playsinline muted></video></div>
       <label for="scan-file">Or choose or paste QR images</label>
       <input type="file" id="scan-file" accept="image/*" multiple>
       <div class="clipboard-actions"><button type="button" id="decode-paste">Paste QR from clipboard</button></div>
-      <p class="hint">Copy a QR screenshot and paste anywhere in this tab. You can also paste a raw PaperByte code.</p>
+      <p class="hint">Copy a QR screenshot and paste anywhere in this tab. You can also paste a raw PaperByte code. After a file is recovered, scan or paste the next one directly to replace it. Clear discards the current result or incomplete scan.</p>
       <div class="progress"><progress id="progress" max="1" value="0"></progress><span id="progress-label">0 codes</span></div>
       <p class="status" id="decode-status" role="status" aria-live="polite">Waiting for a PaperByte code.</p>
       <section id="decoded-output" hidden aria-label="Recovered file">
@@ -100,6 +100,6 @@
     <noscript>PaperByte needs JavaScript to encode and decode files locally.</noscript>
   </main>
   <script src="./vendor/jsQR.js"></script>
-  <script type="module" src="./app.mjs?v=2"></script>
+  <script type="module" src="./app.mjs?v=3"></script>
 </body>
 </html>
