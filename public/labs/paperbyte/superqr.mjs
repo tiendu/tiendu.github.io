@@ -185,13 +185,61 @@ export function extractSuperTile(image,board,grid,index,size=600) {
   return {data,width:size,height:size};
 }
 
+// For a full PB3 packet the QR-Q version and exact cell geometry are known:
+// 109 modules, each printed at five pixels in a 600-pixel cell. If the ordinary
+// reader struggles on a photographed sheet, recover the module centres and
+// rebuild a sharp binary tile. The QR's own correction and PB3 CRC still apply.
+function snapPrintTile(tile,dx=0,dy=0) {
+  const modules=109,scale=5,offset=Math.floor((600-(modules+8)*scale)/2)+4*scale;
+  const {data}=tile,bits=new Uint8Array(modules*modules);
+  const lum=i=>(data[i]*77+data[i+1]*150+data[i+2]*29)>>8;
+  let low=255,high=0;
+  for(let i=0;i<data.length;i+=16){const v=lum(i);low=Math.min(low,v);high=Math.max(high,v);}
+  const threshold=(low+high)/2;
+  for(let y=0;y<modules;y++)for(let x=0;x<modules;x++){
+    const left=offset+x*scale,top=offset+y*scale;
+    let total=0;
+    for(let yy=1;yy<=3;yy++)for(let xx=1;xx<=3;xx++)
+      total+=lum(((top+yy+dy)*600+left+xx+dx)*4);
+    bits[y*modules+x]=Number(total/9<threshold);
+  }
+  // Three finder patterns must be present. This skips empty cells and
+  // avoids running the QR reader on an unrelated or cropped image.
+  let finders=0;
+  for(const left of [0,modules-7])for(const top of [0,modules-7]){
+    let matches=0;
+    for(let y=0;y<7;y++)for(let x=0;x<7;x++){
+      const expected=x===0||x===6||y===0||y===6||(x>=2&&x<=4&&y>=2&&y<=4);
+      if(bits[(top+y)*modules+left+x]===Number(expected))matches++;
+    }
+    if(matches>=43)finders++;
+  }
+  if(finders<3)return null;
+  const clean=new Uint8ClampedArray(600*600*4).fill(255);
+  for(let y=0;y<modules;y++)for(let x=0;x<modules;x++){
+    if(!bits[y*modules+x])continue;
+    for(let yy=0;yy<scale;yy++)for(let xx=0;xx<scale;xx++){
+      const i=((offset+y*scale+yy)*600+offset+x*scale+xx)*4;clean[i]=clean[i+1]=clean[i+2]=0;
+    }
+  }
+  return clean;
+}
+
 // Retry at different sample resolutions; dense QR modules can alias when
 // a photographed sheet is projected back onto a fixed pixel grid.
-export function readSuperTile(image,board,grid,index,scan,sizes=[600,720,900]) {
+export function readSuperTile(image,board,grid,index,scan,sizes=[600,720,900,1080]) {
   for(const size of sizes){
     const tile=extractSuperTile(image,board,grid,index,size);
     const value=scan(tile.data,size,size,{inversionAttempts:"dontInvert"})?.data;
     if(value)return value;
+    if(size===600&&grid<=4){
+      for(const [dx,dy] of [[0,0],[-1,0],[1,0],[0,-1],[0,1]]){
+        const raster=snapPrintTile(tile,dx,dy);
+        if(!raster)continue;
+        const snapped=scan(raster,600,600,{inversionAttempts:"dontInvert"})?.data;
+        if(snapped?.startsWith("PB3:"))return snapped;
+      }
+    }
   }
   return "";
 }

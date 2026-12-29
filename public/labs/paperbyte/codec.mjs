@@ -1,7 +1,22 @@
-/* PaperByte v1: Base45 + indexed chunks of a checksummed file envelope. */
+/* PB1 legacy and PB3 print-friendly QR packets: indexed checksummed envelopes. */
 export const CHUNK_BYTES = 2048;
 export const MAX_CHUNKS = 32;
 export const PREFIX = "PB1:";
+export const PRINT_PREFIX = "PB3:";
+export const PRINT_CHUNK_BYTES = 576;
+export const PRINT_MAX_CHUNKS = 16;
+export const PRINT_BUDGET = PRINT_CHUNK_BYTES * PRINT_MAX_CHUNKS;
+export function isPaperFrame(text) {
+  return typeof text==="string"&&(text.startsWith(PREFIX)||text.startsWith(PRINT_PREFIX));
+}
+function packetFormat(prefix) {
+  return prefix===PRINT_PREFIX
+    ? {chunk:PRINT_CHUNK_BYTES,max:PRINT_MAX_CHUNKS}
+    : {chunk:CHUNK_BYTES,max:MAX_CHUNKS};
+}
+export function printBudget(name,mime) {
+  return PRINT_BUDGET - pack({name,mime,bytes:new Uint8Array()}).length;
+}
 const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -78,44 +93,51 @@ export function unpack(envelope) {
   return { name: safeName(meta.name), mime: meta.mime.slice(0, 100), bytes: envelope.slice(size + 2) };
 }
 
-export function encodeFile(file) {
+export function encodeFile(file,{print=false}={}) {
+  const prefix=print?PRINT_PREFIX:PREFIX;
+  const {chunk,max}=packetFormat(prefix);
+  if(print&&file.bytes.length>printBudget(file.name,file.mime))
+    throw new Error("File does not fit 16 printable QR codes (about 9 KiB). Use Digital mode for the original file.");
   const data = pack(file);
   const id = crc32(data);
-  const total = Math.ceil(data.length / CHUNK_BYTES);
+  const total = Math.ceil(data.length / chunk);
+  if(total>max)throw new Error("Too many QR codes.");
   const frames = [];
   for (let i = 0; i < total; i++) {
-    const slice = data.subarray(i * CHUNK_BYTES, (i + 1) * CHUNK_BYTES);
+    const slice = data.subarray(i * chunk, (i + 1) * chunk);
     const packet = new Uint8Array(8 + slice.length);
     const v = new DataView(packet.buffer);
     v.setUint32(0, id);
     v.setUint16(4, total);
     v.setUint16(6, i);
     packet.set(slice, 8);
-    frames.push(PREFIX + base45Encode(packet));
+    frames.push(prefix + base45Encode(packet));
   }
   return { frames, id: id.toString(16).padStart(8, "0") };
 }
 
 export function parseFrame(frame) {
-  if (typeof frame !== "string" || !frame.startsWith(PREFIX)) throw new Error("Not a PaperByte v1 QR code.");
-  if (frame.length > PREFIX.length + Math.ceil((8 + CHUNK_BYTES) * 1.5)) throw new Error("QR payload is too large.");
-  const packet = base45Decode(frame.slice(PREFIX.length));
-  if (packet.length <= 8 || packet.length > CHUNK_BYTES + 8) throw new Error("Invalid packet size.");
+  if (!isPaperFrame(frame)) throw new Error("Not a PaperByte QR code.");
+  const prefix=frame.slice(0,4),{chunk,max}=packetFormat(prefix);
+  if (frame.length > prefix.length + Math.ceil((8 + chunk) * 1.5)) throw new Error("QR payload is too large.");
+  const packet = base45Decode(frame.slice(prefix.length));
+  if (packet.length <= 8 || packet.length > chunk + 8) throw new Error("Invalid packet size.");
   const v = new DataView(packet.buffer);
   const id = v.getUint32(0), total = v.getUint16(4), index = v.getUint16(6);
   const bytes = packet.slice(8);
-  if (total < 1 || total > MAX_CHUNKS || index >= total ||
-      (index < total - 1 && bytes.length !== CHUNK_BYTES)) throw new Error("Invalid packet index or size.");
-  return { id, total, index, bytes };
+  if (total < 1 || total > max || index >= total ||
+      (index < total - 1 && bytes.length !== chunk)) throw new Error("Invalid packet index or size.");
+  return { id, total, index, bytes, prefix };
 }
 
 export class Receiver {
   constructor() { this.reset(); }
-  reset() { this.id = null; this.total = 0; this.frames = new Map(); }
+  reset() { this.id = null; this.prefix = null; this.total = 0; this.frames = new Map(); }
   add(text) {
     const f = parseFrame(text);
-    if (this.id !== null && (this.id !== f.id || this.total !== f.total)) throw new Error("This code belongs to a different file. Clear before scanning it.");
+    if (this.id !== null && (this.id !== f.id || this.total !== f.total || this.prefix !== f.prefix)) throw new Error("This code belongs to a different file. Clear before scanning it.");
     this.id = f.id;
+    this.prefix = f.prefix;
     this.total = f.total;
     const previous = this.frames.get(f.index);
     if (previous && (previous.length !== f.bytes.length || !previous.every((v, i) => v === f.bytes[i]))) throw new Error("Conflicting copy of a code. Clear and scan again.");

@@ -1,11 +1,11 @@
 import qrcode from "./vendor/qrcode.mjs";
 import { fromPaste, readClipboard } from "./clipboard.mjs";
-import { Receiver, safeName, parseFrame, PREFIX, encodeFile } from "./codec.mjs?v=2";
+import { Receiver, safeName, parseFrame, isPaperFrame, encodeFile, printBudget } from "./codec.mjs?v=3";
 import { MAX_FILE_BYTES, MAX_CARRIER_BYTES, MAX_SIDE, encodePixels, decodePixels, isPixelCarrier } from "./pixels.mjs";
 import { SCAN_TILE, sheetCandidates, matchesSheet } from "./sheet.mjs";
 
-import { monoBudget, encodeMonoPng, fitMono } from "./monochrome.mjs";
-import { superLayout, paintSuperQR, findSuperQR, readSuperTile, superTileSize } from "./superqr.mjs";
+import { grayscale, printPhotoSizes, fitQuality, visualLoss } from "./photo.mjs?v=2";
+import { superLayout, paintSuperQR, findSuperQR, readSuperTile, superTileSize } from "./superqr.mjs?v=2";
 
 const $ = id => document.getElementById(id);
 const receiver = new Receiver();
@@ -107,7 +107,7 @@ function paperMode() { return $("output-format").value !== "digital"; }
 $("output-format").addEventListener("change", () => {
   $("encode-button").textContent = paperMode() ? "Generate SuperQR" : "Create image";
   $("format-hint").textContent = paperMode()
-    ? "Photos become black and white and fit into one printable SuperQR (up to 32 data codes)."
+    ? "Photos are compressed to grayscale and fit into one A4 SuperQR (up to 16 data codes)."
     : "Hide exact original file bytes in a noise-like PNG (up to 20 MiB). Paste to reveal; camera cannot read it.";
   resetEncodeResult();
 });
@@ -155,7 +155,7 @@ function useEncodePaste({files, text}) {
 }
 const QR_SCALE = 3;
 function makeQR(text) {
-  const qr=qrcode(0,"M");
+  const qr=qrcode(0,"Q");
   qr.addData(text,"Alphanumeric"); qr.make();
   const count=qr.getModuleCount(),quiet=4;
   const canvas=document.createElement("canvas");
@@ -199,20 +199,65 @@ function printPages(canvases,id,sheet) {
 }
 async function prepareMonochrome(source,file,token) {
   const bitmap=await readImage(source);
-  const canvas=document.createElement("canvas");
-  try{
-    const ctx=canvas.getContext("2d",{willReadFrequently:true});
-    const name=safeName(file.name.replace(/\.[^.]+$/,"").slice(0,105)+"-mono.png");
-    const candidate=await fitMono(bitmap.width,bitmap.height,monoBudget(name),async(width,height)=>{
-      if(token!==encodeToken)throw new Error("Cancelled.");
-      status("encode-status","Dithering monochrome photo · "+width+" × "+height+"…");
-      canvas.width=width;canvas.height=height;
-      ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
-      ctx.fillStyle="#fff";ctx.fillRect(0,0,width,height);ctx.drawImage(bitmap,0,0,width,height);
-      return encodeMonoPng(ctx.getImageData(0,0,width,height));
-    });
-    return {name,mime:"image/png",...candidate};
-  } finally{bitmap.close?.();canvas.width=canvas.height=1;}
+  const canvas=document.createElement("canvas"),refCanvas=document.createElement("canvas");
+  const ctx=canvas.getContext("2d",{willReadFrequently:true});
+  const refCtx=refCanvas.getContext("2d",{willReadFrequently:true});
+  const base=safeName(file.name.replace(/\.[^.]+$/,"").slice(0,105)+"-mono");
+  const codecs=[{mime:"image/webp",ext:"webp"},{mime:"image/jpeg",ext:"jpg"}];
+  const ensureActive=()=>{if(token!==encodeToken)throw new Error("Cancelled.");};
+  function drawGray(target,context,width,height){
+    target.width=width;target.height=height;
+    context.imageSmoothingEnabled=true;context.imageSmoothingQuality="high";
+    context.fillStyle="#fff";context.fillRect(0,0,width,height);
+    context.drawImage(bitmap,0,0,width,height);
+    const image=context.getImageData(0,0,width,height);
+    grayscale(image.data);context.putImageData(image,0,0);
+    return image.data;
+  }
+  try {
+    const scale=Math.min(1,320/Math.max(bitmap.width,bitmap.height));
+    const rw=Math.max(1,Math.round(bitmap.width*scale)),rh=Math.max(1,Math.round(bitmap.height*scale));
+    const reference=drawGray(refCanvas,refCtx,rw,rh);
+    // Some browsers return a PNG when asked for WebP; only use real supported encoders.
+    canvas.width=canvas.height=1;
+    ctx.fillStyle="#fff";ctx.fillRect(0,0,1,1);
+    const available=[];
+    for(const codec of codecs){
+      const probe=await canvasBlob(canvas,codec.mime,.7);
+      if(probe.type===codec.mime)available.push(codec);
+    }
+    let best=null;
+    for(const [width,height] of printPhotoSizes(bitmap.width,bitmap.height)){
+      ensureActive();
+      status("encode-status","Optimizing black-and-white photo · "+width+" × "+height+"…");
+      drawGray(canvas,ctx,width,height);
+      for(const {mime,ext} of available){
+        const name=safeName(base+"."+ext),budget=printBudget(name,mime);
+        const blob=await fitQuality(async quality=>{
+          ensureActive();
+          const candidate=await canvasBlob(canvas,mime,quality);
+          return candidate.type===mime?candidate:null;
+        },budget,{low:.10,high:.95,steps:5});
+        if(!blob)continue;
+        ensureActive();
+        const preview=await loadBitmap(blob);
+        let loss;
+        try{
+          refCtx.fillStyle="#fff";refCtx.fillRect(0,0,rw,rh);
+          refCtx.imageSmoothingEnabled=true;refCtx.imageSmoothingQuality="high";
+          refCtx.drawImage(preview,0,0,rw,rh);
+          loss=visualLoss(reference,refCtx.getImageData(0,0,rw,rh).data,rw,rh);
+        }finally{preview.close?.();}
+        if(!best||loss<best.loss){
+          best={name,mime,width,height,blob,loss};
+        }
+      }
+      if(best&&best.loss<1)break;
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    if(!best)throw new Error("Could not fit the grayscale photo into 16 printable QR codes.");
+    return {...best,bytes:new Uint8Array(await best.blob.arrayBuffer())};
+  }finally{bitmap.close?.();canvas.width=canvas.height=1;refCanvas.width=refCanvas.height=1;}
 }
 async function encodePaper(file,source,token) {
   let mono=null;
@@ -221,7 +266,7 @@ async function encodePaper(file,source,token) {
     file=mono;
   }
   if(token!==encodeToken)return null;
-  const {frames,id}=encodeFile(file);
+  const {frames,id}=encodeFile(file,{print:true});
   const canvases=[];
   for(let i=0;i<frames.length;i++){
     if(token!==encodeToken)return null;
@@ -237,9 +282,9 @@ async function encodePaper(file,source,token) {
   if(token!==encodeToken){sheet.width=sheet.height=1;return null;}
   printPages(canvases,id,sheet);
   if(mono){
-    monoUrl=URL.createObjectURL(new Blob([mono.bytes],{type:"image/png"}));
+    monoUrl=URL.createObjectURL(new Blob([mono.bytes],{type:mono.mime}));
     $("mono-image").src=monoUrl;
-    $("mono-dimensions").textContent=mono.width+" × "+mono.height+" · 1-bit black and white · "+mono.bytes.length.toLocaleString()+" bytes";
+    $("mono-dimensions").textContent=mono.width+" × "+mono.height+" · grayscale "+(mono.mime==="image/webp"?"WebP":"JPEG")+" · "+mono.bytes.length.toLocaleString()+" bytes";
     $("mono-preview").hidden=false;
   }
   return {blob,id,kind:"paper",canvases,description:frames.length+" QR code"+(frames.length===1?"":"s")+" · "+file.bytes.length.toLocaleString()+" stored bytes · 1 SuperQR sheet"};
@@ -286,7 +331,7 @@ $("encode-button").addEventListener("click", async () => {
     $("print-sheet").hidden=generated.kind!=="paper";
     $("print-large").hidden=generated.kind!=="paper";
     $("share-hint").textContent=generated.kind==="paper"
-      ? "Save or print the entire SuperQR on one page. For a dense sheet, use high-quality printing and scan individual codes up close, or choose Print large codes."
+      ? "Print on A4 at actual size (100%). Use black ink, normal or high quality, and scan the whole sheet or sweep individual codes. Print large codes is the fallback."
       : "Share the original PNG as a file. Resizing, screenshots or lossy compression can corrupt the hidden data.";
     $("encode-output").hidden=false;
   } catch (error) { if (token === encodeToken) { clearGenerated(); status("encode-status", error.message, true); } }
@@ -393,7 +438,7 @@ function acceptQR(text,grid=0) {
   try {
     const f=parseFrame(text);
     if(grid&&superLayout(f.total).grid!==grid)return false;
-    const previous=receiver.id===f.id&&receiver.frames.get(f.index);
+    const previous=receiver.id===f.id&&receiver.prefix===f.prefix&&receiver.frames.get(f.index);
     if(previous&&previous.length===f.bytes.length&&previous.every((v,i)=>v===f.bytes[i]))return true;
     accept(text);
     return true;
@@ -563,7 +608,7 @@ async function useDecodePaste({files, text}) {
   if (files.length) {
     status("decode-status", "Reading pasted image locally…");
     await scanImages(files);
-  } else if (text.startsWith(PREFIX)) {
+  } else if (isPaperFrame(text)) {
     // Validate before replacing a successfully recovered file.
     try { parseFrame(text); } catch (error) { status("decode-status", error.message, true); return; }
     if (decoded) clearDecode();

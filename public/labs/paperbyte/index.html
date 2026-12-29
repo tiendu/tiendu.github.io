@@ -9,7 +9,7 @@
   <title>PaperByte · Tien's Labs</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=6">
+  <link rel="stylesheet" href="./style.css?v=7">
 </head>
 <body>
   <main class="paperbyte">
@@ -30,10 +30,10 @@
       <div class="panel-heading"><h2 id="encode-title">Encode a file</h2><span>PAPER / DIGITAL</span></div>
       <label for="output-format">Storage format</label>
       <select id="output-format">
-        <option value="paper" selected>Paper · SuperQR (monochrome)</option>
+        <option value="paper" selected>Paper · A4 SuperQR (4 × 4)</option>
         <option value="digital">Digital · Original pixels</option>
       </select>
-      <p class="hint" id="format-hint">Photos become black and white and fit into one printable SuperQR (up to 32 data codes).</p>
+      <p class="hint" id="format-hint">Photos are compressed to grayscale and fit into one A4 SuperQR (up to 16 data codes).</p>
       <div class="input-layout">
         <div>
           <label for="file-input">Choose or paste a file</label>
@@ -68,8 +68,8 @@
           </div>
         </div>
         <div id="mono-preview" class="mono-preview" hidden>
-          <p class="hint">Monochrome image stored in the QR codes</p>
-          <img id="mono-image" alt="Exact monochrome photo stored in QR codes">
+          <p class="hint">Grayscale image stored in the QR codes</p>
+          <img id="mono-image" alt="Exact grayscale photo stored in QR codes">
           <p class="hint" id="mono-dimensions"></p>
         </div>
         <div class="encoded-preview"><img id="encoded-image" alt="Encoded data image"></div>
@@ -109,11 +109,11 @@
     </section>
 
     <footer><a href="./FORMAT.md">Open format</a><span>CRC32 integrity check · Not encrypted</span></footer>
-    <p class="footnote">Paper mode stores a monochrome version, not the original color photo. Neither mode is encrypted. Keep sensitive files private.</p>
+    <p class="footnote">Paper mode stores a lossy grayscale version, not the original color photo. Neither mode is encrypted. Keep sensitive files private.</p>
     <noscript>PaperByte needs JavaScript to encode and decode files locally.</noscript>
   </main>
   <div id="print-pages" data-layout="super" aria-hidden="true"></div>
   <script src="./vendor/jsQR.js"></script>
-  <script type="module" src="./app.mjs?v=7"></script>
+  <script type="module" src="./app.mjs?v=8"></script>
 </body>
 </html>

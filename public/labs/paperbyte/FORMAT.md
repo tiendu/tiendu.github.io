@@ -1,11 +1,17 @@
 # PaperByte — paper and digital storage
 
-Paper mode converts photos into a true **1-bit grayscale PNG** (black and
-white pixels only) using Floyd–Steinberg dithering. The largest tested
-image size that fits the 64 KiB envelope is selected. The monochrome PNG
-is then stored byte-for-byte in the existing PB1 QR format below. Color
-and source resolution may be lost during conversion; decoding exactly
-restores the resulting monochrome PNG, not the original photo.
+Paper mode now targets a single A4 page. Photos are converted to
+**grayscale** and compressed with WebP or JPEG, choosing the best tested
+combination of resolution, codec and quality under the 9 KiB PB3 envelope.
+The original color, resolution and some visual detail may be lost.
+The decoder restores the compressed grayscale file byte-for-byte.
+
+PB3 is a print-friendly packet profile: at most 16 codes, a 4 × 4 grid,
+576 bytes per chunk, Base45 alphanumeric encoding and QR error correction Q.
+A full sheet uses up to 109 modules per QR (plus a four-module quiet zone).
+At 186 mm printed width a full sheet has approximately 0.35 mm modules.
+Use actual-size A4 printing, black ink, normal or high print quality.
+The older PB1 32-code sheets and 1-bit PNG files remain readable.
 
 Save PNG or Print SuperQR produces one square sheet with four circular
 fiducials. The decoder locates them, rectifies the photographed sheet
@@ -22,15 +28,15 @@ noise PNG. That format is for digital transfer, not camera or print.
 
 ## SuperQR carrier geometry
 
-The QR packet format is still PB1. For N packets, use
-`grid = ceil(sqrt(N))`, up to 6 × 6. The square raster side is
-`600 * grid + 288` pixels (at most 3888). The grid starts at (144,144).
+The PB3 and legacy PB1 packet profiles use the same geometry. For N packets, use
+`grid = ceil(sqrt(N))`, up to 4 × 4 for PB3 (6 × 6 for PB1). The square raster side is
+`600 * grid + 288` pixels (at most 2688 for PB3, 3888 for PB1). The grid starts at (144,144).
 Place each QR (including its four-module white quiet zone) centrally
 in its 600 × 600 cell at an integer module scale; unused cells are white.
 The four fiducial centers are 72 pixels from each adjoining edge.
 Each fiducial is a black disk of radius 52, a white disk of radius 36,
 and a black center disk of radius 18. Everything else is white.
-The markers are not data; any standard PB1 QR decoder can still recover
+The markers are not data; any compatible PB1/PB3 QR decoder can still recover
 the individual tiles. The marker size helps infer the grid dimension.
 The sheet can be decoded at any right-angle rotation. Perspective
 correction uses the four centers. A photocopy or camera capture still
@@ -92,6 +98,19 @@ authenticity. The noise stream is reversible without a secret.
 
 ---
 
+# PaperByte v3 — A4 QR codes
+
+The envelope, CRC32 and packet structure are identical to PB1 below.
+The changes are the prefix `PB3:`, fixed chunk size of 576 bytes
+(except the final chunk), maximum 16 chunks and QR error correction Q.
+The maximum envelope is 9,216 bytes including metadata. Decoders must
+not mix PB1 and PB3 packets in the same receiver, even if their file
+checksum matches. The CRC32 protects against accidental corruption.
+Q provides more correction within each individual symbol, not
+redundancy across missing QR codes; all chunks are required.
+
+---
+
 # PaperByte v1 — QR codes
 
 A QR is a container, not a URL. This experimental format stores actual bytes.
@@ -119,7 +138,7 @@ CRC32 detects accidental corruption, not deliberate tampering or sender identity
 
 - A single QR stores roughly 2 KiB minus metadata. A full file envelope may use
   up to 32 codes (64 KiB including metadata).
-- Photo input in Paper mode is converted to monochrome PNG before encoding. Digital mode preserves the original file bytes.
+- Legacy Paper mode converted photos to monochrome PNG. Current PB3 Paper mode uses lossy grayscale WebP/JPEG; Digital mode preserves original file bytes.
 - New exports use the SuperQR geometry above. Previous 640-pixel tile sheets (including 4-column legacy exports) remain readable. Dense codes need good light and a sharp camera. Use the original PNG or print large codes if the compact sheet is too dense.
 - Copied images or notes can be pasted directly in the app; pasted QR screenshots are decoded locally. Clipboard access is only requested on a user-initiated paste.
 - After a completed decode, the next scan or paste replaces the current result. Clear discards any incomplete scan or recovered result without a page reload.

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import qrcode from "../public/labs/paperbyte/vendor/qrcode.mjs";
-import { CHUNK_BYTES, MAX_CHUNKS, base45Encode, base45Decode, crc32, encodeFile, parseFrame, Receiver, pack } from "../public/labs/paperbyte/codec.mjs";
+import { CHUNK_BYTES, MAX_CHUNKS, PRINT_CHUNK_BYTES, PRINT_MAX_CHUNKS, PRINT_BUDGET, PRINT_PREFIX, printBudget, base45Encode, base45Decode, crc32, encodeFile, parseFrame, Receiver, pack } from "../public/labs/paperbyte/codec.mjs";
 
 const file = (bytes, name="example.bin") => ({ name, mime:"application/octet-stream", bytes:new Uint8Array(bytes) });
 
@@ -166,6 +166,9 @@ test("Decoder accepts consecutive pastes without reload; Clear cancels a partial
     assert.equal(get("decoded-text").textContent,"");
     paste(note("after clear")[0]);
     assert.equal(get("decoded-text").textContent,"after clear");
+    const printed=encodeFile({name:"note.txt",mime:"text/plain",bytes:new TextEncoder().encode("print-friendly")},{print:true});
+    paste(printed.frames[0]);
+    assert.equal(get("decoded-text").textContent,"print-friendly");
   } finally {
     for (const [key,descriptor] of Object.entries(previous)) {
       if (descriptor) Object.defineProperty(globalThis,key,descriptor);
@@ -308,7 +311,7 @@ function superRaster(frames,paint,layout){
     }
   };
   const codes=frames.map(text=>{
-    const qr=qrcode(0,"M");qr.addData(text,"Alphanumeric");qr.make();
+    const qr=qrcode(0,text.startsWith(PRINT_PREFIX)?"Q":"M");qr.addData(text,"Alphanumeric");qr.make();
     return {qr,width:(qr.getModuleCount()+8)*3};
   });
   paint(ctx,codes);
@@ -366,4 +369,53 @@ test("SuperQR rectifies a rotated, smaller perspective photo and recovers all da
   }
   assert.deepEqual(result.file,original);
   assert.equal(findSuperQR({width:200,height:200,data:new Uint8ClampedArray(200*200*4).fill(255)}),null);
+});
+
+test("PB3 has an exact 16-packet budget and QR Q modules large enough for A4",()=>{
+  const original=file(testBytes(printBudget("example.bin","application/octet-stream")));
+  const {frames}=encodeFile(original,{print:true});
+  assert.equal(PRINT_BUDGET,9216);
+  assert.equal(frames.length,PRINT_MAX_CHUNKS);
+  assert.equal(parseFrame(frames[0]).bytes.length,PRINT_CHUNK_BYTES);
+  assert.ok(frames.every(v=>v.startsWith(PRINT_PREFIX)));
+  const qr=qrcode(0,"Q");qr.addData(frames[0],"Alphanumeric");qr.make();
+  assert.equal(qr.getModuleCount(),109);
+  assert.equal(Math.floor(600/(qr.getModuleCount()+8)),5);
+  assert.throws(()=>encodeFile(file(testBytes(original.bytes.length+1)),{print:true}),/16 printable QR/);
+  const receiver=new Receiver();
+  receiver.add(frames[0]);
+  assert.throws(()=>receiver.add(encodeFile(original).frames[0]),/different file/);
+  let result;
+  for(const text of frames.slice(1).reverse())result=receiver.add(text);
+  assert.deepEqual(result.file,original);
+  const invalid=base45Decode(frames[0].slice(4));new DataView(invalid.buffer).setUint16(4,17);
+  assert.throws(()=>parseFrame(PRINT_PREFIX+base45Encode(invalid)),/Invalid packet/);
+});
+
+test("Print grayscale photo candidates preserve aspect ratio and alpha compositing",async()=>{
+  const {grayscale,printPhotoSizes,fitQuality}=await import("../public/labs/paperbyte/photo.mjs");
+  const data=new Uint8ClampedArray([255,0,0,255,0,0,0,0,255,255,255,200]);
+  assert.deepEqual([...grayscale(data)],[76,76,76,255,255,255,255,255,255,255,255,255]);
+  const sizes=printPhotoSizes(4096,2048);
+  assert.deepEqual(sizes[0],[1024,512]);assert.deepEqual(sizes.at(-1),[32,16]);
+  assert.deepEqual(printPhotoSizes(10,8),[[10,8]]);
+  const result=await fitQuality(async quality=>({size:Math.round(quality*10000)}),6000,{low:.22,high:.95,steps:4});
+  assert.ok(result.size<=6000&&result.size>5000);
+});
+
+test("A4 4×4 SuperQR recovers 16/16 Q-level codes after downsampling and perspective",async()=>{
+  const {superLayout,paintSuperQR,findSuperQR,readSuperTile}=await import("../public/labs/paperbyte/superqr.mjs");
+  const scan=await loadQrScanner(),original=file(testBytes(printBudget("example.bin","application/octet-stream")));
+  const {frames}=encodeFile(original,{print:true});
+  const originalSheet=superRaster(frames,paintSuperQR,superLayout);
+  assert.equal(originalSheet.width,2688);
+  const photo=perspectivePhoto(originalSheet,2000);
+  const board=findSuperQR(photo);assert.ok(board);assert.equal(board.grid,4);
+  const receiver=new Receiver();
+  let result;
+  for(let i=0;i<16;i++){
+    const value=readSuperTile(photo,board,board.grid,i,scan);
+    assert.ok(value,"print tile "+i+" detected");result=receiver.add(value);
+  }
+  assert.deepEqual(result.file,original);
 });

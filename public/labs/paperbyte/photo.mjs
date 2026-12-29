@@ -34,15 +34,14 @@ export function visualLoss(reference, candidate, width, height) {
 
 // Maximize quality for a fixed resolution and codec with a bounded search.
 // Browser encoders are not guaranteed monotone, so retain the best tested fit.
-export async function fitQuality(encode, budget) {
-  const high = .97, low = .34;
+export async function fitQuality(encode, budget, {high=.97,low=.34,steps=5}={}) {
   const top = await encode(high);
   if (!top) return null; // unsupported output format
   if (top.size <= budget) return top;
   let best = await encode(low);
   if (!best || best.size > budget) return null;
   let lo = low, hi = high;
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < steps; i++) {
     const mid = (lo + hi) / 2;
     const blob = await encode(mid);
     if (!blob) break;
@@ -50,4 +49,23 @@ export async function fitQuality(encode, budget) {
     else hi = mid;
   }
   return best;
+}
+
+// White-backed grayscale keeps smooth luminance instead of spending scarce
+// paper bytes on high-frequency dithering or color information.
+export function grayscale(data) {
+  for(let i=0;i<data.length;i+=4){
+    const a=data[i+3]/255;
+    const y=Math.round((.299*data[i]+.587*data[i+1]+.114*data[i+2])*a+255*(1-a));
+    data[i]=data[i+1]=data[i+2]=y;data[i+3]=255;
+  }
+  return data;
+}
+
+export function printPhotoSizes(width,height) {
+  const longest=Math.max(width,height);
+  if(!Number.isFinite(longest)||width<1||height<1)throw new Error("Invalid image dimensions.");
+  const max=Math.min(longest,1024);
+  return [...new Set([max,800,640,512,400,320,240,160,96,64,32].filter(n=>n<=max))]
+    .map(n=>[Math.max(1,Math.round(width*n/longest)),Math.max(1,Math.round(height*n/longest))]);
 }
