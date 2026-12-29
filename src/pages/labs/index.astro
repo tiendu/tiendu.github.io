@@ -1,0 +1,39 @@
+---
+import SystemPageLayout from "../../layouts/SystemPageLayout.astro";
+import "../../styles/pages/labs.css";
+
+const labs = [
+  {
+    title: "Whisper",
+    href: "/whisper/",
+    description: "Listen to the room and explore the frequencies that different animals can hear.",
+    type: "AUDIO LAB",
+  },
+  {
+    title: "PaperByte",
+    href: "/labs/paperbyte/",
+    description: "Put a photo, note, or small file inside a printed QR code. Recover it offline.",
+    type: "OPTICAL STORAGE",
+  },
+] as const;
+---
+
+<SystemPageLayout
+  title="Labs"
+  moduleCode=""
+  description="Small experiments in sound, data, and the physical world."
+  showDescription={false}
+  active="labs"
+>
+  <div class="labs-list" aria-label="Available experiments">
+    {labs.map((lab) => (
+      <a class="labs-card" href={lab.href}>
+        <div>
+          <h2>{lab.title}</h2>
+          <p>{lab.description}</p>
+        </div>
+        <span class="labs-type">{lab.type} <span aria-hidden="true">&gt;</span></span>
+      </a>
+    ))}
+  </div>
+</SystemPageLayout>

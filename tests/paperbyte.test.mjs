@@ -1,0 +1,89 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import qrcode from "../public/labs/paperbyte/vendor/qrcode.mjs";
+import { CHUNK_BYTES, MAX_CHUNKS, base45Encode, base45Decode, crc32, encodeFile, parseFrame, Receiver, pack } from "../public/labs/paperbyte/codec.mjs";
+
+const file = (bytes, name="example.bin") => ({ name, mime:"application/octet-stream", bytes:new Uint8Array(bytes) });
+
+test("Base45 standard examples and random roundtrips", () => {
+  assert.equal(base45Encode(new TextEncoder().encode("AB")), "BB8");
+  assert.equal(base45Encode(new TextEncoder().encode("Hello!!")), "%69 VD92EX0");
+  for (let i = 0; i < 100; i++) {
+    const bytes = new Uint8Array(randomBytes(i));
+    assert.deepEqual(base45Decode(base45Encode(bytes)), bytes);
+  }
+  for (const s of ["A", "abc", "ZZZ", "ZZ"]) assert.throws(() => base45Decode(s));
+  assert.equal(crc32(new TextEncoder().encode("123456789")), 0xcbf43926);
+});
+
+test("Single QR holds exact bytes and preserves UTF-8 filename", () => {
+  const original = file(randomBytes(100), "ảnh.png");
+  const {frames} = encodeFile(original);
+  assert.equal(frames.length, 1);
+  const qr = qrcode(0, "M");
+  qr.addData(frames[0], "Alphanumeric"); qr.make();
+  assert.ok(qr.getModuleCount() <= 177);
+  assert.deepEqual(new Receiver().add(frames[0]).file, original);
+});
+
+test("Maximum capacity codes fit QR M; out-of-order and duplicate frames recover", () => {
+  const meta = pack(file([])).length;
+  const original = file(randomBytes(CHUNK_BYTES * MAX_CHUNKS - meta));
+  const {frames} = encodeFile(original);
+  assert.equal(frames.length, MAX_CHUNKS);
+  const qr = qrcode(0, "M");
+  qr.addData(frames[0], "Alphanumeric"); qr.make();
+  assert.ok(qr.getModuleCount() <= 177);
+  const receiver = new Receiver();
+  assert.equal(receiver.add(frames[31]).count, 1);
+  assert.equal(receiver.add(frames[31]).count, 1);
+  for (let i = 30; i > 0; i--) assert.equal(receiver.add(frames[i]).file, null);
+  assert.deepEqual(receiver.add(frames[0]).file, original);
+  assert.throws(() => encodeFile(file(randomBytes(CHUNK_BYTES * MAX_CHUNKS))));
+});
+
+test("Corruption, foreign file and invalid QR rejected", () => {
+  const {frames} = encodeFile(file(randomBytes(5000)));
+  const other = encodeFile(file(randomBytes(5000))).frames;
+  const r = new Receiver();
+  r.add(frames[0]);
+  assert.throws(() => r.add(other[0]), /different file/);
+  assert.throws(() => parseFrame("https://example.com"), /Not a PaperByte/);
+  const packet = base45Decode(frames[1].slice(4));
+  packet[8] ^= 1;
+  r.add("PB1:" + base45Encode(packet));
+  assert.throws(() => r.add(frames[2]), /Checksum failed/);
+});
+
+test("QR raster survives jsQR decode, including maximum-sized frame", async () => {
+  const vm = await import("node:vm");
+  const fs = await import("node:fs/promises");
+  const sandbox = { module: { exports: {} }, exports: {}, Uint8ClampedArray, Uint8Array };
+  vm.runInNewContext(await fs.readFile(new URL("../public/labs/paperbyte/vendor/jsQR.js", import.meta.url), "utf8"), sandbox);
+  const scan = sandbox.module.exports;
+  const original = file(randomBytes(5000));
+  const { frames } = encodeFile(original);
+  const receiver = new Receiver();
+  let fileResult;
+  for (const text of frames) {
+    const qr = qrcode(0, "M");
+    qr.addData(text, "Alphanumeric"); qr.make();
+    const count = qr.getModuleCount();
+    const tile = 640, scale = Math.floor((tile - 44) / (count + 8));
+    const offsetX = Math.floor((tile - (count+8)*scale)/2) + 4 * scale;
+    const offsetY = Math.floor((tile - 44 - (count+8)*scale)/2) + 4 * scale;
+    const pixels = new Uint8ClampedArray(tile * tile * 4).fill(255);
+    for (let y = 0; y < count; y++) for (let x = 0; x < count; x++) if (qr.isDark(y,x)) {
+      for (let dy = 0; dy < scale; dy++) for (let dx = 0; dx < scale; dx++) {
+        const i = ((offsetY+y*scale+dy)*tile + offsetX+x*scale+dx) * 4;
+        pixels[i] = pixels[i+1] = pixels[i+2] = 0;
+      }
+    }
+    const result = scan(pixels, tile, tile, { inversionAttempts:"dontInvert" });
+    assert.ok(result, "QR detected");
+    assert.equal(result.data, text);
+    fileResult = receiver.add(result.data).file;
+  }
+  assert.deepEqual(fileResult, original);
+});

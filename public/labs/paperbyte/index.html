@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100d08">
+  <meta name="description" content="Turn an image, note or small file into QR codes that contain the actual data. Restore it offline.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>PaperByte · Tien's Labs</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="paperbyte">
+    <header class="masthead">
+      <nav><a href="/labs/">← LABS</a><span>TIEN'S NOTES</span></nav>
+      <h1>PaperByte<span>.</span></h1>
+      <p class="tagline">Paper is a storage device.</p>
+      <p class="intro">Turn a photograph, note or small file into a QR code. The data lives inside the pattern, not behind a link.</p>
+      <p class="local" id="offline-status" role="status">Local processing · No uploads</p>
+    </header>
+
+    <div class="tabs" aria-label="Mode">
+      <button type="button" id="encode-tab" aria-pressed="true">Encode</button>
+      <button type="button" id="decode-tab" aria-pressed="false">Decode</button>
+    </div>
+
+    <section id="encode-panel" class="panel" aria-labelledby="encode-title">
+      <div class="panel-heading"><h2 id="encode-title">Put data on paper</h2><span>QR / PRINT</span></div>
+      <div class="input-layout">
+        <div>
+          <label for="file-input">Choose a file</label>
+          <input type="file" id="file-input">
+          <label class="check"><input type="checkbox" id="fit-photo" checked> Fit a photo into one QR <small>(lossy)</small></label>
+          <p class="hint">Uncheck to keep original bytes. Files up to approximately 64 KiB use multiple codes.</p>
+        </div>
+        <div>
+          <label for="note">Or write a note</label>
+          <textarea id="note" rows="4" placeholder="A message for the future…"></textarea>
+          <p class="hint">A file takes priority. Remove it to encode a note.</p>
+        </div>
+      </div>
+      <div class="action-row">
+        <button type="button" class="primary" id="encode-button">Generate QR</button>
+        <button type="button" id="clear-input">Clear</button>
+      </div>
+      <p role="status" id="encode-status" class="status" aria-live="polite"></p>
+
+      <section id="encode-output" hidden aria-label="Generated QR codes">
+        <div class="result-header">
+          <div><h3 id="result-name"></h3><p id="result-meta" class="hint"></p></div>
+          <div class="action-row">
+            <button type="button" id="save-sheet">Save PNG</button>
+            <button type="button" id="print-sheet">Print</button>
+          </div>
+        </div>
+        <div id="preview-box" class="preview-box" hidden>
+          <img id="image-preview" alt="Exact image stored in the generated codes">
+          <p class="hint" id="preview-caption"></p>
+        </div>
+        <div id="qr-sheet" class="qr-sheet"></div>
+        <p class="hint">Scan each code with PaperByte's decoder. Order does not matter. Keep all codes together; the printed pattern is the data.</p>
+      </section>
+    </section>
+
+    <section id="decode-panel" class="panel" aria-labelledby="decode-title" hidden>
+      <div class="panel-heading"><h2 id="decode-title">Bring data back</h2><span>CAMERA / FILE</span></div>
+      <p class="hint">Scan one code at a time, or upload a PNG of a single code or a PaperByte sheet. No internet needed after offline setup.</p>
+      <div class="action-row">
+        <button type="button" class="primary" id="camera-toggle">Start camera</button>
+        <button type="button" id="reset-receiver">Reset</button>
+      </div>
+      <div id="camera-box" class="camera-box" hidden><video id="camera" playsinline muted></video></div>
+      <label for="scan-file">Or choose QR images</label>
+      <input type="file" id="scan-file" accept="image/*" multiple>
+      <div class="progress"><progress id="progress" max="1" value="0"></progress><span id="progress-label">0 codes</span></div>
+      <p class="status" id="decode-status" role="status" aria-live="polite">Waiting for a PaperByte code.</p>
+      <section id="decoded-output" hidden aria-label="Recovered file">
+        <h3 id="decoded-name"></h3>
+        <p class="hint" id="decoded-meta"></p>
+        <img id="decoded-image" alt="Recovered image" hidden>
+        <pre id="decoded-text" hidden></pre>
+        <div class="action-row">
+          <button type="button" class="primary" id="download-file">Download recovered file</button>
+        </div>
+      </section>
+    </section>
+
+    <footer><a href="./FORMAT.md">Open format</a><span>CRC32 integrity check · Not encrypted</span></footer>
+    <p class="footnote">Anyone who has the QR codes can read the contents. Keep sensitive material private. For recovery, save this decoder and the format specification.</p>
+    <noscript>PaperByte needs JavaScript to encode and decode files locally.</noscript>
+  </main>
+  <script src="./vendor/jsQR.js"></script>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>
