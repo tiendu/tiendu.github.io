@@ -4,20 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#100d08">
-  <meta name="description" content="Turn a photo, note or file into an opaque PNG. Decode it locally to recover the exact original bytes.">
+  <meta name="description" content="Turn a monochrome photo into printable QR codes, or hide the original file in an opaque PNG. Recover offline.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>PaperByte · Tien's Labs</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=4">
+  <link rel="stylesheet" href="./style.css?v=5">
 </head>
 <body>
   <main class="paperbyte">
     <header class="masthead">
       <nav><a href="/labs/">← LABS</a><span>TIEN'S NOTES</span></nav>
       <h1>PaperByte<span>.</span></h1>
-      <p class="tagline">Send a picture without showing the picture.</p>
-      <p class="intro">Hide a photo, note or file inside a noise-like PNG. The original data lives in the pixels, not behind a link.</p>
+      <p class="tagline">Paper is a storage device.</p>
+      <p class="intro">Turn a photo into black-and-white data you can print and recover with a camera. No server, no link.</p>
       <p class="local" id="offline-status" role="status">Local processing · No uploads</p>
     </header>
 
@@ -27,7 +27,13 @@
     </div>
 
     <section id="encode-panel" class="panel" aria-labelledby="encode-title">
-      <div class="panel-heading"><h2 id="encode-title">Hide a file</h2><span>PIXEL ENCODING</span></div>
+      <div class="panel-heading"><h2 id="encode-title">Encode a file</h2><span>PAPER / DIGITAL</span></div>
+      <label for="output-format">Storage format</label>
+      <select id="output-format">
+        <option value="paper" selected>Paper · Monochrome QR</option>
+        <option value="digital">Digital · Original pixels</option>
+      </select>
+      <p class="hint" id="format-hint">Photos become black and white. Print the QR codes and scan them later. Up to 32 codes.</p>
       <div class="input-layout">
         <div>
           <label for="file-input">Choose or paste a file</label>
@@ -37,7 +43,7 @@
             <button type="button" id="remove-file" hidden>Remove file</button>
           </div>
           <p class="hint clipboard-source" id="encode-source" role="status" hidden></p>
-          <p class="hint">Up to 20 MiB. Original file bytes are preserved. You can also paste a copied image.</p>
+          <p class="hint">Choose a photo or paste a copied image. Input up to 20 MiB.</p>
         </div>
         <div>
           <label for="note">Or write a note</label>
@@ -46,7 +52,7 @@
         </div>
       </div>
       <div class="action-row">
-        <button type="button" class="primary" id="encode-button">Create image</button>
+        <button type="button" class="primary" id="encode-button">Generate QR</button>
         <button type="button" id="clear-input">Clear</button>
       </div>
       <p role="status" id="encode-status" class="status" aria-live="polite"></p>
@@ -57,30 +63,38 @@
           <div class="action-row">
             <button type="button" id="save-sheet">Save PNG</button>
             <button type="button" id="copy-sheet">Copy PNG</button>
+            <button type="button" id="print-sheet" hidden>Print QR codes</button>
           </div>
         </div>
-        <div class="encoded-preview"><img id="encoded-image" alt="Noise-like PNG containing the actual original data"></div>
-        <p class="hint">Share the original PNG as a file. Resizing, screenshots or lossy compression will corrupt the hidden data.</p>
+        <div id="mono-preview" class="mono-preview" hidden>
+          <p class="hint">Monochrome image stored in the QR codes</p>
+          <img id="mono-image" alt="Exact monochrome photo stored in QR codes">
+          <p class="hint" id="mono-dimensions"></p>
+        </div>
+        <div class="encoded-preview"><img id="encoded-image" alt="Encoded data image"></div>
+        <details id="scan-sequence" class="legacy" hidden>
+          <summary>Scan individual QR codes from the screen</summary>
+          <canvas id="single-code" aria-label="Individual QR code"></canvas>
+          <div class="action-row"><button type="button" id="prev-code">Previous</button><span id="scan-index" class="hint"></span><button type="button" id="next-code">Next</button></div>
+        </details>
+        <p class="hint" id="share-hint"></p>
       </section>
     </section>
 
     <section id="decode-panel" class="panel" aria-labelledby="decode-title" hidden>
-      <div class="panel-heading"><h2 id="decode-title">Reveal a file</h2><span>PIXEL DECODING</span></div>
-      <label for="scan-file">Choose or paste a PaperByte image</label>
-      <input type="file" id="scan-file" accept="image/*" multiple>
+      <div class="panel-heading"><h2 id="decode-title">Recover a file</h2><span>QR / PIXEL DECODING</span></div>
       <div class="action-row">
-        <button type="button" class="primary" id="decode-paste">Paste from clipboard</button>
+        <button type="button" class="primary" id="camera-toggle">Start camera</button>
         <button type="button" id="reset-receiver">Clear</button>
       </div>
-      <p class="hint">Paste the original PNG to reveal its contents. Paste another image to start over.</p>
-      <details class="legacy" id="legacy-qr">
-        <summary>Old PaperByte QR codes</summary>
-        <p class="hint">Keep this section open when pasting or uploading an old QR image or sheet. Camera scanning is only for old QR codes, not pixel images.</p>
-        <button type="button" id="camera-toggle">Start camera</button>
-        <div id="camera-box" class="camera-box" hidden><video id="camera" playsinline muted></video></div>
-      </details>
+      <div id="camera-box" class="camera-box" hidden><video id="camera" playsinline muted></video></div>
+      <p class="hint">Scan individual printed QR codes in any order. Keep each code close and sharp; the decoder remembers the ones it has collected.</p>
+      <label for="scan-file">Or choose or paste a PaperByte image</label>
+      <input type="file" id="scan-file" accept="image/*" multiple>
+      <div class="clipboard-actions"><button type="button" id="decode-paste">Paste from clipboard</button></div>
+      <p class="hint">Paste a complete QR sheet or a digital Pixel PNG. Camera scanning only works for QR codes.</p>
       <div class="progress" id="scan-progress" hidden><progress id="progress" max="1" value="0"></progress><span id="progress-label">0 codes</span></div>
-      <p class="status" id="decode-status" role="status" aria-live="polite">Waiting for a PaperByte image.</p>
+      <p class="status" id="decode-status" role="status" aria-live="polite">Waiting for a PaperByte image or QR code.</p>
       <section id="decoded-output" hidden aria-label="Recovered file">
         <h3 id="decoded-name"></h3>
         <p class="hint" id="decoded-meta"></p>
@@ -94,10 +108,11 @@
     </section>
 
     <footer><a href="./FORMAT.md">Open format</a><span>CRC32 integrity check · Not encrypted</span></footer>
-    <p class="footnote">The noise hides the contents from casual viewing, not from someone with the decoder. Not encrypted. Keep sensitive files private.</p>
+    <p class="footnote">Paper mode stores a monochrome version, not the original color photo. Neither mode is encrypted. Keep sensitive files private.</p>
     <noscript>PaperByte needs JavaScript to encode and decode files locally.</noscript>
   </main>
+  <div id="print-pages" aria-hidden="true"></div>
   <script src="./vendor/jsQR.js"></script>
-  <script type="module" src="./app.mjs?v=5"></script>
+  <script type="module" src="./app.mjs?v=6"></script>
 </body>
 </html>

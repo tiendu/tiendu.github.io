@@ -243,3 +243,41 @@ test("Pixel decoder rejects changed payload or dimensions and ignores unrelated 
   assert.throws(()=>decodePixels(bogusLength),/damaged/);
   assert.equal(decodePixels({width:64,height:64,data:new Uint8ClampedArray(64*64*4)}),null);
 });
+
+test("Monochrome PNG stores true one-bit grayscale pixels and valid lossless data", async () => {
+  const {encodeMonoPng,ditherRows,monoBudget} = await import("../public/labs/paperbyte/monochrome.mjs");
+  const {inflateSync} = await import("node:zlib");
+  const width=13,height=5,data=new Uint8ClampedArray(width*height*4);
+  for(let i=0;i<width*height;i++){const n=i%2?255:0;data.set([n,n,n,255],i*4)}
+  const picture={width,height,data};
+  const expected=ditherRows(picture);
+  assert.equal(expected.length,(1+Math.ceil(width/8))*height);
+  for(const compress of [true,false]){
+    const png=await encodeMonoPng(picture,{compress});
+    assert.deepEqual([...png.slice(0,8)],[137,80,78,71,13,10,26,10]);
+    const view=new DataView(png.buffer);
+    assert.equal(view.getUint32(16),width);assert.equal(view.getUint32(20),height);
+    assert.equal(png[24],1);assert.equal(png[25],0);
+    const idats=[];
+    for(let pos=8;pos<png.length;){
+      const n=view.getUint32(pos),type=new TextDecoder().decode(png.subarray(pos+4,pos+8));
+      assert.equal(crc32(png.subarray(pos+4,pos+8+n)),view.getUint32(pos+8+n));
+      if(type==="IDAT")idats.push(png.subarray(pos+8,pos+8+n));
+      pos+=12+n;
+    }
+    assert.deepEqual(new Uint8Array(inflateSync(Buffer.concat(idats))),expected);
+    const photo={name:"test-mono.png",mime:"image/png",bytes:png};
+    assert.ok(png.length<=monoBudget(photo.name));
+    assert.deepEqual(new Receiver().add(encodeFile(photo).frames[0]).file,photo);
+  }
+});
+
+test("Monochrome fitter preserves aspect ratio, chooses near-maximum fitting size and never upscales", async () => {
+  const {fitMono} = await import("../public/labs/paperbyte/monochrome.mjs");
+  const fit=await fitMono(2000,1000,1000,async(w,h)=>new Uint8Array(Math.ceil(w*h/100)));
+  assert.ok(fit.bytes.length<=1000);
+  assert.ok(fit.width>=435&&fit.width<=448);
+  assert.ok(Math.abs(fit.width/fit.height-2)<.02);
+  const small=await fitMono(50,40,1000,async()=>new Uint8Array(5));
+  assert.deepEqual([small.width,small.height],[50,40]);
+});

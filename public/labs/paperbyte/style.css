@@ -20,7 +20,7 @@ h1 span{color:var(--accent)}
 .panel-heading span{color:var(--muted);font-size:.68rem;text-align:right}
 .input-layout{display:grid;grid-template-columns:1fr 1fr;gap:24px}
 label{display:block;font-size:.88rem;margin:0 0 10px;color:var(--bright);font-weight:600}
-input,textarea,button{font:inherit}
+input,textarea,button,select{font:inherit}
 input[type=file],textarea{width:100%;color:var(--bright);padding:12px;background:#100e0a;border:1px solid var(--line);border-radius:4px;font-size:.85rem}
 textarea{resize:vertical;min-height:110px}
 input[type=file]::file-selector-button{margin-right:10px;border:none;border-radius:3px;background:var(--accent);color:#120d05;padding:8px 10px;font:inherit;cursor:pointer}
@@ -57,3 +57,23 @@ footer{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;border
 .legacy{border:1px solid var(--line);border-radius:4px;padding:12px;margin:18px 0;color:var(--muted)}
 .legacy summary{cursor:pointer;font-size:.82rem}
 .legacy button{margin-top:8px}
+
+select{color:var(--bright);background:#100e0a;border:1px solid var(--line);border-radius:4px;min-height:44px;width:100%;padding:10px;font-size:.86rem}
+.mono-preview{margin:18px 0}
+.mono-preview img{display:block;max-width:100%;max-height:480px;background:white;image-rendering:pixelated;object-fit:contain}
+#single-code{display:block;max-width:100%;height:auto;width:420px;image-rendering:pixelated;margin:12px auto;background:#fff}
+#scan-sequence .action-row{justify-content:center}
+#print-pages{display:none}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{margin:0!important;background:white!important;color:black!important}
+  .paperbyte{display:none!important}
+  #print-pages{display:block!important}
+  .print-page{break-after:page;page-break-after:always}
+  .print-page:last-child{break-after:auto;page-break-after:auto}
+  .print-header{font-size:9pt;margin:0 0 4mm;text-align:center;line-height:1.2}
+  .print-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3mm 5mm;justify-items:center;align-items:start}
+  .print-grid figure{margin:0;break-inside:avoid;page-break-inside:avoid;text-align:center}
+  .print-grid canvas{display:block;width:80mm;height:auto;image-rendering:pixelated}
+  .print-grid figcaption{font-size:8pt;line-height:1.1;margin:1mm 0 0}
+}

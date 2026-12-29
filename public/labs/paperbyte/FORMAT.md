@@ -1,3 +1,24 @@
+# PaperByte — paper and digital storage
+
+Paper mode converts photos into a true **1-bit grayscale PNG** (black and
+white pixels only) using Floyd–Steinberg dithering. The largest tested
+image size that fits the 64 KiB envelope is selected. The monochrome PNG
+is then stored byte-for-byte in the existing PB1 QR format below. Color
+and source resolution may be lost during conversion; decoding exactly
+restores the resulting monochrome PNG, not the original photo.
+
+Use Print to produce up to six large QR codes per A4 page, or Save PNG
+to save the compact complete QR sheet. Scan the individual QR codes in
+any order; duplicates are harmless. On screen, use the individual-code
+viewer to advance from code to code. All required codes must be intact.
+Paper copies are not encrypted. Keep a local copy of the decoder and
+this specification for long-term storage.
+
+Digital mode continues to store original files byte-for-byte in a PB2
+noise PNG. That format is for digital transfer, not camera or print.
+
+---
+
 # PaperByte v2 — pixel images
 
 A noise-like PNG contains the actual original file bytes, not a URL. The
@@ -51,7 +72,7 @@ authenticity. The noise stream is reversible without a secret.
 
 ---
 
-# Legacy PaperByte v1 — QR codes
+# PaperByte v1 — QR codes
 
 A QR is a container, not a URL. This experimental format stores actual bytes.
 No server is involved. There is no secrecy: anyone with a code can decode it.
