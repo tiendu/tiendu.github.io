@@ -20,7 +20,12 @@ and sweep across individual codes in any order; duplicates are harmless.
 Print large codes produces up to six larger QR codes per A4 page when
 the compact sheet is too dense. On screen, use the individual-code
 viewer to advance from code to code. All required codes must be intact.
-Paper copies are not encrypted. Keep a local copy of the decoder and
+The live receiver deduplicates packets by file identity and chunk index.
+It shows collected and missing positions in reading order, retaining partial
+progress across camera pauses and input methods. Where sessionStorage is
+available, incomplete packet strings survive reloads in the same tab.
+The cache is removed on verified recovery or Clear, and no camera images
+are stored. Paper copies are not encrypted. Keep a local copy of the decoder and
 this specification for long-term storage.
 
 Digital mode continues to store original files byte-for-byte in a PB2

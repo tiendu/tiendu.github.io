@@ -1,19 +1,22 @@
 import qrcode from "./vendor/qrcode.mjs";
 import { fromPaste, readClipboard } from "./clipboard.mjs";
-import { Receiver, safeName, parseFrame, isPaperFrame, encodeFile, printBudget } from "./codec.mjs?v=3";
+import { safeName, parseFrame, isPaperFrame, encodeFile, printBudget } from "./codec.mjs?v=3";
 import { MAX_FILE_BYTES, MAX_CARRIER_BYTES, MAX_SIDE, encodePixels, decodePixels, isPixelCarrier } from "./pixels.mjs";
 import { SCAN_TILE, sheetCandidates, matchesSheet } from "./sheet.mjs";
 
 import { grayscale, printPhotoSizes, fitQuality, visualLoss } from "./photo.mjs?v=2";
 import { superLayout, paintSuperQR, findSuperQR, readSuperTile, superTileSize } from "./superqr.mjs?v=2";
+import { ScanSession } from "./scan-session.mjs";
 
 const $ = id => document.getElementById(id);
-const receiver = new Receiver();
+const scanSession = new ScanSession();
+const restored = scanSession.restore();
+const receiver = scanSession.receiver;
 let generated = null, decoded = null, stream = null, cameraToken = 0,
   frameRequest = 0, lastScanTime = 0, activeMode = "encode",
   encodeToken = 0, receiveToken = 0, encodedUrl = "", monoUrl = "", decodedUrl = "", pastedFile = null, pasteToken = 0;
 const cameraCanvas = document.createElement("canvas");
-let cameraTileCursor=0, cameraSweep=0;
+let cameraTileCursor=0, cameraSweep=0, lastCollected=-1;
 
 function status(id, message, error = false) {
   const node = $(id);
@@ -388,12 +391,61 @@ function stopCamera() {
   stream = null;
   $("camera").srcObject = null;
   $("camera-box").hidden = true;
-  $("camera-toggle").textContent = "Start camera";
+  $("camera-toggle").textContent = !decoded&&receiver.frames.size ? "Resume camera" : "Start camera";
 }
+function refreshScanProgress({waiting=false}={}){
+  const count=receiver.frames.size,total=receiver.total;
+  const show=!!total||waiting;
+  $("scan-progress").hidden=!show;
+  $("progress").max=total||1;
+  if(total||!waiting)$("progress").value=count;
+  else $("progress").removeAttribute("value");
+  $("progress-label").textContent=total?count+"/"+total+" codes":"0 codes";
+  const percent=total?Math.round(count/total*100):0;
+  $("scan-percent").textContent=total?percent+"%":"—";
+  $("camera-counter").textContent=total?count+"/"+total+" · "+percent+"%":"Waiting for first code";
+  $("scan-cache-status").textContent=total
+    ? decoded?"All codes verified":scanSession.saved?"Cached for this tab · safe to pause":"Retained in memory · safe to pause"
+    : "Waiting for first readable QR";
+  $("scan-latest").textContent=total&&lastCollected>=0&&!decoded?"Last read: "+(lastCollected+1):"";
+  const grid=$("scan-grid");
+  grid.hidden=!total;
+  grid.replaceChildren();
+  if(total){
+    const cols=superLayout(total).grid;
+    grid.dataset.cols=String(cols);
+    for(let i=0;i<cols*cols;i++){
+      const cell=document.createElement("span");
+      const received=receiver.frames.has(i);
+      cell.className="scan-cell";
+      cell.dataset.state=i>=total?"empty":received?"done":"missing";
+      if(i<total){
+        cell.textContent=String(i+1);
+        cell.title="Code "+(i+1)+(received?" received":" missing");
+      }else cell.setAttribute("aria-hidden","true");
+      if(i===lastCollected&&received&&!decoded)cell.dataset.latest="true";
+      grid.append(cell);
+    }
+    grid.setAttribute("aria-label",count+" of "+total+" QR codes collected");
+  }
+}
+function scanGuide(){
+  const count=receiver.frames.size,total=receiver.total;
+  if(count&&count<total)return "Move to the gray squares. "+(total-count)+" code"+(total-count===1?"":"s")+" remaining.";
+  return "Aim at the whole SuperQR, or move close and sweep across individual codes.";
+}
+function pauseCamera(){
+  stopCamera();
+  refreshScanProgress();
+  if(receiver.frames.size&&!decoded)status("decode-status","Paused. Collected codes retained. Resume camera when ready.");
+  else if(!decoded)status("decode-status","Camera paused. Start again to scan.");
+}
+
 function finish(file, pixel = false) {
   decoded = file;
   stopCamera();
-  if (pixel) { receiver.reset(); $("scan-progress").hidden = true; }
+  if (pixel) { scanSession.clear();lastCollected=-1;refreshScanProgress(); }
+  else refreshScanProgress();
   revoke("decoded");
   $("decoded-name").textContent = file.name;
   $("decoded-meta").textContent = describe(file) + " · checksum verified";
@@ -414,19 +466,27 @@ function finish(file, pixel = false) {
 }
 function accept(text) {
   try {
-    if (decoded) return;
-    const result = receiver.add(text);
-    $("scan-progress").hidden = false;
-    $("progress").max = result.total;
-    $("progress").value = result.count;
-    $("progress-label").textContent = result.count + "/" + result.total + " codes";
-    if (result.file) finish(result.file);
+    if(decoded)return false;
+    const result=scanSession.add(text);
+    if(result.duplicate)return true;
+    lastCollected=result.index;
+    if(result.file)finish(result.file);
     else {
-      const missing=[];
-      for(let i=0;i<result.total;i++)if(!receiver.frames.has(i))missing.push(i+1);
-      status("decode-status", "Missing codes: "+missing.slice(0,8).join(", ")+(missing.length>8?" and "+(missing.length-8)+" more":"")+". Keep scanning or sweep across the sheet.");
+      refreshScanProgress();
+      if(!stream&&$("camera-toggle").textContent!=="Cancel camera")$("camera-toggle").textContent="Resume camera";
+      status("decode-status",scanGuide());
     }
-  } catch (error) { status("decode-status", error.message, true); }
+    return true;
+  }catch(error){
+    // Keep the current scan when a different sheet appears in the camera.
+    // Failed verification must never be presented as a completed recovery.
+    refreshScanProgress({waiting:!!stream});
+    if(receiver.total&&receiver.frames.size===receiver.total&&!decoded){
+      $("scan-cache-status").textContent="Verification failed · clear and rescan";
+    }
+    status("decode-status",error.message,true);
+    return false;
+  }
 }
 function scanCanvas(canvas, x = 0, y = 0, width = canvas.width, height = canvas.height) {
   const { data } = canvas.getContext("2d", { willReadFrequently:true }).getImageData(x, y, width, height);
@@ -438,11 +498,15 @@ function acceptQR(text,grid=0) {
   try {
     const f=parseFrame(text);
     if(grid&&superLayout(f.total).grid!==grid)return false;
-    const previous=receiver.id===f.id&&receiver.prefix===f.prefix&&receiver.frames.get(f.index);
-    if(previous&&previous.length===f.bytes.length&&previous.every((v,i)=>v===f.bytes[i]))return true;
-    accept(text);
-    return true;
+    return accept(text);
   }catch{return false;}
+}
+function extraCameraCrops(w,h,size){
+  const center=[Math.floor((w-size)/2),Math.floor((h-size)/2),size,size];
+  const candidates=[[0,0,w,h], [0,0,size,size], [w-size,0,size,size],
+    [0,h-size,size,size],[w-size,h-size,size,size]];
+  const seen=new Set([center.join(":")]);
+  return candidates.filter(v=>{const key=v.join(":");if(seen.has(key))return false;seen.add(key);return true;});
 }
 function scanSuperTile(image,board,grid,index,sizes) {
   return readSuperTile(image,board,grid,index,window.jsQR,sizes);
@@ -469,18 +533,21 @@ function cameraFrame(time, token) {
             const size=[600,720,900][Math.floor(cursor/(grid*grid))%3];
             acceptQR(scanSuperTile(image,board,grid,i,[size]),grid);
           }
-        }else if(!receiver.frames.size){
-          status("decode-status","SuperQR found. Move closer and sweep across its individual codes.");
+        }else {
+          status("decode-status","SuperQR found. Move closer and sweep across the remaining codes.");
         }
       } else {
         // Sweep mode: look in the centre first, then try a wider frame.
         // The receiver remembers indexes, so no scan order is required.
         const size=Math.min(w,h,1152);
         const left=Math.floor((w-size)/2),top=Math.floor((h-size)/2);
-        let value=scanCanvas(cameraCanvas,left,top,size,size);
-        if(!acceptQR(value)&&cameraSweep++%2===0){
-          value=scanCanvas(cameraCanvas);
-          acceptQR(value);
+        const before=receiver.frames.size;
+        acceptQR(scanCanvas(cameraCanvas,left,top,size,size));
+        // A previously cached QR must not trap the scanner on that code.
+        // Alternate the wider view with edge crops while the phone is swept.
+        if(!decoded&&receiver.frames.size===before){
+          const crops=extraCameraCrops(w,h,size);
+          if(crops.length)acceptQR(scanCanvas(cameraCanvas,...crops[cameraSweep++%crops.length]));
         }
       }
     } catch (error) { status("decode-status", error.message, true); stopCamera(); }
@@ -488,13 +555,14 @@ function cameraFrame(time, token) {
   if (token === cameraToken && stream && !decoded) frameRequest = requestAnimationFrame(t => cameraFrame(t, token));
 }
 $("camera-toggle").addEventListener("click", async () => {
-  if (stream || $("camera-toggle").textContent === "Cancel camera") { stopCamera(); return; }
+  if (stream || $("camera-toggle").textContent === "Cancel camera") { pauseCamera(); return; }
   if (!navigator.mediaDevices?.getUserMedia) { status("decode-status", "Camera unavailable. Use HTTPS or upload a QR image.", true); return; }
   pasteToken++;
   if (decoded) clearDecode();
   else receiveToken++;
   const token = ++cameraToken;
   $("camera-toggle").textContent = "Cancel camera";
+  refreshScanProgress({waiting:true});
   try {
     const next = await navigator.mediaDevices.getUserMedia({ video: { facingMode:{ideal:"environment"}, width:{ideal:3840}, height:{ideal:2160} }, audio:false });
     if (token !== cameraToken || activeMode !== "decode") { next.getTracks().forEach(t => t.stop()); return; }
@@ -502,10 +570,11 @@ $("camera-toggle").addEventListener("click", async () => {
     $("camera").srcObject = stream;
     $("camera-box").hidden = false;
     $("camera-toggle").textContent = "Stop camera";
+    if(window.innerWidth&&window.innerWidth<600)$("camera-toggle").scrollIntoView?.({block:"start",behavior:"smooth"});
     await $("camera").play();
     if (token !== cameraToken) return;
     cameraTileCursor=0;cameraSweep=0;
-    status("decode-status", "Aim at the whole SuperQR, or move close and sweep across individual codes.");
+    status("decode-status",scanGuide());
     frameRequest = requestAnimationFrame(t => cameraFrame(t, token));
   } catch (error) {
     if (token === cameraToken) { stopCamera(); status("decode-status", "Camera couldn't start. Upload a QR image instead.", true); }
@@ -517,6 +586,7 @@ async function scanImages(files) {
   else stopCamera();
   const token = ++receiveToken;
   status("decode-status", "Reading image locally…");
+  refreshScanProgress({waiting:true});
   try {
     for (const file of files) {
       if (decoded || token !== receiveToken) break;
@@ -577,7 +647,7 @@ async function scanImages(files) {
             if (value) {
               try {
                 const frame = parseFrame(value);
-                if (matchesSheet(frame.total,cols,rows)) { found = true; accept(value); }
+                if (matchesSheet(frame.total,cols,rows)&&accept(value)) { found = true; }
               } catch { /* not a PaperByte sheet tile */ }
             }
             // Let the progress bar paint and Clear interrupt a large sheet.
@@ -598,7 +668,12 @@ async function scanImages(files) {
       } finally { image.close?.(); }
     }
   } catch (error) { if (token === receiveToken) status("decode-status", error.message, true); }
-  finally { if (token === receiveToken) $("scan-file").value = ""; }
+  finally {
+    if (token === receiveToken){
+      $("scan-file").value="";
+      if(!receiver.total&&!decoded)refreshScanProgress();
+    }
+  }
 }
 $("scan-file").addEventListener("change", () => {
   pasteToken++;
@@ -646,7 +721,8 @@ document.addEventListener("paste", event => {
 function clearDecode() {
   receiveToken++;
   stopCamera();
-  receiver.reset();
+  scanSession.clear();
+  lastCollected=-1;
   decoded = null;
   revoke("decoded");
   $("decoded-output").hidden = true;
@@ -657,10 +733,8 @@ function clearDecode() {
   $("decoded-text").hidden = true;
   $("decoded-image").removeAttribute("src");
   $("decoded-text").textContent = "";
-  $("scan-progress").hidden = true;
-  $("progress").value = 0;
-  $("progress").max = 1;
-  $("progress-label").textContent = "0 codes";
+  refreshScanProgress();
+  $("camera-toggle").textContent = "Start camera";
   $("scan-file").value = "";
   status("decode-status", "Waiting for a PaperByte image or QR code.");
 }
@@ -677,7 +751,13 @@ $("download-file").addEventListener("click", () => {
   if (decoded) download(new Blob([decoded.bytes], {type:"application/octet-stream"}), decoded.name);
 });
 window.addEventListener("pagehide", stopCamera);
-document.addEventListener("visibilitychange", () => { if (document.hidden) stopCamera(); });
+document.addEventListener("visibilitychange", () => { if(document.hidden&&(stream||$("camera-toggle").textContent==="Cancel camera"))pauseCamera(); });
+if(restored){
+  showMode("decode");
+  refreshScanProgress();
+  $("camera-toggle").textContent="Resume camera";
+  status("decode-status","Previous scan restored. "+scanGuide());
+}
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(() => navigator.serviceWorker.ready).then(() => {
     $("offline-status").textContent = "Offline ready · No uploads";

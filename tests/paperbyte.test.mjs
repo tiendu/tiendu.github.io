@@ -120,9 +120,12 @@ test("Decoder accepts consecutive pastes without reload; Clear cancels a partial
       this.textContent = "";
       this.files = [];
       this.value = "";
+      this.children = [];
     }
     setAttribute() {}
     removeAttribute() {}
+    append(...children){this.children.push(...children)}
+    replaceChildren(...children){this.children=children}
   }
   const doc = new EventTarget();
   doc.getElementById = id => {
@@ -155,10 +158,14 @@ test("Decoder accepts consecutive pastes without reload; Clear cancels a partial
     paste(multi[0]);
     assert.equal(get("decoded-output").hidden,true);
     assert.equal(get("progress-label").textContent,"1/2 codes");
+    assert.equal(get("scan-percent").textContent,"50%");
+    assert.deepEqual(get("scan-grid").children.map(n=>n.dataset.state),["done","missing","empty","empty"]);
     paste(multi[0]);
     assert.equal(get("progress-label").textContent,"1/2 codes");
     paste(multi[1]);
     assert.equal(get("decoded-text").textContent,"x".repeat(CHUNK_BYTES+10));
+    assert.equal(get("scan-percent").textContent,"100%");
+    assert.equal(get("scan-cache-status").textContent,"All codes verified");
     paste(multi[0]);
     click("reset-receiver");
     assert.equal(get("decoded-output").hidden,true);
@@ -418,4 +425,124 @@ test("A4 4×4 SuperQR recovers 16/16 Q-level codes after downsampling and perspe
     assert.ok(value,"print tile "+i+" detected");result=receiver.add(value);
   }
   assert.deepEqual(result.file,original);
+});
+
+function fakeStorage(){
+  const map=new Map();
+  return {getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,String(value)),removeItem:key=>map.delete(key)};
+}
+
+test("Scan cache deduplicates out-of-order packets, restores after reload and clears after completion",async()=>{
+  const {ScanSession,SCAN_CACHE_KEY}=await import("../public/labs/paperbyte/scan-session.mjs");
+  const storage=fakeStorage(),original=file(testBytes(8000)),{frames}=encodeFile(original,{print:true});
+  const scan=new ScanSession(storage);
+  assert.equal(scan.restore(),false);
+  assert.equal(scan.add(frames[12]).count,1);
+  assert.equal(scan.add(frames[3]).count,2);
+  assert.equal(scan.add(frames[12]).duplicate,true);
+  assert.equal(scan.receiver.frames.size,2);
+  const other=encodeFile(file(testBytes(1200),"other.bin"),{print:true});
+  assert.throws(()=>scan.add(other.frames[0]),/different file/);
+  assert.equal(JSON.parse(storage.getItem(SCAN_CACHE_KEY)).length,2);
+  const resumed=new ScanSession(storage);
+  assert.equal(resumed.restore(),true);
+  assert.deepEqual([...resumed.receiver.frames.keys()],[12,3]);
+  assert.equal(resumed.saved,true);
+  let result;
+  for(let i=0;i<frames.length;i++)if(i!==12&&i!==3)result=resumed.add(frames[i]);
+  assert.deepEqual(result.file,original);
+  assert.equal(storage.getItem(SCAN_CACHE_KEY),null);
+  assert.equal(resumed.receiver.frames.size,frames.length);
+  resumed.clear();assert.equal(resumed.receiver.frames.size,0);
+});
+
+test("Scan cache handles blocked storage, malformed snapshots, Clear and failed verification",async()=>{
+  const {ScanSession,SCAN_CACHE_KEY}=await import("../public/labs/paperbyte/scan-session.mjs");
+  const {frames}=encodeFile(file(testBytes(800)),{print:true});
+  const memory=new ScanSession({getItem(){throw Error("blocked")},setItem(){throw Error("blocked")},removeItem(){throw Error("blocked")}});
+  assert.equal(memory.restore(),false);
+  assert.equal(memory.add(frames[0]).count,1);
+  assert.equal(memory.saved,false);
+  assert.ok(memory.add(frames[1]).file);
+  const storage=fakeStorage(),scan=new ScanSession(storage);
+  storage.setItem(SCAN_CACHE_KEY,JSON.stringify([frames[0],frames[0]]));
+  assert.equal(scan.restore(),false);assert.equal(storage.getItem(SCAN_CACHE_KEY),null);
+  scan.add(frames[0]);
+  const damaged=base45Decode(frames[1].slice(4));damaged[8]^=1;
+  assert.throws(()=>scan.add(PRINT_PREFIX+base45Encode(damaged)),/Checksum failed/);
+  assert.equal(scan.receiver.frames.size,1);
+  assert.equal(JSON.parse(storage.getItem(SCAN_CACHE_KEY)).length,1);
+  assert.ok(scan.add(frames[1]).file);
+  scan.clear();assert.equal(storage.getItem(SCAN_CACHE_KEY),null);
+});
+
+test("Live camera progress survives duplicate frames, pause, resume and tab reload",async()=>{
+  const {SCAN_CACHE_KEY}=await import("../public/labs/paperbyte/scan-session.mjs");
+  const storage=fakeStorage(),frames=encodeFile({name:"camera.txt",mime:"text/plain",bytes:new TextEncoder().encode("x".repeat(2000))},{print:true}).frames;
+  assert.equal(frames.length,4);
+  const keys=["document","window","navigator","sessionStorage","requestAnimationFrame","cancelAnimationFrame"];
+  const prior=Object.fromEntries(keys.map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+  let raf=null,clock=0,queue=[],stops=0;
+  class Node extends EventTarget {
+    constructor(){super();this.dataset={};this.hidden=true;this.textContent="";this.value="";this.children=[];this.files=[];this.readyState=2;this.videoWidth=640;this.videoHeight=480;}
+    setAttribute(){} removeAttribute(key){delete this[key]}
+    append(...items){this.children.push(...items)} replaceChildren(...items){this.children=items}
+    async play(){}
+    getContext(){return {drawImage(){},getImageData(_x,_y,w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4).fill(255)}}}}
+  }
+  function install(){
+    const doc=new EventTarget(),nodes=new Map();
+    doc.getElementById=id=>{if(!nodes.has(id))nodes.set(id,new Node());return nodes.get(id)};
+    doc.createElement=()=>new Node();
+    const win=new EventTarget();win.jsQR=()=>{const data=queue.shift();return data?{data}:null};
+    const nav={mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){stops++}}]})}};
+    for(const [key,value] of Object.entries({document:doc,window:win,navigator:nav,sessionStorage:storage,
+      requestAnimationFrame:cb=>{raf=cb;return 1},cancelAnimationFrame:()=>{raf=null}}))
+      Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});
+    return doc.getElementById;
+  }
+  const step=(...values)=>{
+    queue=values;assert.ok(raf,"camera scheduled a frame");
+    const callback=raf;raf=null;clock+=400;callback(clock);
+  };
+  const click=async(get,id)=>{get(id).dispatchEvent(new Event("click"));await new Promise(resolve=>setTimeout(resolve,0))};
+  try{
+    let get=install();
+    await import("../public/labs/paperbyte/app.mjs?camera-first");
+    await click(get,"decode-tab");await click(get,"camera-toggle");
+    assert.equal(get("scan-progress").hidden,false);
+    assert.equal(get("progress-label").textContent,"0 codes");
+    step(frames[2]);
+    assert.equal(get("camera-counter").textContent,"1/4 · 25%");
+    assert.equal(get("scan-grid").children[2].dataset.state,"done");
+    step(frames[2],frames[0]); // duplicate centre; new QR in the alternate crop
+    assert.equal(get("progress-label").textContent,"2/4 codes");
+    assert.equal(JSON.parse(storage.getItem(SCAN_CACHE_KEY)).length,2);
+    await click(get,"camera-toggle");
+    assert.equal(get("camera-toggle").textContent,"Resume camera");
+    assert.equal(get("progress-label").textContent,"2/4 codes");
+    assert.ok(stops>0);
+    get=install(); // same sessionStorage, fresh app/DOM
+    await import("../public/labs/paperbyte/app.mjs?camera-restored");
+    assert.equal(get("decode-panel").hidden,false);
+    assert.equal(get("progress-label").textContent,"2/4 codes");
+    assert.equal(get("camera-toggle").textContent,"Resume camera");
+    assert.deepEqual(get("scan-grid").children.map(x=>x.dataset.state),["done","missing","done","missing"]);
+    await click(get,"camera-toggle");
+    step(frames[3]);
+    assert.equal(get("scan-percent").textContent,"75%");
+    step(frames[1]);
+    assert.equal(get("scan-percent").textContent,"100%");
+    assert.equal(get("decoded-text").textContent,"x".repeat(2000));
+    assert.equal(storage.getItem(SCAN_CACHE_KEY),null);
+    assert.equal(get("scan-cache-status").textContent,"All codes verified");
+    assert.equal(get("camera-box").hidden,true);
+    await click(get,"reset-receiver");
+    assert.equal(get("scan-progress").hidden,true);
+    assert.equal(get("scan-grid").children.length,0);
+  }finally{
+    for(const [key,descriptor] of Object.entries(prior)){
+      if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];
+    }
+  }
 });

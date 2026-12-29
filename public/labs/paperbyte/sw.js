@@ -1,5 +1,5 @@
-const CACHE = "paperbyte-v9";
-const FILES = ["./", "./index.html", "./style.css?v=7", "./app.mjs?v=8", "./codec.mjs?v=2", "./codec.mjs?v=3", "./photo.mjs?v=2", "./clipboard.mjs", "./pixels.mjs", "./monochrome.mjs", "./sheet.mjs", "./superqr.mjs?v=2", "./manifest.webmanifest", "./icon.svg", "./FORMAT.md", "./vendor/qrcode.mjs", "./vendor/jsQR.js", "./vendor/qrcode-LICENSE.txt", "./vendor/jsQR-LICENSE.txt"];
+const CACHE = "paperbyte-v10";
+const FILES = ["./", "./index.html", "./style.css?v=8", "./app.mjs?v=9", "./codec.mjs?v=2", "./codec.mjs?v=3", "./scan-session.mjs", "./photo.mjs?v=2", "./clipboard.mjs", "./pixels.mjs", "./monochrome.mjs", "./sheet.mjs", "./superqr.mjs?v=2", "./manifest.webmanifest", "./icon.svg", "./FORMAT.md", "./vendor/qrcode.mjs", "./vendor/jsQR.js", "./vendor/qrcode-LICENSE.txt", "./vendor/jsQR-LICENSE.txt"];
 self.addEventListener("install", event => event.waitUntil((async () => {
   const cache = await caches.open(CACHE);
   // Avoid fetching an older HTTP-cached shell while installing a new version.

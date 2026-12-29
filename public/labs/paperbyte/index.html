@@ -9,7 +9,7 @@
   <title>PaperByte · Tien's Labs</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=7">
+  <link rel="stylesheet" href="./style.css?v=8">
 </head>
 <body>
   <main class="paperbyte">
@@ -88,14 +88,25 @@
         <button type="button" class="primary" id="camera-toggle">Start camera</button>
         <button type="button" id="reset-receiver">Clear</button>
       </div>
-      <div id="camera-box" class="camera-box" hidden><video id="camera" playsinline muted></video></div>
-      <p class="hint">Aim at the whole SuperQR. If it is too dense, move close and sweep across individual codes. The decoder remembers them in any order.</p>
+      <div id="camera-box" class="camera-box" hidden>
+        <video id="camera" playsinline muted></video>
+        <div id="camera-counter" class="camera-counter" aria-hidden="true">Waiting for first code</div>
+      </div>
+      <div class="scan-state" id="scan-progress" hidden>
+        <div class="scan-summary">
+          <div class="scan-count"><strong id="progress-label" aria-live="polite">0 codes</strong><span id="scan-percent">—</span></div>
+          <progress id="progress" max="1" value="0" aria-label="Collected QR codes"></progress>
+          <p id="scan-cache-status" class="hint">Waiting for first readable QR</p>
+          <p id="scan-latest" class="hint"></p>
+        </div>
+        <div id="scan-grid" class="scan-grid" role="group" aria-label="QR collection progress" hidden></div>
+      </div>
+      <p class="status" id="decode-status" role="status" aria-live="polite">Waiting for a PaperByte image or QR code.</p>
+      <p class="hint">Aim at the whole SuperQR. If it is too dense, move close and sweep across individual codes. Green tiles are collected; gray tiles still need scanning.</p>
       <label for="scan-file">Or choose or paste a PaperByte image</label>
       <input type="file" id="scan-file" accept="image/*" multiple>
       <div class="clipboard-actions"><button type="button" id="decode-paste">Paste from clipboard</button></div>
       <p class="hint">Paste a SuperQR photo, an original QR sheet, or a digital Pixel PNG. Camera scanning only works for QR codes.</p>
-      <div class="progress" id="scan-progress" hidden><progress id="progress" max="1" value="0"></progress><span id="progress-label">0 codes</span></div>
-      <p class="status" id="decode-status" role="status" aria-live="polite">Waiting for a PaperByte image or QR code.</p>
       <section id="decoded-output" hidden aria-label="Recovered file">
         <h3 id="decoded-name"></h3>
         <p class="hint" id="decoded-meta"></p>
@@ -109,11 +120,11 @@
     </section>
 
     <footer><a href="./FORMAT.md">Open format</a><span>CRC32 integrity check · Not encrypted</span></footer>
-    <p class="footnote">Paper mode stores a lossy grayscale version, not the original color photo. Neither mode is encrypted. Keep sensitive files private.</p>
+    <p class="footnote">Paper mode stores a lossy grayscale version, not the original color photo. Neither mode is encrypted. Incomplete QR packets are cached in this browser tab until recovery or Clear; camera images are never cached. Keep sensitive files private.</p>
     <noscript>PaperByte needs JavaScript to encode and decode files locally.</noscript>
   </main>
   <div id="print-pages" data-layout="super" aria-hidden="true"></div>
   <script src="./vendor/jsQR.js"></script>
-  <script type="module" src="./app.mjs?v=8"></script>
+  <script type="module" src="./app.mjs?v=9"></script>
 </body>
 </html>
