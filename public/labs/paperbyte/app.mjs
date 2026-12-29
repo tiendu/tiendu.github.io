@@ -1,5 +1,6 @@
 import qrcode from "./vendor/qrcode.mjs";
-import { CHUNK_BYTES, MAX_CHUNKS, pack, encodeFile, Receiver, safeName } from "./codec.mjs";
+import { fromPaste, readClipboard } from "./clipboard.mjs";
+import { CHUNK_BYTES, MAX_CHUNKS, pack, encodeFile, Receiver, safeName, PREFIX } from "./codec.mjs";
 
 const $ = id => document.getElementById(id);
 const receiver = new Receiver();
@@ -7,7 +8,7 @@ const SCAN_TILE = 640;
 const MAX_SOURCE_BYTES = 20 * 1024 * 1024;
 let generated = null, decoded = null, stream = null, cameraToken = 0,
   frameRequest = 0, previousScan = "", lastScanTime = 0, activeMode = "encode",
-  encodeToken = 0, receiveToken = 0, previewUrl = "", decodedUrl = "";
+  encodeToken = 0, receiveToken = 0, previewUrl = "", decodedUrl = "", pastedFile = null, pasteToken = 0;
 const cameraCanvas = document.createElement("canvas");
 
 function status(id, message, error = false) {
@@ -40,6 +41,7 @@ function setPreview(file, changed) {
   $("preview-caption").textContent = changed ? "Compressed preview — this is the image stored in the QR." : "Original image — no changes to the file.";
 }
 function showMode(mode) {
+  pasteToken++;
   activeMode = mode;
   $("encode-panel").hidden = mode !== "encode";
   $("decode-panel").hidden = mode !== "decode";
@@ -125,21 +127,69 @@ function clearGenerated() {
   $("encode-output").hidden = true;
   $("image-preview").removeAttribute("src");
 }
-$("clear-input").addEventListener("click", () => {
+function resetEncodeResult() {
   encodeToken++;
-  $("file-input").value = "";
-  $("note").value = "";
   $("encode-button").disabled = false;
-  status("encode-status", "");
   clearGenerated();
+  status("encode-status", "");
+}
+function renderSource() {
+  const file = pastedFile || $("file-input").files[0];
+  $("remove-file").hidden = !file;
+  $("encode-source").hidden = !pastedFile;
+  $("encode-source").textContent = pastedFile
+    ? "Clipboard: " + safeName(pastedFile.name) + " · " + pastedFile.size.toLocaleString() + " bytes"
+    : "";
+}
+function clearFileSource() {
+  pastedFile = null;
+  $("file-input").value = "";
+  renderSource();
+}
+$("file-input").addEventListener("change", () => {
+  pasteToken++;
+  pastedFile = null;
+  renderSource();
+  resetEncodeResult();
 });
+$("remove-file").addEventListener("click", () => {
+  pasteToken++;
+  clearFileSource();
+  resetEncodeResult();
+});
+$("clear-input").addEventListener("click", () => {
+  pasteToken++;
+  clearFileSource();
+  $("note").value = "";
+  resetEncodeResult();
+});
+function useEncodePaste({files, text}) {
+  if (files.length) {
+    if (files[0].size > MAX_SOURCE_BYTES) {
+      status("encode-status", "Choose a file under 20 MiB.", true);
+      return;
+    }
+    $("file-input").value = "";
+    pastedFile = files[0];
+    renderSource();
+    resetEncodeResult();
+    status("encode-status", files.length > 1
+      ? "First pasted file selected. Generate QR when ready."
+      : "Pasted file selected. Generate QR when ready.");
+  } else if (text) {
+    clearFileSource();
+    $("note").value = text;
+    resetEncodeResult();
+    status("encode-status", "Pasted note. Generate QR when ready.");
+  } else status("encode-status", "Clipboard contains no supported file or text.", true);
+}
 $("encode-button").addEventListener("click", async () => {
   const token = ++encodeToken;
   clearGenerated();
   $("encode-button").disabled = true;
   status("encode-status", "Encoding locally…");
   try {
-    const source = $("file-input").files[0];
+    const source = pastedFile || $("file-input").files[0];
     let file, changed = false;
     if (source) {
       if (source.size > MAX_SOURCE_BYTES) throw new Error("Choose a file under 20 MiB.");
@@ -292,11 +342,10 @@ $("camera-toggle").addEventListener("click", async () => {
     if (token === cameraToken) { stopCamera(); status("decode-status", "Camera couldn't start. Upload a QR image instead.", true); }
   }
 });
-$("scan-file").addEventListener("change", async () => {
+async function scanImages(files) {
   stopCamera();
   if (decoded) { status("decode-status", "Reset to scan another file."); $("scan-file").value = ""; return; }
   const token = ++receiveToken;
-  const files = [...$("scan-file").files];
   try {
     for (const file of files) {
       if (decoded || token !== receiveToken) break;
@@ -330,8 +379,51 @@ $("scan-file").addEventListener("change", async () => {
     }
   } catch (error) { if (token === receiveToken) status("decode-status", error.message, true); }
   finally { if (token === receiveToken) $("scan-file").value = ""; }
+}
+$("scan-file").addEventListener("change", () => {
+  pasteToken++;
+  scanImages([...$("scan-file").files]);
+});
+async function useDecodePaste({files, text}) {
+  if (decoded) { status("decode-status", "Reset to scan another file."); return; }
+  if (files.length) {
+    status("decode-status", "Reading pasted QR locally…");
+    await scanImages(files);
+  } else if (text.startsWith(PREFIX)) {
+    receiveToken++;
+    stopCamera();
+    accept(text);
+  } else status("decode-status", "Paste a QR image or a raw PaperByte code.", true);
+}
+async function pasteFromButton(mode) {
+  const token = ++pasteToken;
+  const statusId = mode + "-status";
+  try {
+    const content = await readClipboard(navigator.clipboard);
+    if (token !== pasteToken || mode !== activeMode) return;
+    if (mode === "encode") useEncodePaste(content);
+    else await useDecodePaste(content);
+  } catch {
+    if (token === pasteToken && mode === activeMode) {
+      status(statusId, "Clipboard access unavailable. Try Ctrl/Cmd+V on this page or choose a file.", true);
+    }
+  }
+}
+$("encode-paste").addEventListener("click", () => pasteFromButton("encode"));
+$("decode-paste").addEventListener("click", () => pasteFromButton("decode"));
+document.addEventListener("paste", event => {
+  const content = fromPaste(event.clipboardData);
+  if (!content.files.length && !content.text) return;
+  // Plain text in the note remains an ordinary native paste, including insertion
+  // at the cursor. Any image/file becomes the selected file instead.
+  pasteToken++;
+  if (activeMode === "encode" && !content.files.length && event.target === $("note")) return;
+  event.preventDefault();
+  if (activeMode === "encode") useEncodePaste(content);
+  else useDecodePaste(content);
 });
 $("reset-receiver").addEventListener("click", () => {
+  pasteToken++;
   receiveToken++;
   stopCamera();
   receiver.reset();

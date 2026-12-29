@@ -30,6 +30,7 @@ CRC32 detects accidental corruption, not deliberate tampering or sender identity
 - The exported PNG sheet uses 640-pixel square tiles in a 1-, 2- or 4-column
   grid; the app can scan that sheet directly. For paper or arbitrary photos,
   scan each QR individually. Dense codes need good light and a sharp camera.
+- Copied images or notes can be pasted directly in the app; pasted QR screenshots are decoded locally. Clipboard access is only requested on a user-initiated paste.
 - The first visit needs internet to cache the static decoder. Save the decoder
   and this open format for long-term preservation.
 - No encryption, animated QR or cross-code redundancy in v1.

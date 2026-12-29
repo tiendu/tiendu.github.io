@@ -1,5 +1,5 @@
-const CACHE = "paperbyte-v1";
-const FILES = ["./", "./index.html", "./style.css", "./app.mjs", "./codec.mjs", "./manifest.webmanifest", "./icon.svg", "./FORMAT.md", "./vendor/qrcode.mjs", "./vendor/jsQR.js", "./vendor/qrcode-LICENSE.txt", "./vendor/jsQR-LICENSE.txt"];
+const CACHE = "paperbyte-v2";
+const FILES = ["./", "./index.html", "./style.css", "./app.mjs", "./codec.mjs", "./clipboard.mjs", "./manifest.webmanifest", "./icon.svg", "./FORMAT.md", "./vendor/qrcode.mjs", "./vendor/jsQR.js", "./vendor/qrcode-LICENSE.txt", "./vendor/jsQR-LICENSE.txt"];
 self.addEventListener("install", event => event.waitUntil((async () => {
   const cache = await caches.open(CACHE);
   await cache.addAll(FILES);

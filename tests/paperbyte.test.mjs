@@ -87,3 +87,25 @@ test("QR raster survives jsQR decode, including maximum-sized frame", async () =
   }
   assert.deepEqual(fileResult, original);
 });
+
+test("Clipboard paste handles direct image files, item fallback, and Unicode notes", async () => {
+  const {fromPaste} = await import("../public/labs/paperbyte/clipboard.mjs");
+  const photo = new File([Uint8Array.of(137, 80, 78, 71)], "copied.png", {type:"image/png"});
+  assert.deepEqual(fromPaste({files:[photo],items:[],getData:()=>"ignored text"}), {files:[photo],text:"ignored text"});
+  assert.deepEqual(fromPaste({files:[],items:[{kind:"string"},{kind:"file",getAsFile:()=>photo}],getData:()=>""}), {files:[photo],text:""});
+  assert.deepEqual(fromPaste({files:[],items:[],getData:()=>"Xin chào 🪼"}), {files:[],text:"Xin chào 🪼"});
+});
+
+test("Explicit clipboard read prefers PNG, supports plain text and rejects unavailable access", async () => {
+  const {readClipboard} = await import("../public/labs/paperbyte/clipboard.mjs");
+  const blob = new Blob([Uint8Array.of(1,2,3)], {type:"image/png"});
+  const content = await readClipboard({read:async()=>[
+    {types:["text/html","image/png","text/plain"],getType:async mime=>{assert.equal(mime,"image/png");return blob}},
+    {types:["text/plain"],getType:async()=>new Blob(["note"],{type:"text/plain"})},
+  ]});
+  assert.equal(content.files[0].name,"clipboard-1.png");
+  assert.equal(content.files[0].type,"image/png");
+  assert.deepEqual(new Uint8Array(await content.files[0].arrayBuffer()),new Uint8Array([1,2,3]));
+  assert.equal(content.text,"note");
+  await assert.rejects(readClipboard({}),/unavailable/);
+});

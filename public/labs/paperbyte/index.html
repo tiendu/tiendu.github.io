@@ -30,15 +30,21 @@
       <div class="panel-heading"><h2 id="encode-title">Put data on paper</h2><span>QR / PRINT</span></div>
       <div class="input-layout">
         <div>
-          <label for="file-input">Choose a file</label>
+          <label for="file-input">Choose or paste a file</label>
           <input type="file" id="file-input">
+          <div class="clipboard-actions">
+            <button type="button" id="encode-paste">Paste from clipboard</button>
+            <button type="button" id="remove-file" hidden>Remove file</button>
+          </div>
+          <p class="hint clipboard-source" id="encode-source" role="status" hidden></p>
+          <p class="hint">Copy an image and paste anywhere in this tab, or use the Paste button.</p>
           <label class="check"><input type="checkbox" id="fit-photo" checked> Fit a photo into one QR <small>(lossy)</small></label>
           <p class="hint">Uncheck to keep original bytes. Files up to approximately 64 KiB use multiple codes.</p>
         </div>
         <div>
           <label for="note">Or write a note</label>
           <textarea id="note" rows="4" placeholder="A message for the future…"></textarea>
-          <p class="hint">A file takes priority. Remove it to encode a note.</p>
+          <p class="hint">A selected or pasted file takes priority. Remove it to encode a note.</p>
         </div>
       </div>
       <div class="action-row">
@@ -66,14 +72,16 @@
 
     <section id="decode-panel" class="panel" aria-labelledby="decode-title" hidden>
       <div class="panel-heading"><h2 id="decode-title">Bring data back</h2><span>CAMERA / FILE</span></div>
-      <p class="hint">Scan one code at a time, or upload a PNG of a single code or a PaperByte sheet. No internet needed after offline setup.</p>
+      <p class="hint">Scan one code at a time, choose a QR image, or paste it from the clipboard. PaperByte PNG sheets are supported.</p>
       <div class="action-row">
         <button type="button" class="primary" id="camera-toggle">Start camera</button>
         <button type="button" id="reset-receiver">Reset</button>
       </div>
       <div id="camera-box" class="camera-box" hidden><video id="camera" playsinline muted></video></div>
-      <label for="scan-file">Or choose QR images</label>
+      <label for="scan-file">Or choose or paste QR images</label>
       <input type="file" id="scan-file" accept="image/*" multiple>
+      <div class="clipboard-actions"><button type="button" id="decode-paste">Paste QR from clipboard</button></div>
+      <p class="hint">Copy a QR screenshot and paste anywhere in this tab. You can also paste a raw PaperByte code.</p>
       <div class="progress"><progress id="progress" max="1" value="0"></progress><span id="progress-label">0 codes</span></div>
       <p class="status" id="decode-status" role="status" aria-live="polite">Waiting for a PaperByte code.</p>
       <section id="decoded-output" hidden aria-label="Recovered file">
