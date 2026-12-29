@@ -1,21 +1,25 @@
-/* PB1 legacy and PB3 print-friendly QR packets: indexed checksummed envelopes. */
+/* PB1 legacy, PB3 and PB4 print-friendly QR packets: indexed checksummed envelopes. */
 export const CHUNK_BYTES = 2048;
 export const MAX_CHUNKS = 32;
 export const PREFIX = "PB1:";
 export const PRINT_PREFIX = "PB3:";
+export const EASY_PREFIX = "PB4:";
+export const EASY_CHUNK_BYTES = 320;
+export const EASY_BUDGET = EASY_CHUNK_BYTES * 16;
 export const PRINT_CHUNK_BYTES = 576;
 export const PRINT_MAX_CHUNKS = 16;
 export const PRINT_BUDGET = PRINT_CHUNK_BYTES * PRINT_MAX_CHUNKS;
 export function isPaperFrame(text) {
-  return typeof text==="string"&&(text.startsWith(PREFIX)||text.startsWith(PRINT_PREFIX));
+  return typeof text==="string"&&(text.startsWith(PREFIX)||text.startsWith(PRINT_PREFIX)||text.startsWith(EASY_PREFIX));
 }
 function packetFormat(prefix) {
+  if(prefix===EASY_PREFIX)return {chunk:EASY_CHUNK_BYTES,max:PRINT_MAX_CHUNKS};
   return prefix===PRINT_PREFIX
     ? {chunk:PRINT_CHUNK_BYTES,max:PRINT_MAX_CHUNKS}
     : {chunk:CHUNK_BYTES,max:MAX_CHUNKS};
 }
-export function printBudget(name,mime) {
-  return PRINT_BUDGET - pack({name,mime,bytes:new Uint8Array()}).length;
+export function printBudget(name,mime,{easy=false}={}) {
+  return (easy?EASY_BUDGET:PRINT_BUDGET) - pack({name,mime,bytes:new Uint8Array()}).length;
 }
 const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 const encoder = new TextEncoder();
@@ -93,11 +97,11 @@ export function unpack(envelope) {
   return { name: safeName(meta.name), mime: meta.mime.slice(0, 100), bytes: envelope.slice(size + 2) };
 }
 
-export function encodeFile(file,{print=false}={}) {
-  const prefix=print?PRINT_PREFIX:PREFIX;
+export function encodeFile(file,{print=false,easy=false}={}) {
+  const prefix=easy?EASY_PREFIX:print?PRINT_PREFIX:PREFIX;
   const {chunk,max}=packetFormat(prefix);
-  if(print&&file.bytes.length>printBudget(file.name,file.mime))
-    throw new Error("File does not fit 16 printable QR codes (about 9 KiB). Use Digital mode for the original file.");
+  if((print||easy)&&file.bytes.length>printBudget(file.name,file.mime,{easy}))
+    throw new Error("File does not fit 16 printable QR codes (about "+(easy?5:9)+" KiB). Choose More detail or Digital mode.");
   const data = pack(file);
   const id = crc32(data);
   const total = Math.ceil(data.length / chunk);

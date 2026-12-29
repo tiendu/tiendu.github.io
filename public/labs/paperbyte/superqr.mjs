@@ -185,12 +185,12 @@ export function extractSuperTile(image,board,grid,index,size=600) {
   return {data,width:size,height:size};
 }
 
-// For a full PB3 packet the QR-Q version and exact cell geometry are known:
-// 109 modules, each printed at five pixels in a 600-pixel cell. If the ordinary
+// Full PB3/PB4 packets have known QR-Q versions and geometry:
+// 109 modules at five pixels, or 85 modules at six pixels in a 600-pixel cell. If the ordinary
 // reader struggles on a photographed sheet, recover the module centres and
 // rebuild a sharp binary tile. The QR's own correction and PB3 CRC still apply.
-function snapPrintTile(tile,dx=0,dy=0) {
-  const modules=109,scale=5,offset=Math.floor((600-(modules+8)*scale)/2)+4*scale;
+function snapPrintTile(tile,dx=0,dy=0,modules=109) {
+  const scale=Math.floor(600/(modules+8)),offset=Math.floor((600-(modules+8)*scale)/2)+4*scale;
   const {data}=tile,bits=new Uint8Array(modules*modules);
   const lum=i=>(data[i]*77+data[i+1]*150+data[i+2]*29)>>8;
   let low=255,high=0;
@@ -199,7 +199,7 @@ function snapPrintTile(tile,dx=0,dy=0) {
   for(let y=0;y<modules;y++)for(let x=0;x<modules;x++){
     const left=offset+x*scale,top=offset+y*scale;
     let total=0;
-    for(let yy=1;yy<=3;yy++)for(let xx=1;xx<=3;xx++)
+    for(let yy=Math.floor(scale/2)-1;yy<=Math.floor(scale/2)+1;yy++)for(let xx=Math.floor(scale/2)-1;xx<=Math.floor(scale/2)+1;xx++)
       total+=lum(((top+yy+dy)*600+left+xx+dx)*4);
     bits[y*modules+x]=Number(total/9<threshold);
   }
@@ -233,11 +233,11 @@ export function readSuperTile(image,board,grid,index,scan,sizes=[600,720,900,108
     const value=scan(tile.data,size,size,{inversionAttempts:"dontInvert"})?.data;
     if(value)return value;
     if(size===600&&grid<=4){
-      for(const [dx,dy] of [[0,0],[-1,0],[1,0],[0,-1],[0,1]]){
-        const raster=snapPrintTile(tile,dx,dy);
+      for(const modules of [85,109])for(const [dx,dy] of [[0,0],[-1,0],[1,0],[0,-1],[0,1]]){
+        const raster=snapPrintTile(tile,dx,dy,modules);
         if(!raster)continue;
         const snapped=scan(raster,600,600,{inversionAttempts:"dontInvert"})?.data;
-        if(snapped?.startsWith("PB3:"))return snapped;
+        if(snapped?.startsWith(modules===85?"PB4:":"PB3:"))return snapped;
       }
     }
   }

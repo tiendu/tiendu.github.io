@@ -1,12 +1,12 @@
 import qrcode from "./vendor/qrcode.mjs";
 import { fromPaste, readClipboard } from "./clipboard.mjs";
-import { safeName, parseFrame, isPaperFrame, encodeFile, printBudget } from "./codec.mjs?v=3";
+import { safeName, parseFrame, isPaperFrame, encodeFile, printBudget } from "./codec.mjs?v=4";
 import { MAX_FILE_BYTES, MAX_CARRIER_BYTES, MAX_SIDE, encodePixels, decodePixels, isPixelCarrier } from "./pixels.mjs";
 import { SCAN_TILE, sheetCandidates, matchesSheet } from "./sheet.mjs";
 
 import { grayscale, printPhotoSizes, fitQuality, visualLoss } from "./photo.mjs?v=2";
-import { superLayout, paintSuperQR, findSuperQR, readSuperTile, superTileSize } from "./superqr.mjs?v=2";
-import { ScanSession } from "./scan-session.mjs";
+import { superLayout, paintSuperQR, findSuperQR, readSuperTile, superTileSize } from "./superqr.mjs?v=3";
+import { ScanSession } from "./scan-session.mjs?v=2";
 
 const $ = id => document.getElementById(id);
 const scanSession = new ScanSession();
@@ -16,6 +16,8 @@ let generated = null, decoded = null, stream = null, cameraToken = 0,
   frameRequest = 0, lastScanTime = 0, activeMode = "encode",
   encodeToken = 0, receiveToken = 0, encodedUrl = "", monoUrl = "", decodedUrl = "", pastedFile = null, pasteToken = 0;
 const cameraCanvas = document.createElement("canvas");
+const cameraCropCanvas = document.createElement("canvas");
+let nativeDetector=null,nativePending=false;
 let cameraTileCursor=0, cameraSweep=0, lastCollected=-1;
 
 function status(id, message, error = false) {
@@ -90,6 +92,7 @@ function clearGenerated() {
   $("print-pages").replaceChildren();
   $("scan-sequence").hidden=true;
   $("scan-sequence").open=false;
+  setScreenQR(false);
   $("encode-output").hidden = true;
 }
 function resetEncodeResult() {
@@ -107,10 +110,11 @@ function renderSource() {
     : "";
 }
 function paperMode() { return $("output-format").value !== "digital"; }
+function easyMode() { return $("output-format").value !== "paper"; }
 $("output-format").addEventListener("change", () => {
   $("encode-button").textContent = paperMode() ? "Generate SuperQR" : "Create image";
   $("format-hint").textContent = paperMode()
-    ? "Photos are compressed to grayscale and fit into one A4 SuperQR (up to 16 data codes)."
+    ? easyMode()?"5 KiB · larger QR modules for easier camera scanning. Up to 16 codes.":"9 KiB · more image detail, but denser QR codes. Up to 16 codes."
     : "Hide exact original file bytes in a noise-like PNG (up to 20 MiB). Paste to reveal; camera cannot read it.";
   resetEncodeResult();
 });
@@ -200,7 +204,7 @@ function printPages(canvases,id,sheet) {
     page.append(grid);root.append(page);
   }
 }
-async function prepareMonochrome(source,file,token) {
+async function prepareMonochrome(source,file,token,easy) {
   const bitmap=await readImage(source);
   const canvas=document.createElement("canvas"),refCanvas=document.createElement("canvas");
   const ctx=canvas.getContext("2d",{willReadFrequently:true});
@@ -235,7 +239,7 @@ async function prepareMonochrome(source,file,token) {
       status("encode-status","Optimizing black-and-white photo · "+width+" × "+height+"…");
       drawGray(canvas,ctx,width,height);
       for(const {mime,ext} of available){
-        const name=safeName(base+"."+ext),budget=printBudget(name,mime);
+        const name=safeName(base+"."+ext),budget=printBudget(name,mime,{easy});
         const blob=await fitQuality(async quality=>{
           ensureActive();
           const candidate=await canvasBlob(canvas,mime,quality);
@@ -263,13 +267,14 @@ async function prepareMonochrome(source,file,token) {
   }finally{bitmap.close?.();canvas.width=canvas.height=1;refCanvas.width=refCanvas.height=1;}
 }
 async function encodePaper(file,source,token) {
+  const easy=easyMode();
   let mono=null;
   if(source&&(source.type.startsWith("image/")||safeImageType(file.bytes))){
-    mono=await prepareMonochrome(source,file,token);
+    mono=await prepareMonochrome(source,file,token,easy);
     file=mono;
   }
   if(token!==encodeToken)return null;
-  const {frames,id}=encodeFile(file,{print:true});
+  const {frames,id}=encodeFile(file,{print:true,easy});
   const canvases=[];
   for(let i=0;i<frames.length;i++){
     if(token!==encodeToken)return null;
@@ -355,6 +360,19 @@ $("save-sheet").addEventListener("click", () => {
   if (generated) download(generated.blob,"paperbyte-" + generated.id + ".png");
 });
 let scanIndex=0;
+function setScreenQR(expanded){
+  const details=$("scan-sequence");
+  details.dataset.fullscreen=String(expanded);
+  $("fullscreen-code").textContent=expanded?"Exit full screen":"Full screen";
+  if(expanded)details.open=true;
+}
+$("fullscreen-code").addEventListener("click",()=>setScreenQR($("scan-sequence").dataset.fullscreen!=="true"));
+document.addEventListener("keydown",event=>{
+  if($("scan-sequence").dataset.fullscreen!=="true")return;
+  if(event.key==="Escape")setScreenQR(false);
+  else if(event.key==="ArrowRight")renderScanCode(scanIndex+1);
+  else if(event.key==="ArrowLeft")renderScanCode(scanIndex-1);
+});
 function renderScanCode(index){
   if(generated?.kind!=="paper")return;
   scanIndex=Math.max(0,Math.min(index,generated.canvases.length-1));
@@ -390,6 +408,8 @@ function stopCamera() {
   if (stream) stream.getTracks().forEach(t => t.stop());
   stream = null;
   $("camera").srcObject = null;
+  cameraCanvas.width=cameraCanvas.height=1;
+  cameraCropCanvas.width=cameraCropCanvas.height=1;
   $("camera-box").hidden = true;
   $("camera-toggle").textContent = !decoded&&receiver.frames.size ? "Resume camera" : "Start camera";
 }
@@ -432,7 +452,7 @@ function refreshScanProgress({waiting=false}={}){
 function scanGuide(){
   const count=receiver.frames.size,total=receiver.total;
   if(count&&count<total)return "Move to the gray squares. "+(total-count)+" code"+(total-count===1?"":"s")+" remaining.";
-  return "Aim at the whole SuperQR, or move close and sweep across individual codes.";
+  return cameraMode()==="close"?"Fill the square guide with one sharp QR code. Keep its white border visible.":"Aim at the whole SuperQR, or switch to Single QR to scan up close.";
 }
 function pauseCamera(){
   stopCamera();
@@ -501,12 +521,54 @@ function acceptQR(text,grid=0) {
     return accept(text);
   }catch{return false;}
 }
+function cameraMode(){
+  return $("camera-mode").value==="sheet"?"sheet":"close";
+}
+$("camera-mode").addEventListener("change",()=>{
+  $("camera-box").dataset.mode=cameraMode();
+  cameraTileCursor=0;cameraSweep=0;
+  if(stream&&!decoded)status("decode-status",scanGuide());
+});
 function extraCameraCrops(w,h,size){
   const center=[Math.floor((w-size)/2),Math.floor((h-size)/2),size,size];
   const candidates=[[0,0,w,h], [0,0,size,size], [w-size,0,size,size],
     [0,h-size,size,size],[w-size,h-size,size,size]];
   const seen=new Set([center.join(":")]);
   return candidates.filter(v=>{const key=v.join(":");if(seen.has(key))return false;seen.add(key);return true;});
+}
+function sharpenGray(data,w,h){
+  const gray=new Uint8Array(w*h);
+  for(let i=0;i<gray.length;i++)gray[i]=(data[i*4]*77+data[i*4+1]*150+data[i*4+2]*29)>>8;
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+    const i=y*w+x,v=gray[i],avg=(gray[i-1]+gray[i+1]+gray[i-w]+gray[i+w])/4;
+    const n=Math.max(0,Math.min(255,v+.75*(v-avg)));
+    data[i*4]=data[i*4+1]=data[i*4+2]=n;
+  }
+}
+function scanCameraCrop(region,maxSide=1400,enhance=false){
+  const [x,y,w,h]=region,ratio=Math.min(1,maxSide/Math.max(w,h));
+  const cw=Math.max(1,Math.round(w*ratio)),ch=Math.max(1,Math.round(h*ratio));
+  if(cameraCropCanvas.width!==cw||cameraCropCanvas.height!==ch){cameraCropCanvas.width=cw;cameraCropCanvas.height=ch;}
+  const ctx=cameraCropCanvas.getContext("2d",{willReadFrequently:true});
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.drawImage(cameraCanvas,x,y,w,h,0,0,cameraCropCanvas.width,cameraCropCanvas.height);
+  const {data}=ctx.getImageData(0,0,cameraCropCanvas.width,cameraCropCanvas.height);
+  if(enhance)sharpenGray(data,cameraCropCanvas.width,cameraCropCanvas.height);
+  return window.jsQR(data,cameraCropCanvas.width,cameraCropCanvas.height,{inversionAttempts:"dontInvert"})?.data||"";
+}
+function tryNativeCamera(token){
+  if(!nativeDetector||nativePending||decoded)return;
+  nativePending=true;
+  // The browser's own barcode reader may handle screen moiré better. This
+  // path is optional; unsupported browsers continue with the local JS reader.
+  let reading;
+  try{reading=nativeDetector.detect(cameraCanvas)}catch{nativePending=false;return;}
+  Promise.resolve(reading).then(codes=>{
+    if(token===cameraToken&&stream&&!decoded)for(const code of codes){
+      if(decoded)break;
+      acceptQR(code.rawValue);
+    }
+  }).catch(()=>{}).finally(()=>{nativePending=false;});
 }
 function scanSuperTile(image,board,grid,index,sizes) {
   return readSuperTile(image,board,grid,index,window.jsQR,sizes);
@@ -517,38 +579,44 @@ function cameraFrame(time, token) {
   if (video.readyState >= 2 && time - lastScanTime > 180) {
     lastScanTime = time;
     try {
-      const ratio = Math.min(1, 2400 / Math.max(video.videoWidth, video.videoHeight));
+      // Preserve the incoming resolution. Crop first, downsample second:
+      // the code in the central aiming window must not be shrunk with the
+      // rest of the camera image.
+      const ratio = Math.min(1, 3200 / Math.max(video.videoWidth, video.videoHeight));
       const w=Math.max(1,Math.round(video.videoWidth*ratio)),h=Math.max(1,Math.round(video.videoHeight*ratio));
       if(cameraCanvas.width!==w||cameraCanvas.height!==h){cameraCanvas.width=w;cameraCanvas.height=h;}
       const ctx=cameraCanvas.getContext("2d",{willReadFrequently:true});
       ctx.drawImage(video,0,0,w,h);
-      const image=ctx.getImageData(0,0,w,h),board=findSuperQR(image);
-      if(board){
-        const grid=board.grid;
-        // Full-board reading needs enough captured pixels per module.
-        // Keep this incremental so even a large sheet does not block the UI.
-        if(superTileSize(board,grid)>=260||grid===1){
-          for(let n=0;n<2&&!decoded;n++){
+      const size=Math.min(w,h);
+      const center=[Math.floor((w-size)/2),Math.floor((h-size)/2),size,size];
+      const before=receiver.frames.size;
+      // Crucial: always try the single QR first. A false sheet detection
+      // must never suppress reading a standalone code or a close-up sweep.
+      acceptQR(scanCameraCrop(center,1600));
+      if(!decoded&&receiver.frames.size===before&&cameraMode()==="sheet"){
+        const image=ctx.getImageData(0,0,w,h),board=findSuperQR(image);
+        if(board){
+          const grid=board.grid;
+          if(superTileSize(board,grid)>=220||grid===1){
             const cursor=cameraTileCursor++,i=cursor%(grid*grid);
-            const size=[600,720,900][Math.floor(cursor/(grid*grid))%3];
-            acceptQR(scanSuperTile(image,board,grid,i,[size]),grid);
+            const sample=[600,720,900][Math.floor(cursor/(grid*grid))%3];
+            acceptQR(scanSuperTile(image,board,grid,i,[sample]),grid);
           }
-        }else {
-          status("decode-status","SuperQR found. Move closer and sweep across the remaining codes.");
         }
-      } else {
-        // Sweep mode: look in the centre first, then try a wider frame.
-        // The receiver remembers indexes, so no scan order is required.
-        const size=Math.min(w,h,1152);
-        const left=Math.floor((w-size)/2),top=Math.floor((h-size)/2);
-        const before=receiver.frames.size;
-        acceptQR(scanCanvas(cameraCanvas,left,top,size,size));
-        // A previously cached QR must not trap the scanner on that code.
-        // Alternate the wider view with edge crops while the phone is swept.
-        if(!decoded&&receiver.frames.size===before){
-          const crops=extraCameraCrops(w,h,size);
-          if(crops.length)acceptQR(scanCanvas(cameraCanvas,...crops[cameraSweep++%crops.length]));
+      }
+      if(!decoded&&receiver.frames.size===before){
+        const crops=extraCameraCrops(w,h,size);
+        const step=cameraSweep++;
+        if(step%3===0){
+          // Try the full view first; a portrait camera may have a code
+          // slightly below or above the central square.
+          acceptQR(scanCameraCrop([0,0,w,h],1800));
+        } else if(step%3===1){
+          acceptQR(scanCameraCrop(center,1152,true));
+        } else if(crops.length){
+          acceptQR(scanCameraCrop(crops[Math.floor(step/3)%crops.length],1600));
         }
+        if(!decoded&&receiver.frames.size===before)tryNativeCamera(token);
       }
     } catch (error) { status("decode-status", error.message, true); stopCamera(); }
   }
@@ -567,6 +635,16 @@ $("camera-toggle").addEventListener("click", async () => {
     const next = await navigator.mediaDevices.getUserMedia({ video: { facingMode:{ideal:"environment"}, width:{ideal:3840}, height:{ideal:2160} }, audio:false });
     if (token !== cameraToken || activeMode !== "decode") { next.getTracks().forEach(t => t.stop()); return; }
     stream = next;
+    // Request continuous autofocus where the physical camera exposes it.
+    const track=next.getVideoTracks?.()[0];
+    try{
+      if(track?.getCapabilities?.().focusMode?.includes("continuous"))
+        track.applyConstraints({advanced:[{focusMode:"continuous"}]}).catch(()=>{});
+    }catch{}
+    if(token!==cameraToken||!stream)return;
+    nativeDetector=null;
+    try{if(typeof window.BarcodeDetector==="function")nativeDetector=new window.BarcodeDetector({formats:["qr_code"]});}catch{}
+    $("camera-box").dataset.mode=cameraMode();
     $("camera").srcObject = stream;
     $("camera-box").hidden = false;
     $("camera-toggle").textContent = "Stop camera";

@@ -1,7 +1,7 @@
 // Only decoded packet strings are cached, not camera frames or recovered files.
 // sessionStorage survives reloads in the same browser tab. Memory-only scanning
 // still works if storage is disabled or full.
-import { Receiver, parseFrame, MAX_CHUNKS } from "./codec.mjs?v=3";
+import { Receiver, parseFrame, MAX_CHUNKS } from "./codec.mjs?v=4";
 
 export const SCAN_CACHE_KEY="paperbyte-incomplete-scan-v1";
 const CACHE_LIMIT=110_000;

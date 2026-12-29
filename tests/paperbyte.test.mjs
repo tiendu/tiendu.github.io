@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import qrcode from "../public/labs/paperbyte/vendor/qrcode.mjs";
-import { CHUNK_BYTES, MAX_CHUNKS, PRINT_CHUNK_BYTES, PRINT_MAX_CHUNKS, PRINT_BUDGET, PRINT_PREFIX, printBudget, base45Encode, base45Decode, crc32, encodeFile, parseFrame, Receiver, pack } from "../public/labs/paperbyte/codec.mjs";
+import { CHUNK_BYTES, MAX_CHUNKS, PRINT_CHUNK_BYTES, PRINT_MAX_CHUNKS, PRINT_BUDGET, PRINT_PREFIX, EASY_PREFIX, EASY_CHUNK_BYTES, EASY_BUDGET, printBudget, base45Encode, base45Decode, crc32, encodeFile, parseFrame, Receiver, pack } from "../public/labs/paperbyte/codec.mjs";
 
 const file = (bytes, name="example.bin") => ({ name, mime:"application/octet-stream", bytes:new Uint8Array(bytes) });
 
@@ -318,7 +318,7 @@ function superRaster(frames,paint,layout){
     }
   };
   const codes=frames.map(text=>{
-    const qr=qrcode(0,text.startsWith(PRINT_PREFIX)?"Q":"M");qr.addData(text,"Alphanumeric");qr.make();
+    const qr=qrcode(0,(text.startsWith(PRINT_PREFIX)||text.startsWith(EASY_PREFIX))?"Q":"M");qr.addData(text,"Alphanumeric");qr.make();
     return {qr,width:(qr.getModuleCount()+8)*3};
   });
   paint(ctx,codes);
@@ -540,6 +540,108 @@ test("Live camera progress survives duplicate frames, pause, resume and tab relo
     await click(get,"reset-receiver");
     assert.equal(get("scan-progress").hidden,true);
     assert.equal(get("scan-grid").children.length,0);
+  }finally{
+    for(const [key,descriptor] of Object.entries(prior)){
+      if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];
+    }
+  }
+});
+
+test("Easy scan PB4 uses 16 lower-density Q-level QR codes and preserves compatibility",()=>{
+  const original=file(testBytes(printBudget("example.bin","application/octet-stream",{easy:true})));
+  const {frames}=encodeFile(original,{print:true,easy:true});
+  assert.equal(EASY_BUDGET,5120);
+  assert.equal(frames.length,16);
+  assert.equal(parseFrame(frames[0]).bytes.length,EASY_CHUNK_BYTES);
+  assert.ok(frames.every(s=>s.startsWith(EASY_PREFIX)));
+  const qr=qrcode(0,"Q");qr.addData(frames[0],"Alphanumeric");qr.make();
+  assert.equal(qr.getModuleCount(),85);
+  assert.equal(Math.floor(600/(qr.getModuleCount()+8)),6);
+  assert.throws(()=>encodeFile(file(testBytes(original.bytes.length+1)),{easy:true}),/5 KiB/);
+  const r=new Receiver();let result;
+  for(const frame of frames.reverse())result=r.add(frame);
+  assert.deepEqual(result.file,original);
+});
+
+test("Easy scan 4×4 sheet recovers all sixteen codes from a lower-resolution warped image",async()=>{
+  const {superLayout,paintSuperQR,findSuperQR,readSuperTile}=await import("../public/labs/paperbyte/superqr.mjs");
+  const scan=await loadQrScanner(),original=file(testBytes(printBudget("example.bin","application/octet-stream",{easy:true})));
+  const {frames}=encodeFile(original,{easy:true});
+  const raster=superRaster(frames,paintSuperQR,superLayout),photo=perspectivePhoto(raster,1600);
+  const board=findSuperQR(photo);assert.ok(board);assert.equal(board.grid,4);
+  const receiver=new Receiver();let result;
+  for(let i=0;i<16;i++){
+    const value=readSuperTile(photo,board,4,i,scan);
+    assert.ok(value,"easy tile "+i+" detected");result=receiver.add(value);
+  }
+  assert.deepEqual(result.file,original);
+});
+
+test("Camera reads a real close-up QR even with a small unrelated SuperQR marker pattern in view",async()=>{
+  const {superLayout,paintSuperQR,findSuperQR}=await import("../public/labs/paperbyte/superqr.mjs");
+  const scan=await loadQrScanner(),original=file(testBytes(1200));
+  const {frames}=encodeFile(original,{print:true});
+  const symbol=superRaster([frames[0]],paintSuperQR,superLayout);
+  const smallSheet=superRaster(frames,paintSuperQR,superLayout);
+  // Emulate the user's laptop: small sheet above a large standalone code,
+  // a portrait camera, and the large code below the centre of the sensor.
+  const width=720,height=1280,data=new Uint8ClampedArray(width*height*4).fill(32);
+  for(let i=3;i<data.length;i+=4)data[i]=255;
+  function blit(src,sx,sy,sw,sh,dx,dy,dw,dh,blank=false){
+    for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){
+      const xx=sx+Math.floor(x*sw/dw),yy=sy+Math.floor(y*sh/dh),j=(yy*src.width+xx)*4,k=((dy+y)*width+dx+x)*4;
+      const v=blank&&xx>=144&&xx<src.width-144&&yy>=144&&yy<src.height-144?255:src.data[j];
+      data[k]=data[k+1]=data[k+2]=v;
+    }
+  }
+  blit(smallSheet,0,0,smallSheet.width,smallSheet.height,130,30,460,460,true);
+  blit(symbol,144,144,600,600,100,690,520,520);
+  const picture={width,height,data};
+  const board=findSuperQR(picture);
+  assert.ok(board,"small marker pattern is detected in the simulated camera view");
+  const keys=["document","window","navigator","sessionStorage","requestAnimationFrame","cancelAnimationFrame"];
+  const prior=Object.fromEntries(keys.map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+  let raf=null,clock=0;
+  class Node extends EventTarget{
+    constructor(){super();this.dataset={};this.hidden=true;this.textContent="";this.children=[];this.value="";this.files=[];this.readyState=2;this.videoWidth=width;this.videoHeight=height;this.width=1;this.height=1;}
+    setAttribute(){} removeAttribute(k){delete this[k]}
+    append(...c){this.children.push(...c)} replaceChildren(...c){this.children=c}
+    async play(){}
+    getContext(){
+      const canvas=this;
+      return {drawImage(src,...args){
+        const im=src.raster||picture;
+        let sx=0,sy=0,sw=im.width,sh=im.height;
+        if(args.length===8)[sx,sy,sw,sh]=args;
+        const w=canvas.width,h=canvas.height,out=new Uint8ClampedArray(w*h*4);
+        for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+          const from=((sy+Math.floor(y*sh/h))*im.width+sx+Math.floor(x*sw/w))*4;
+          out.set(im.data.subarray(from,from+4),(y*w+x)*4);
+        }
+        canvas.raster={width:w,height:h,data:out};
+      },getImageData(_x,_y,w,h){return canvas.raster||{width:w,height:h,data:new Uint8ClampedArray(w*h*4).fill(255)}}};
+    }
+  }
+  const doc=new EventTarget(),nodes=new Map();
+  doc.getElementById=id=>{if(!nodes.has(id))nodes.set(id,new Node());return nodes.get(id)};
+  doc.createElement=()=>new Node();
+  const win=new EventTarget();win.jsQR=scan;
+  const nav={mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}};
+  for(const [key,value] of Object.entries({document:doc,window:win,navigator:nav,sessionStorage:fakeStorage(),requestAnimationFrame:cb=>{raf=cb;return 1},cancelAnimationFrame:()=>{raf=null}}))
+    Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});
+  try{
+    await import("../public/labs/paperbyte/app.mjs?real-close-up");
+    const get=doc.getElementById;
+    get("camera-mode").value="sheet"; // even in sheet mode, close-up fallback must run
+    get("decode-tab").dispatchEvent(new Event("click"));
+    get("camera-toggle").dispatchEvent(new Event("click"));
+    await new Promise(r=>setTimeout(r,0));
+    for(let i=0;i<6&&get("progress-label").textContent==="0 codes";i++){
+      assert.ok(raf);const cb=raf;raf=null;clock+=400;cb(clock);
+    }
+    assert.equal(get("progress-label").textContent,"1/"+frames.length+" codes");
+    assert.equal(get("scan-grid").children[0].dataset.state,"done");
+    get("camera-toggle").dispatchEvent(new Event("click"));
   }finally{
     for(const [key,descriptor] of Object.entries(prior)){
       if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];

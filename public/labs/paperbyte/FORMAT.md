@@ -1,22 +1,21 @@
 # PaperByte — paper and digital storage
 
-Paper mode now targets a single A4 page. Photos are converted to
+Paper mode targets a single A4 page. Easy scan (PB4) is the default: 16 low-density QR-Q symbols, 320 bytes per chunk, up to 5 KiB. More detail (PB3) retains the 9 KiB profile. Photos are converted to
 **grayscale** and compressed with WebP or JPEG, choosing the best tested
-combination of resolution, codec and quality under the 9 KiB PB3 envelope.
+combination of resolution, codec and quality under the selected envelope budget.
 The original color, resolution and some visual detail may be lost.
 The decoder restores the compressed grayscale file byte-for-byte.
 
-PB3 is a print-friendly packet profile: at most 16 codes, a 4 × 4 grid,
+PB3 (More detail) is a print-friendly packet profile: at most 16 codes, a 4 × 4 grid,
 576 bytes per chunk, Base45 alphanumeric encoding and QR error correction Q.
 A full sheet uses up to 109 modules per QR (plus a four-module quiet zone).
 At 186 mm printed width a full sheet has approximately 0.35 mm modules.
 Use actual-size A4 printing, black ink, normal or high print quality.
-The older PB1 32-code sheets and 1-bit PNG files remain readable.
+PB4 uses at most 85 modules per QR, six raster pixels per module (~0.42 mm at 186 mm printed width). The older PB1 32-code sheets, PB3 sheets and 1-bit PNG files remain readable.
 
 Save PNG or Print SuperQR produces one square sheet with four circular
 fiducials. The decoder locates them, rectifies the photographed sheet
-and reads its QR tiles. Aim the camera at the full sheet, or move close
-and sweep across individual codes in any order; duplicates are harmless.
+and reads its QR tiles. Use Single QR mode and aim one code inside the square guide, including the white border. Whole sheet mode tries the single QR reader first, then rectifies the sheet. Sweep across individual codes in any order; duplicates are harmless.
 Print large codes produces up to six larger QR codes per A4 page when
 the compact sheet is too dense. On screen, use the individual-code
 viewer to advance from code to code. All required codes must be intact.
@@ -33,15 +32,15 @@ noise PNG. That format is for digital transfer, not camera or print.
 
 ## SuperQR carrier geometry
 
-The PB3 and legacy PB1 packet profiles use the same geometry. For N packets, use
-`grid = ceil(sqrt(N))`, up to 4 × 4 for PB3 (6 × 6 for PB1). The square raster side is
-`600 * grid + 288` pixels (at most 2688 for PB3, 3888 for PB1). The grid starts at (144,144).
+The PB4, PB3 and legacy PB1 packet profiles use the same geometry. For N packets, use
+`grid = ceil(sqrt(N))`, up to 4 × 4 for PB4/PB3 (6 × 6 for PB1). The square raster side is
+`600 * grid + 288` pixels (at most 2688 for PB4/PB3, 3888 for PB1). The grid starts at (144,144).
 Place each QR (including its four-module white quiet zone) centrally
 in its 600 × 600 cell at an integer module scale; unused cells are white.
 The four fiducial centers are 72 pixels from each adjoining edge.
 Each fiducial is a black disk of radius 52, a white disk of radius 36,
 and a black center disk of radius 18. Everything else is white.
-The markers are not data; any compatible PB1/PB3 QR decoder can still recover
+The markers are not data; any compatible PB1/PB3/PB4 QR decoder can still recover
 the individual tiles. The marker size helps infer the grid dimension.
 The sheet can be decoded at any right-angle rotation. Perspective
 correction uses the four centers. A photocopy or camera capture still
@@ -100,6 +99,16 @@ authenticity. The noise stream is reversible without a secret.
 - Maximum original file size: 20 MiB. The PNG is usually about the same
   size as the data, plus metadata, padding, and PNG overhead.
 - No encryption or error correction beyond the checksum.
+
+---
+
+# PaperByte v4 — easy camera QR codes
+
+Identical to PB3 except for prefix `PB4:` and 320-byte chunks.
+Maximum 16 chunks (5,120 bytes including file metadata), alphanumeric
+QR encoding with error correction Q. A full chunk uses 85 modules.
+This profile sacrifices some image resolution for larger printed modules.
+Packet profiles must not be mixed in one receiver.
 
 ---
 

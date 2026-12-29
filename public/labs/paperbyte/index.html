@@ -9,7 +9,7 @@
   <title>PaperByte · Tien's Labs</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=8">
+  <link rel="stylesheet" href="./style.css?v=9">
 </head>
 <body>
   <main class="paperbyte">
@@ -30,10 +30,11 @@
       <div class="panel-heading"><h2 id="encode-title">Encode a file</h2><span>PAPER / DIGITAL</span></div>
       <label for="output-format">Storage format</label>
       <select id="output-format">
-        <option value="paper" selected>Paper · A4 SuperQR (4 × 4)</option>
+        <option value="easy" selected>Paper · Easy scan (4 × 4)</option>
+        <option value="paper">Paper · More detail (4 × 4)</option>
         <option value="digital">Digital · Original pixels</option>
       </select>
-      <p class="hint" id="format-hint">Photos are compressed to grayscale and fit into one A4 SuperQR (up to 16 data codes).</p>
+      <p class="hint" id="format-hint">5 KiB · larger QR modules for easier camera scanning. Up to 16 codes.</p>
       <div class="input-layout">
         <div>
           <label for="file-input">Choose or paste a file</label>
@@ -76,7 +77,7 @@
         <details id="scan-sequence" class="legacy" hidden>
           <summary>Scan individual QR codes from the screen</summary>
           <canvas id="single-code" aria-label="Individual QR code"></canvas>
-          <div class="action-row"><button type="button" id="prev-code">Previous</button><span id="scan-index" class="hint"></span><button type="button" id="next-code">Next</button></div>
+          <div class="action-row"><button type="button" id="prev-code">Previous</button><span id="scan-index" class="hint"></span><button type="button" id="next-code">Next</button><button type="button" id="fullscreen-code">Full screen</button></div>
         </details>
         <p class="hint" id="share-hint"></p>
       </section>
@@ -84,12 +85,18 @@
 
     <section id="decode-panel" class="panel" aria-labelledby="decode-title" hidden>
       <div class="panel-heading"><h2 id="decode-title">Recover a file</h2><span>QR / PIXEL DECODING</span></div>
+      <label for="camera-mode">Camera scan mode</label>
+      <select id="camera-mode">
+        <option value="close" selected>Single QR · scan up close</option>
+        <option value="sheet">Whole SuperQR sheet</option>
+      </select>
       <div class="action-row">
         <button type="button" class="primary" id="camera-toggle">Start camera</button>
         <button type="button" id="reset-receiver">Clear</button>
       </div>
-      <div id="camera-box" class="camera-box" hidden>
+      <div id="camera-box" class="camera-box" data-mode="close" hidden>
         <video id="camera" playsinline muted></video>
+        <div class="camera-guide" aria-hidden="true"></div>
         <div id="camera-counter" class="camera-counter" aria-hidden="true">Waiting for first code</div>
       </div>
       <div class="scan-state" id="scan-progress" hidden>
@@ -102,7 +109,7 @@
         <div id="scan-grid" class="scan-grid" role="group" aria-label="QR collection progress" hidden></div>
       </div>
       <p class="status" id="decode-status" role="status" aria-live="polite">Waiting for a PaperByte image or QR code.</p>
-      <p class="hint">Aim at the whole SuperQR. If it is too dense, move close and sweep across individual codes. Green tiles are collected; gray tiles still need scanning.</p>
+      <p class="hint">For reliable scanning, keep one sharp QR inside the square guide, including its white border. Green tiles are collected; gray tiles still need scanning.</p>
       <label for="scan-file">Or choose or paste a PaperByte image</label>
       <input type="file" id="scan-file" accept="image/*" multiple>
       <div class="clipboard-actions"><button type="button" id="decode-paste">Paste from clipboard</button></div>
@@ -125,6 +132,6 @@
   </main>
   <div id="print-pages" data-layout="super" aria-hidden="true"></div>
   <script src="./vendor/jsQR.js"></script>
-  <script type="module" src="./app.mjs?v=9"></script>
+  <script type="module" src="./app.mjs?v=10"></script>
 </body>
 </html>
