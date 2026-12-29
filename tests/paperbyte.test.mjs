@@ -281,3 +281,89 @@ test("Monochrome fitter preserves aspect ratio, chooses near-maximum fitting siz
   const small=await fitMono(50,40,1000,async()=>new Uint8Array(5));
   assert.deepEqual([small.width,small.height],[50,40]);
 });
+
+function superRaster(frames,paint,layout){
+  const {side}=layout(frames.length);
+  const data=new Uint8ClampedArray(side*side*4).fill(255);
+  let circle,black=false;
+  const rect=(x,y,w,h,v)=>{
+    for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++){
+      const j=(yy*side+xx)*4;data[j]=data[j+1]=data[j+2]=v;
+    }
+  };
+  const ctx={
+    set fillStyle(color){black=color==="#000";},
+    fillRect(x,y,w,h){rect(x,y,w,h,black?0:255);},
+    beginPath(){circle=null;},arc(x,y,r){circle={x,y,r};},
+    fill(){
+      const {x,y,r}=circle;
+      for(let yy=y-r;yy<y+r;yy++)for(let xx=x-r;xx<x+r;xx++)
+        if((xx+.5-x)**2+(yy+.5-y)**2<r*r)rect(xx,yy,1,1,black?0:255);
+    },
+    drawImage({qr},x,y,w,h){
+      const count=qr.getModuleCount(),scale=w/(count+8);
+      assert.equal(scale,Math.floor(scale));
+      for(let yy=0;yy<count;yy++)for(let xx=0;xx<count;xx++)if(qr.isDark(yy,xx))
+        rect(x+(xx+4)*scale,y+(yy+4)*scale,scale,scale,0);
+    }
+  };
+  const codes=frames.map(text=>{
+    const qr=qrcode(0,"M");qr.addData(text,"Alphanumeric");qr.make();
+    return {qr,width:(qr.getModuleCount()+8)*3};
+  });
+  paint(ctx,codes);
+  return {data,width:side,height:side};
+}
+function perspectivePhoto(image,side){
+  // Invert a synthetic projective camera transform, including rotation,
+  // keystone, surrounding gray background, reduced contrast and resampling.
+  const width=Math.round(side*1.2),height=Math.round(side*1.16);
+  const data=new Uint8ClampedArray(width*height*4).fill(255);
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const u=(x-side*.08)/side,v=(y-side*.19)/side;
+    const a=1-.10*u,b=.22-.12*u,c=-.16-.10*v,d=1-.12*v;
+    const det=a*d-b*c,xx=(u*d-b*v)/det,yy=(a*v-u*c)/det;
+    const pos=(y*width+x)*4;
+    const sx=Math.floor(xx*image.width),sy=Math.floor(yy*image.height);
+    const light=sx>=0&&sy>=0&&sx<image.width&&sy<image.height?image.data[(sy*image.width+sx)*4]*.81+24:170;
+    data[pos]=data[pos+1]=data[pos+2]=light;
+  }
+  return {data,width,height};
+}
+function testBytes(size){
+  let seed=0x7c2b941a;
+  return Uint8Array.from({length:size},()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return seed&255;});
+}
+async function loadQrScanner(){
+  const vm=await import("node:vm"),fs=await import("node:fs/promises");
+  const context={module:{exports:{}},exports:{},Uint8ClampedArray,Uint8Array};
+  vm.runInNewContext(await fs.readFile(new URL("../public/labs/paperbyte/vendor/jsQR.js",import.meta.url),"utf8"),context);
+  return context.module.exports;
+}
+test("SuperQR locates and decodes all 32 maximum-density codes from a single PNG", async()=>{
+  const {superLayout,paintSuperQR,findSuperQR,readSuperTile}=await import("../public/labs/paperbyte/superqr.mjs");
+  const scan=await loadQrScanner(),original=file(testBytes(CHUNK_BYTES*MAX_CHUNKS-pack(file([])).length));
+  const {frames}=encodeFile(original),image=superRaster(frames,paintSuperQR,superLayout);
+  assert.equal(image.width,3888);
+  for(let n=1;n<=32;n++)assert.equal(superLayout(n).grid,Math.ceil(Math.sqrt(n)));
+  const board=findSuperQR(image);assert.ok(board,"four fiducials found");assert.equal(board.grid,6);
+  const receiver=new Receiver();let result;
+  for(let i=0;i<32;i++){
+    const value=readSuperTile(image,board,board.grid,i,scan);
+    assert.ok(value,"tile "+i+" detected");result=receiver.add(value);
+  }
+  assert.deepEqual(result.file,original);
+});
+test("SuperQR rectifies a rotated, smaller perspective photo and recovers all data",async()=>{
+  const {superLayout,paintSuperQR,findSuperQR,readSuperTile}=await import("../public/labs/paperbyte/superqr.mjs");
+  const scan=await loadQrScanner(),original=file(testBytes(6300)),{frames}=encodeFile(original);
+  const raster=superRaster(frames,paintSuperQR,superLayout),photo=perspectivePhoto(raster,1320);
+  const board=findSuperQR(photo);assert.ok(board,"fiducials found through perspective and resampling");assert.equal(board.grid,2);
+  const receiver=new Receiver();let result;
+  for(let i=0;i<4;i++){
+    const value=readSuperTile(photo,board,board.grid,i,scan);
+    assert.ok(value,"perspective tile "+i+" detected");result=receiver.add(value);
+  }
+  assert.deepEqual(result.file,original);
+  assert.equal(findSuperQR({width:200,height:200,data:new Uint8ClampedArray(200*200*4).fill(255)}),null);
+});

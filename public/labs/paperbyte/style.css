@@ -54,6 +54,7 @@ footer{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;border
 
 .encoded-preview{display:flex;justify-content:center;margin:18px 0;background:#100d08;border:1px solid var(--line);padding:12px;border-radius:6px}
 .encoded-preview img{display:block;width:min(100%,420px);height:auto;aspect-ratio:1;image-rendering:pixelated;object-fit:contain}
+.encoded-preview img[data-kind=paper]{width:100%;aspect-ratio:auto}
 .legacy{border:1px solid var(--line);border-radius:4px;padding:12px;margin:18px 0;color:var(--muted)}
 .legacy summary{cursor:pointer;font-size:.82rem}
 .legacy button{margin-top:8px}
@@ -69,6 +70,10 @@ select{color:var(--bright);background:#100e0a;border:1px solid var(--line);borde
   body{margin:0!important;background:white!important;color:black!important}
   .paperbyte{display:none!important}
   #print-pages{display:block!important}
+  #print-pages[data-layout=super] .print-tiles,#print-pages[data-layout=large] .print-super{display:none!important}
+  .print-super{break-after:auto;page-break-after:auto}
+  .print-super canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+  .print-instructions{margin:4mm auto 0;max-width:170mm}
   .print-page{break-after:page;page-break-after:always}
   .print-page:last-child{break-after:auto;page-break-after:auto}
   .print-header{font-size:9pt;margin:0 0 4mm;text-align:center;line-height:1.2}

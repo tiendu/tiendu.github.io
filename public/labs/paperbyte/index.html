@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#100d08">
-  <meta name="description" content="Turn a monochrome photo into printable QR codes, or hide the original file in an opaque PNG. Recover offline.">
+  <meta name="description" content="Turn a monochrome photo into one printable SuperQR, or hide the original file in an opaque PNG. Recover offline.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>PaperByte · Tien's Labs</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=5">
+  <link rel="stylesheet" href="./style.css?v=6">
 </head>
 <body>
   <main class="paperbyte">
@@ -30,10 +30,10 @@
       <div class="panel-heading"><h2 id="encode-title">Encode a file</h2><span>PAPER / DIGITAL</span></div>
       <label for="output-format">Storage format</label>
       <select id="output-format">
-        <option value="paper" selected>Paper · Monochrome QR</option>
+        <option value="paper" selected>Paper · SuperQR (monochrome)</option>
         <option value="digital">Digital · Original pixels</option>
       </select>
-      <p class="hint" id="format-hint">Photos become black and white. Print the QR codes and scan them later. Up to 32 codes.</p>
+      <p class="hint" id="format-hint">Photos become black and white and fit into one printable SuperQR (up to 32 data codes).</p>
       <div class="input-layout">
         <div>
           <label for="file-input">Choose or paste a file</label>
@@ -52,7 +52,7 @@
         </div>
       </div>
       <div class="action-row">
-        <button type="button" class="primary" id="encode-button">Generate QR</button>
+        <button type="button" class="primary" id="encode-button">Generate SuperQR</button>
         <button type="button" id="clear-input">Clear</button>
       </div>
       <p role="status" id="encode-status" class="status" aria-live="polite"></p>
@@ -63,7 +63,8 @@
           <div class="action-row">
             <button type="button" id="save-sheet">Save PNG</button>
             <button type="button" id="copy-sheet">Copy PNG</button>
-            <button type="button" id="print-sheet" hidden>Print QR codes</button>
+            <button type="button" id="print-sheet" hidden>Print SuperQR</button>
+            <button type="button" id="print-large" hidden>Print large codes</button>
           </div>
         </div>
         <div id="mono-preview" class="mono-preview" hidden>
@@ -88,11 +89,11 @@
         <button type="button" id="reset-receiver">Clear</button>
       </div>
       <div id="camera-box" class="camera-box" hidden><video id="camera" playsinline muted></video></div>
-      <p class="hint">Scan individual printed QR codes in any order. Keep each code close and sharp; the decoder remembers the ones it has collected.</p>
+      <p class="hint">Aim at the whole SuperQR. If it is too dense, move close and sweep across individual codes. The decoder remembers them in any order.</p>
       <label for="scan-file">Or choose or paste a PaperByte image</label>
       <input type="file" id="scan-file" accept="image/*" multiple>
       <div class="clipboard-actions"><button type="button" id="decode-paste">Paste from clipboard</button></div>
-      <p class="hint">Paste a complete QR sheet or a digital Pixel PNG. Camera scanning only works for QR codes.</p>
+      <p class="hint">Paste a SuperQR photo, an original QR sheet, or a digital Pixel PNG. Camera scanning only works for QR codes.</p>
       <div class="progress" id="scan-progress" hidden><progress id="progress" max="1" value="0"></progress><span id="progress-label">0 codes</span></div>
       <p class="status" id="decode-status" role="status" aria-live="polite">Waiting for a PaperByte image or QR code.</p>
       <section id="decoded-output" hidden aria-label="Recovered file">
@@ -111,8 +112,8 @@
     <p class="footnote">Paper mode stores a monochrome version, not the original color photo. Neither mode is encrypted. Keep sensitive files private.</p>
     <noscript>PaperByte needs JavaScript to encode and decode files locally.</noscript>
   </main>
-  <div id="print-pages" aria-hidden="true"></div>
+  <div id="print-pages" data-layout="super" aria-hidden="true"></div>
   <script src="./vendor/jsQR.js"></script>
-  <script type="module" src="./app.mjs?v=6"></script>
+  <script type="module" src="./app.mjs?v=7"></script>
 </body>
 </html>

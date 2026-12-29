@@ -7,15 +7,35 @@ is then stored byte-for-byte in the existing PB1 QR format below. Color
 and source resolution may be lost during conversion; decoding exactly
 restores the resulting monochrome PNG, not the original photo.
 
-Use Print to produce up to six large QR codes per A4 page, or Save PNG
-to save the compact complete QR sheet. Scan the individual QR codes in
-any order; duplicates are harmless. On screen, use the individual-code
+Save PNG or Print SuperQR produces one square sheet with four circular
+fiducials. The decoder locates them, rectifies the photographed sheet
+and reads its QR tiles. Aim the camera at the full sheet, or move close
+and sweep across individual codes in any order; duplicates are harmless.
+Print large codes produces up to six larger QR codes per A4 page when
+the compact sheet is too dense. On screen, use the individual-code
 viewer to advance from code to code. All required codes must be intact.
 Paper copies are not encrypted. Keep a local copy of the decoder and
 this specification for long-term storage.
 
 Digital mode continues to store original files byte-for-byte in a PB2
 noise PNG. That format is for digital transfer, not camera or print.
+
+## SuperQR carrier geometry
+
+The QR packet format is still PB1. For N packets, use
+`grid = ceil(sqrt(N))`, up to 6 × 6. The square raster side is
+`600 * grid + 288` pixels (at most 3888). The grid starts at (144,144).
+Place each QR (including its four-module white quiet zone) centrally
+in its 600 × 600 cell at an integer module scale; unused cells are white.
+The four fiducial centers are 72 pixels from each adjoining edge.
+Each fiducial is a black disk of radius 52, a white disk of radius 36,
+and a black center disk of radius 18. Everything else is white.
+The markers are not data; any standard PB1 QR decoder can still recover
+the individual tiles. The marker size helps infer the grid dimension.
+The sheet can be decoded at any right-angle rotation. Perspective
+correction uses the four centers. A photocopy or camera capture still
+needs sufficient per-module resolution; dense full sheets may require
+close-range scanning or the larger print layout.
 
 ---
 
@@ -99,9 +119,8 @@ CRC32 detects accidental corruption, not deliberate tampering or sender identity
 
 - A single QR stores roughly 2 KiB minus metadata. A full file envelope may use
   up to 32 codes (64 KiB including metadata).
-- Original photo bytes are retained when they fit the full 32-code envelope. Larger photos are optimized locally across sizes and WebP/JPEG quality settings. For original bytes only, turn fitting off.
-- The exported PNG sheet uses 640-pixel square tiles in a 1-, 2-, 4- or 6-column grid; 25–32 codes use a 6-column sheet (up to 3840 × 3840 pixels). Legacy 4-column sheets also decode. The app can scan the original sheet directly and attempts proportionally resized copies. For best results, share the original PNG as a file. For paper or arbitrary photos,
-  scan each QR individually. Dense codes need good light and a sharp camera.
+- Photo input in Paper mode is converted to monochrome PNG before encoding. Digital mode preserves the original file bytes.
+- New exports use the SuperQR geometry above. Previous 640-pixel tile sheets (including 4-column legacy exports) remain readable. Dense codes need good light and a sharp camera. Use the original PNG or print large codes if the compact sheet is too dense.
 - Copied images or notes can be pasted directly in the app; pasted QR screenshots are decoded locally. Clipboard access is only requested on a user-initiated paste.
 - After a completed decode, the next scan or paste replaces the current result. Clear discards any incomplete scan or recovered result without a page reload.
 - The first visit needs internet to cache the static decoder. Save the decoder

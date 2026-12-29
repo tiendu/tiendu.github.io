@@ -2,16 +2,18 @@ import qrcode from "./vendor/qrcode.mjs";
 import { fromPaste, readClipboard } from "./clipboard.mjs";
 import { Receiver, safeName, parseFrame, PREFIX, encodeFile } from "./codec.mjs?v=2";
 import { MAX_FILE_BYTES, MAX_CARRIER_BYTES, MAX_SIDE, encodePixels, decodePixels, isPixelCarrier } from "./pixels.mjs";
-import { SCAN_TILE, sheetLayout, sheetCandidates, matchesSheet } from "./sheet.mjs";
+import { SCAN_TILE, sheetCandidates, matchesSheet } from "./sheet.mjs";
 
 import { monoBudget, encodeMonoPng, fitMono } from "./monochrome.mjs";
+import { superLayout, paintSuperQR, findSuperQR, readSuperTile, superTileSize } from "./superqr.mjs";
 
 const $ = id => document.getElementById(id);
 const receiver = new Receiver();
 let generated = null, decoded = null, stream = null, cameraToken = 0,
-  frameRequest = 0, previousScan = "", lastScanTime = 0, activeMode = "encode",
+  frameRequest = 0, lastScanTime = 0, activeMode = "encode",
   encodeToken = 0, receiveToken = 0, encodedUrl = "", monoUrl = "", decodedUrl = "", pastedFile = null, pasteToken = 0;
 const cameraCanvas = document.createElement("canvas");
+let cameraTileCursor=0, cameraSweep=0;
 
 function status(id, message, error = false) {
   const node = $(id);
@@ -81,6 +83,7 @@ function clearGenerated() {
   $("encoded-image").removeAttribute("src");
   $("mono-image").removeAttribute("src");
   $("mono-preview").hidden = true;
+  for(const c of $("print-pages").querySelectorAll?.("canvas")||[]){c.width=c.height=1;}
   $("print-pages").replaceChildren();
   $("scan-sequence").hidden=true;
   $("scan-sequence").open=false;
@@ -102,9 +105,9 @@ function renderSource() {
 }
 function paperMode() { return $("output-format").value !== "digital"; }
 $("output-format").addEventListener("change", () => {
-  $("encode-button").textContent = paperMode() ? "Generate QR" : "Create image";
+  $("encode-button").textContent = paperMode() ? "Generate SuperQR" : "Create image";
   $("format-hint").textContent = paperMode()
-    ? "Photos become black and white. Print the QR codes and scan them later. Up to 32 codes."
+    ? "Photos become black and white and fit into one printable SuperQR (up to 32 data codes)."
     : "Hide exact original file bytes in a noise-like PNG (up to 20 MiB). Paste to reveal; camera cannot read it.";
   resetEncodeResult();
 });
@@ -164,27 +167,24 @@ function makeQR(text) {
     ctx.fillRect((x+quiet)*QR_SCALE,(y+quiet)*QR_SCALE,QR_SCALE,QR_SCALE);
   return canvas;
 }
-function makeSheet(canvases,id) {
-  const {cols,rows}=sheetLayout(canvases.length);
+function makeSheet(canvases) {
+  const {side}=superLayout(canvases.length);
   const canvas=document.createElement("canvas");
-  canvas.width=cols*SCAN_TILE;canvas.height=rows*SCAN_TILE;
-  const ctx=canvas.getContext("2d");
-  ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.fillStyle="#111";ctx.font="18px monospace";ctx.textAlign="center";
-  ctx.imageSmoothingEnabled=false;
-  canvases.forEach((qr,i)=>{
-    const col=i%cols,row=Math.floor(i/cols),modules=qr.width/QR_SCALE;
-    const scale=Math.floor((SCAN_TILE-44)/modules),side=modules*scale;
-    ctx.drawImage(qr,col*SCAN_TILE+Math.floor((SCAN_TILE-side)/2),row*SCAN_TILE+Math.floor((SCAN_TILE-44-side)/2),side,side);
-    ctx.fillText(id+" · "+(i+1)+"/"+canvases.length,col*SCAN_TILE+SCAN_TILE/2,row*SCAN_TILE+SCAN_TILE-17);
-  });
+  canvas.width=canvas.height=side;
+  paintSuperQR(canvas.getContext("2d"),canvases);
   return canvas;
 }
-function printPages(canvases,id) {
+function printPages(canvases,id,sheet) {
   const root=$("print-pages");
   root.replaceChildren();
+  const cover=document.createElement("section");cover.className="print-page print-super";
+  const title=document.createElement("p");title.className="print-header";
+  title.textContent="PaperByte SuperQR · "+id+" · "+canvases.length+" codes";
+  const instructions=document.createElement("p");instructions.className="print-header print-instructions";
+  instructions.textContent="tiendu.github.io/labs/paperbyte/ · Scan the whole sheet or move close and sweep across its individual codes.";
+  cover.append(title,sheet,instructions);root.append(cover);
   for(let i=0;i<canvases.length;i+=6){
-    const page=document.createElement("section");page.className="print-page";
+    const page=document.createElement("section");page.className="print-page print-tiles";
     const header=document.createElement("p");header.className="print-header";
     header.textContent="PaperByte · "+id+" · Page "+(Math.floor(i/6)+1)+"/"+Math.ceil(canvases.length/6)+" · tiendu.github.io/labs/paperbyte/";
     page.append(header);
@@ -231,18 +231,18 @@ async function encodePaper(file,source,token) {
       await new Promise(resolve=>setTimeout(resolve,0));
     }
   }
-  const sheet=makeSheet(canvases,id);
+  const sheet=makeSheet(canvases);
   let blob;
-  try{blob=await canvasBlob(sheet)}finally{sheet.width=sheet.height=1;}
-  if(token!==encodeToken)return null;
-  printPages(canvases,id);
+  try{blob=await canvasBlob(sheet)}catch(error){sheet.width=sheet.height=1;throw error}
+  if(token!==encodeToken){sheet.width=sheet.height=1;return null;}
+  printPages(canvases,id,sheet);
   if(mono){
     monoUrl=URL.createObjectURL(new Blob([mono.bytes],{type:"image/png"}));
     $("mono-image").src=monoUrl;
     $("mono-dimensions").textContent=mono.width+" × "+mono.height+" · 1-bit black and white · "+mono.bytes.length.toLocaleString()+" bytes";
     $("mono-preview").hidden=false;
   }
-  return {blob,id,kind:"paper",canvases,description:frames.length+" QR code"+(frames.length===1?"":"s")+" · "+file.bytes.length.toLocaleString()+" stored bytes · "+Math.ceil(frames.length/6)+" print page"+(frames.length<=6?"":"s")};
+  return {blob,id,kind:"paper",canvases,description:frames.length+" QR code"+(frames.length===1?"":"s")+" · "+file.bytes.length.toLocaleString()+" stored bytes · 1 SuperQR sheet"};
 }
 $("encode-button").addEventListener("click", async () => {
   const token = ++encodeToken;
@@ -268,7 +268,7 @@ $("encode-button").addEventListener("click", async () => {
       generated=result;
       $("scan-sequence").hidden=false;
       renderScanCode(0);
-      status("encode-status","Ready. Print the QR codes and scan each one to recover the file.");
+      status("encode-status","Ready. Print the SuperQR or scan its individual codes.");
     } else {
       const {width,height,data,id}=encodePixels(file);
       canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
@@ -280,11 +280,13 @@ $("encode-button").addEventListener("click", async () => {
     }
     encodedUrl=URL.createObjectURL(generated.blob);
     $("encoded-image").src=encodedUrl;
+    $("encoded-image").dataset.kind=generated.kind;
     $("result-name").textContent="paperbyte-"+generated.id+".png";
     $("result-meta").textContent=generated.description;
     $("print-sheet").hidden=generated.kind!=="paper";
+    $("print-large").hidden=generated.kind!=="paper";
     $("share-hint").textContent=generated.kind==="paper"
-      ? "Save or copy the complete QR sheet. For paper storage, Print makes large codes (up to six per page) that you can scan one by one."
+      ? "Save or print the entire SuperQR on one page. For a dense sheet, use high-quality printing and scan individual codes up close, or choose Print large codes."
       : "Share the original PNG as a file. Resizing, screenshots or lossy compression can corrupt the hidden data.";
     $("encode-output").hidden=false;
   } catch (error) { if (token === encodeToken) { clearGenerated(); status("encode-status", error.message, true); } }
@@ -317,7 +319,13 @@ function renderScanCode(index){
 }
 $("prev-code").addEventListener("click",()=>renderScanCode(scanIndex-1));
 $("next-code").addEventListener("click",()=>renderScanCode(scanIndex+1));
-$("print-sheet").addEventListener("click",()=>{if(generated?.kind==="paper")window.print();});
+function printLayout(layout){
+  if(generated?.kind!=="paper")return;
+  $("print-pages").dataset.layout=layout;
+  window.print();
+}
+$("print-sheet").addEventListener("click",()=>printLayout("super"));
+$("print-large").addEventListener("click",()=>printLayout("large"));
 $("copy-sheet").addEventListener("click", async () => {
   if (!generated) return;
   try {
@@ -371,7 +379,7 @@ function accept(text) {
     else {
       const missing=[];
       for(let i=0;i<result.total;i++)if(!receiver.frames.has(i))missing.push(i+1);
-      status("decode-status", "Missing codes: "+missing.slice(0,8).join(", ")+(missing.length>8?" and "+(missing.length-8)+" more":"")+". Move to the next QR.");
+      status("decode-status", "Missing codes: "+missing.slice(0,8).join(", ")+(missing.length>8?" and "+(missing.length-8)+" more":"")+". Keep scanning or sweep across the sheet.");
     }
   } catch (error) { status("decode-status", error.message, true); }
 }
@@ -380,18 +388,56 @@ function scanCanvas(canvas, x = 0, y = 0, width = canvas.width, height = canvas.
   const qr = window.jsQR(data, width, height, { inversionAttempts:"attemptBoth" });
   return qr?.data || "";
 }
+function acceptQR(text,grid=0) {
+  if(!text)return false;
+  try {
+    const f=parseFrame(text);
+    if(grid&&superLayout(f.total).grid!==grid)return false;
+    const previous=receiver.id===f.id&&receiver.frames.get(f.index);
+    if(previous&&previous.length===f.bytes.length&&previous.every((v,i)=>v===f.bytes[i]))return true;
+    accept(text);
+    return true;
+  }catch{return false;}
+}
+function scanSuperTile(image,board,grid,index,sizes) {
+  return readSuperTile(image,board,grid,index,window.jsQR,sizes);
+}
 function cameraFrame(time, token) {
   if (token !== cameraToken || !stream || decoded) return;
   const video = $("camera");
-  if (video.readyState >= 2 && time - lastScanTime > 130) {
+  if (video.readyState >= 2 && time - lastScanTime > 180) {
     lastScanTime = time;
     try {
-      const ratio = Math.min(1, 1440 / Math.max(video.videoWidth, video.videoHeight));
-      cameraCanvas.width = Math.max(1, Math.round(video.videoWidth * ratio));
-      cameraCanvas.height = Math.max(1, Math.round(video.videoHeight * ratio));
-      cameraCanvas.getContext("2d", { willReadFrequently:true }).drawImage(video, 0, 0, cameraCanvas.width, cameraCanvas.height);
-      const text = scanCanvas(cameraCanvas);
-      if (text && text !== previousScan) { previousScan = text; accept(text); }
+      const ratio = Math.min(1, 2400 / Math.max(video.videoWidth, video.videoHeight));
+      const w=Math.max(1,Math.round(video.videoWidth*ratio)),h=Math.max(1,Math.round(video.videoHeight*ratio));
+      if(cameraCanvas.width!==w||cameraCanvas.height!==h){cameraCanvas.width=w;cameraCanvas.height=h;}
+      const ctx=cameraCanvas.getContext("2d",{willReadFrequently:true});
+      ctx.drawImage(video,0,0,w,h);
+      const image=ctx.getImageData(0,0,w,h),board=findSuperQR(image);
+      if(board){
+        const grid=board.grid;
+        // Full-board reading needs enough captured pixels per module.
+        // Keep this incremental so even a large sheet does not block the UI.
+        if(superTileSize(board,grid)>=260||grid===1){
+          for(let n=0;n<2&&!decoded;n++){
+            const cursor=cameraTileCursor++,i=cursor%(grid*grid);
+            const size=[600,720,900][Math.floor(cursor/(grid*grid))%3];
+            acceptQR(scanSuperTile(image,board,grid,i,[size]),grid);
+          }
+        }else if(!receiver.frames.size){
+          status("decode-status","SuperQR found. Move closer and sweep across its individual codes.");
+        }
+      } else {
+        // Sweep mode: look in the centre first, then try a wider frame.
+        // The receiver remembers indexes, so no scan order is required.
+        const size=Math.min(w,h,1152);
+        const left=Math.floor((w-size)/2),top=Math.floor((h-size)/2);
+        let value=scanCanvas(cameraCanvas,left,top,size,size);
+        if(!acceptQR(value)&&cameraSweep++%2===0){
+          value=scanCanvas(cameraCanvas);
+          acceptQR(value);
+        }
+      }
     } catch (error) { status("decode-status", error.message, true); stopCamera(); }
   }
   if (token === cameraToken && stream && !decoded) frameRequest = requestAnimationFrame(t => cameraFrame(t, token));
@@ -405,7 +451,7 @@ $("camera-toggle").addEventListener("click", async () => {
   const token = ++cameraToken;
   $("camera-toggle").textContent = "Cancel camera";
   try {
-    const next = await navigator.mediaDevices.getUserMedia({ video: { facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080} }, audio:false });
+    const next = await navigator.mediaDevices.getUserMedia({ video: { facingMode:{ideal:"environment"}, width:{ideal:3840}, height:{ideal:2160} }, audio:false });
     if (token !== cameraToken || activeMode !== "decode") { next.getTracks().forEach(t => t.stop()); return; }
     stream = next;
     $("camera").srcObject = stream;
@@ -413,8 +459,8 @@ $("camera-toggle").addEventListener("click", async () => {
     $("camera-toggle").textContent = "Stop camera";
     await $("camera").play();
     if (token !== cameraToken) return;
-    previousScan = "";
-    status("decode-status", "Point the camera at one QR code at a time.");
+    cameraTileCursor=0;cameraSweep=0;
+    status("decode-status", "Aim at the whole SuperQR, or move close and sweep across individual codes.");
     frameRequest = requestAnimationFrame(t => cameraFrame(t, token));
   } catch (error) {
     if (token === cameraToken) { stopCamera(); status("decode-status", "Camera couldn't start. Upload a QR image instead.", true); }
@@ -452,8 +498,29 @@ async function scanImages(files) {
             continue;
           }
         }
-        // QR sheets and individual QR snapshots share the same v1 receiver.
-        let found = false;
+        // Detect the four SuperQR fiducials and rectify each tile independently.
+        let found = false,superFound=false;
+        const fullScale=Math.min(1,4000/Math.max(image.width,image.height));
+        canvas.width=Math.max(1,Math.round(image.width*fullScale));
+        canvas.height=Math.max(1,Math.round(image.height*fullScale));
+        const fullCtx=canvas.getContext("2d",{willReadFrequently:true});
+        fullCtx.drawImage(image,0,0,canvas.width,canvas.height);
+        let raster=fullCtx.getImageData(0,0,canvas.width,canvas.height);
+        const board=findSuperQR(raster);
+        if(board){
+          // The marker scale gives the likely grid dimension. If perspective or
+          // blur changes that estimate, try the nearest alternative as well.
+          for(const grid of board.grids.slice(0,2)){
+            if(decoded||token!==receiveToken||found)break;
+            for(let i=0;i<grid*grid&&!decoded&&token===receiveToken;i++){
+              const value=scanSuperTile(raster,board,grid,i);
+              if(acceptQR(value,grid)){found=true;superFound=true;}
+              if(i%2===1)await new Promise(resolve=>setTimeout(resolve,0));
+            }
+          }
+        }
+        raster=null;canvas.width=canvas.height=1;
+        // Compatibility with previously exported unmarked QR sheets.
         for (const {cols,rows} of sheetCandidates(image.width,image.height)) {
           if (token !== receiveToken || decoded || found) break;
           canvas.width = canvas.height = SCAN_TILE;
@@ -480,9 +547,9 @@ async function scanImages(files) {
           canvas.getContext("2d", { willReadFrequently:true }).drawImage(image, 0, 0, canvas.width, canvas.height);
           const text = scanCanvas(canvas);
           if (text) accept(text);
-          else status("decode-status", "Not a readable PaperByte image: " + safeName(file.name) + ". Use the original PNG file, not a resized image or screenshot.", true);
+          else status("decode-status", board ? "SuperQR found, but its codes are too small or blurry. Move closer, use the original PNG, or scan individual codes." : "Not a readable PaperByte image: " + safeName(file.name) + ". Try a sharper image or the original PNG.", true);
         }
-        if (found && !decoded && token === receiveToken) status("decode-status", "Some codes are missing. Paste the original PNG sheet or scan the remaining codes.", true);
+        if (found && !decoded && token === receiveToken) status("decode-status", superFound ? "Some SuperQR codes are missing. Scan them up close or paste a sharper image; collected codes are retained." : "Some codes are missing. Paste the original PNG sheet or scan the remaining codes.", true);
       } finally { image.close?.(); }
     }
   } catch (error) { if (token === receiveToken) status("decode-status", error.message, true); }
@@ -536,7 +603,6 @@ function clearDecode() {
   stopCamera();
   receiver.reset();
   decoded = null;
-  previousScan = "";
   revoke("decoded");
   $("decoded-output").hidden = true;
   $("decoded-name").textContent = "";
