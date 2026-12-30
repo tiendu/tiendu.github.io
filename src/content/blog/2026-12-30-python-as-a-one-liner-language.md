@@ -20,7 +20,7 @@ I could put together an `awk` program, pipe its output through `sort`, and be do
 
 But do I really need a script?
 
-A while ago I wrote about [what to do when `ls` isn't there](/2026/08/13/what-if-ls-isnt-there.html). One of the alternatives was Python. I'd like to take that idea a bit further and use Python as a one-liner language for ordinary work in the terminal.
+There's a third option: run Python straight from the shell. For small, disposable tasks, I find it quite useful to treat Python as another command-line language rather than something that always needs a `.py` file.
 
 ## Why Python when we already have Unix tools?
 
@@ -32,7 +32,11 @@ What interests me is the point at which the problem stops being a simple text op
 
 With Python I can work with actual numbers, dictionaries, sets, paths and other objects. I get a familiar language and a fairly substantial standard library. I can use much the same expressions on Linux and macOS, provided a suitable Python interpreter is available, without having to remember which implementation of a utility I'm dealing with.
 
-And if I'm already comfortable with Python, that's one less language I need to switch to while figuring out a problem.
+There's also the cost of learning all those tools. `awk`, `sed` and `jq` each have their own language. Even tools like `find` have their own grammar and conventions. Knowing a little of each is useful, but becoming proficient in all of them takes time.
+
+Depending on what I do for a living, it might actually be easier to learn one general-purpose language well and get familiar with its standard library. I can use `json` for JSON, `csv` for CSV, `pathlib` for files, `statistics` for calculations and `ipaddress` for network addresses. The APIs differ, but the underlying syntax, data types and programming model stay the same.
+
+Better still, what I learn from a Python one-liner carries over to the scripts and applications I write. I still want to know my basic Unix tools and how to compose commands in a shell. I just don't necessarily need to master a separate tool for every kind of data I encounter.
 
 ## The indentation problem
 
@@ -224,11 +228,3 @@ A few things I try to keep in mind:
 Python has an interpreter startup cost, and specialised Unix utilities can be considerably faster or more memory-efficient for simple jobs. If all I need is to count lines, I'll use `wc -l`.
 
 Once I start needing exception handling, nested logic, several side effects or something that other people will be maintaining, I stop trying to make it fit on one line. There is no prize for that.
-
-## Closing thoughts
-
-I still like the Unix way of composing small programs. Python doesn't have to replace it. It can just be another program in the pipeline.
-
-The useful distinction for me is that sometimes I want to compose commands, and sometimes I want to compose operations on data. I'd pick whichever describes the problem more naturally.
-
-Not every little task needs a script. And not every one-liner needs to be a clever one.
