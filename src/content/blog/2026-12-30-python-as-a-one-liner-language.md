@@ -48,11 +48,13 @@ python3 -c 'print("hello")'
 
 Unlike Bash, Python normally uses indentation to delimit blocks. I can put several simple statements on one line with semicolons, and a simple compound statement can sometimes fit there too, but nested loops and conditions quickly become awkward.
 
-I'd rather not embed a multiline program in `exec()` or invent some elaborate lambda trick just to avoid indentation.
+I'd rather not embed a multiline program in `exec()` or invent some elaborate lambda trick just to avoid indentation. The simplest approach I've found is to stay in expression land.
 
-The simplest approach I've found is to stay in expression land.
+## The mental model: think about the result first
 
-Consider this ordinary Python code:
+This takes a bit of getting used to if I'm accustomed to procedural programming. In that style, I tend to think in terms of instructions: initialise a variable, loop over the input, check a condition, modify a variable, repeat.
+
+For example, to count the lines containing `ERROR`:
 
 ```python
 import sys
@@ -64,21 +66,89 @@ for line in sys.stdin:
 print(count)
 ```
 
-The operation is really just a sum.
+Instead of asking how to put each of those instructions on one line, I'd take a step back. What do I actually want?
+
+An integer: the sum of one for every matching line.
 
 ```bash
-python3 -c 'import sys; print(sum("ERROR" in line for line in sys.stdin))' < app.log
+python3 -c 'import sys; print(sum(1 for line in sys.stdin if "ERROR" in line))' < app.log
 ```
 
-Of course, `grep -c ERROR app.log` is shorter here. The point is how naturally Python expresses the loop, the condition and the aggregation without needing an indented block.
+Of course, `grep -c ERROR app.log` is shorter. The important part is that I stopped thinking about maintaining a counter. I described the value I wanted instead.
 
-I tend to think of these commands as small data pipelines:
+### Build a pipeline of values
+
+I usually break the problem into these questions:
+
+1. What kind of result do I want: a collection, a number, a boolean or perhaps the first matching item?
+2. Where does the data come from?
+3. What needs to be transformed or filtered?
+4. How do I combine the remaining values into the result?
+
+Here's a small example with latency values read as strings. I want the ones that are at least 100 ms.
+
+```python
+latencies = ["40", "120", "300"]
+
+slow = []
+for value in latencies:
+    ms = int(value)
+    if ms >= 100:
+        slow.append(ms)
+```
+
+I could describe the same operation as a pipeline:
 
 ```text
-read -> filter -> transform -> aggregate -> output
+strings -> convert to integers -> keep values >= 100 -> collect
 ```
 
-The import and assignment statements are fine. It's the processing in between that I'd try to keep expression-oriented. The examples below assume Python 3.9 or newer and a Bash-like shell.
+```python
+slow = [ms for ms in map(int, latencies) if ms >= 100]
+# [120, 300]
+```
+
+When reading that comprehension, I start with the `for` clause, then the `if` condition, and finally the expression on the left: for each converted number, if it is at least 100, give me that number. The clauses follow much the same order as the original loop.
+
+Now suppose I don't actually need the list. I want a count, the total latency of the slow requests, or just to know if any request was slow.
+
+```python
+sum(1 for ms in map(int, latencies) if ms >= 100)  # 2
+sum(ms for ms in map(int, latencies) if ms >= 100)  # 420
+any(ms >= 100 for ms in map(int, latencies))       # True
+all(ms < 100 for ms in map(int, latencies))        # False
+```
+
+The input, transformation and condition hardly change. I just choose a different operation to consume the generated values. There's no intermediate list needed for any of these four results. Generators are consumed as I iterate over them, so I'd create a fresh one for each operation.
+
+That's the point where one-liners start to feel natural. Replace the list of strings with standard input, and I already have a shell command:
+
+```bash
+python3 -c 'import sys; print(sum(1 for ms in map(int, sys.stdin) if ms >= 100))' < latencies.txt
+```
+
+### Decide what you want to produce
+
+These are the patterns I reach for most often:
+
+| I want... | Use |
+| --- | --- |
+| To transform each value | `map()` or a comprehension |
+| To keep matching values | `filter()` or a comprehension with `if` |
+| A collection | List, set or dictionary comprehension |
+| A count or total | `sum()` with a generator expression |
+| The largest or smallest value | `max()` or `min()` |
+| The first match | `next()` with a filtered generator and a default |
+| Whether any or all values match | `any()` or `all()` |
+| Counts grouped by a key | `collections.Counter` |
+
+A simple distinction is worth remembering: `[x for x in values if condition]` filters items out, whereas `[a if condition else b for x in values]` chooses a value for every item. The latter is a conditional expression, not a filter.
+
+Occasionally I need a computed value both in a condition and in the result. An assignment expression (`:=`) can bind it once. I'd use it sparingly when a normal comprehension or `map()` won't express the operation as clearly.
+
+I am not trying to turn Python into a purely functional language. Imports, ordinary assignments and a final print or write are perfectly fine. I just want the data processing to produce values, rather than simulate a series of state changes. If the task is inherently about performing a series of actions with error handling and side effects, I'd go back to procedural code.
+
+The examples below assume Python 3.9 or newer and a Bash-like shell.
 
 ## Find the most active clients
 
