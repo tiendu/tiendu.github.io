@@ -14,7 +14,7 @@ urlSlug: "python-as-a-one-liner-language"
 pinned: false
 ---
 
-Suppose I'm looking at some logs on a Linux machine. I want to find out which services are reporting errors and how often. I'm going to run a command, look at the result and probably never need that exact command again.
+Suppose I'm looking at an access log on a Linux machine. I want to find out which clients are making the most requests. I'm going to run a command, look at the result and probably never need that exact command again.
 
 I could put together an `awk` program, pipe its output through `sort`, and be done with it. I could also write a small Python script.
 
@@ -80,39 +80,37 @@ read -> filter -> transform -> aggregate -> output
 
 The import and assignment statements are fine. It's the processing in between that I'd try to keep expression-oriented. The examples below assume Python 3.9 or newer and a Bash-like shell.
 
-## Count errors by service
+## Find the most active clients
 
-Suppose `app.log` consists of whitespace-separated records like these:
+Suppose the first field in each nonempty record of `access.log` is the client's IP address:
 
 ```text
-2026-12-30T10:00:00 INFO api started
-2026-12-30T10:00:01 ERROR worker timeout
-2026-12-30T10:00:02 ERROR api unavailable
-2026-12-30T10:00:03 ERROR worker timeout
+192.0.2.10 GET /health
+192.0.2.20 GET /
+192.0.2.10 GET /search
+192.0.2.10 GET /metrics
+192.0.2.20 GET /health
 ```
 
-An `awk` solution is straightforward:
+I want the five most frequent addresses. With Unix tools:
 
 ```bash
-awk 'NF >= 3 && $2 == "ERROR" {n[$3]++} END {for (s in n) print s, n[s]}' app.log | sort
+awk 'NF {print $1}' access.log | sort | uniq -c | sort -nr | head -n 5
 ```
 
 With Python:
 
 ```bash
-python3 -c 'import sys; from collections import Counter; n = Counter(p[2] for line in sys.stdin if len(p := line.split()) >= 3 and p[1] == "ERROR"); sys.stdout.writelines(f"{s} {c}\n" for s,c in sorted(n.items()))' < app.log
+python3 -c 'import sys; from collections import Counter; print(Counter(x.split()[0] for x in sys.stdin if x.strip()).most_common(5))' < access.log
 ```
-
-Both produce:
 
 ```text
-api 1
-worker 2
+[('192.0.2.10', 3), ('192.0.2.20', 2)]
 ```
 
-The assignment expression (`:=`, or the walrus operator) lets me split a line once, check that it has enough fields and then access those fields. `Counter` consumes the generator and takes care of the counting.
+The result is formatted differently, but the counts are the same. The generator extracts the first field of each nonempty line. `Counter` takes care of counting occurrences, and `most_common(5)` gives me the five most frequent ones.
 
-I wouldn't argue that this is shorter than `awk`. But I can now reuse the same counter to ask for the five most common errors, turn it into JSON or combine it with other Python data.
+The nice thing about `Counter` is that I don't need to figure out how to do the counting each time. I can just change the values I'm feeding into it. If I need the result in JSON later, I already have a Python data structure.
 
 ## Calculate statistics from CSV
 
@@ -171,23 +169,45 @@ The two `for` clauses in the generator follow the two levels of nesting in the d
 
 I'd probably still use `jq` for this particular query. However, if I also need to compare yesterday and today's inventories using sets, make decisions based on IP addresses or combine the data with a local CSV file, it becomes quite convenient to be in Python already.
 
-## Find the largest files
+## Calculate the size of log files
 
-`find` is good at searching the filesystem. For example, to find regular files larger than 100 MiB:
-
-```bash
-find . -type f -size +104857600c -print
-```
-
-But what if I want the five largest files, with their sizes in MiB, rather than files above a fixed threshold?
+`find` is excellent for searching the filesystem. Suppose instead of listing files, I want to know how many bytes the `.log` files under the current directory add up to.
 
 ```bash
-python3 -c 'from pathlib import Path; from heapq import nlargest; import sys; top = nlargest(5, ((p.stat().st_size, str(p)) for p in Path(".").rglob("*") if not p.is_symlink() and p.is_file())); sys.stdout.writelines(f"{n/1024**2:.1f} MiB\t{p}\n" for n,p in top)'
+python3 -c 'from pathlib import Path; print(sum(p.stat().st_size for p in Path(".").rglob("*.log") if p.is_file()))'
 ```
 
-`pathlib` gives me path objects rather than just strings. I deliberately skip symbolic links and use logical file size, not allocated disk space. `nlargest` keeps the five largest entries without sorting the entire collection.
+`pathlib` gives me path objects. I can search, inspect their metadata and do arithmetic without converting the output of another program back into numbers.
 
-This is an inspection command for a readable tree, not a production filesystem scanner. Files can disappear while the command runs, permissions can get in the way, and filenames containing newlines make the output ambiguous. If any of those matter, I'd write a proper script.
+This sums logical file sizes in bytes, not allocated disk space. It follows symbolic links that point to regular files and counts matching paths, not unique inodes. It assumes a readable tree that doesn't change during inspection. For disk usage, I'd still reach for `du`.
+
+## Convert timestamps
+
+Logs and APIs often use Unix timestamps. Given a timestamp in seconds, what time was that in UTC?
+
+```bash
+python3 -c 'import datetime as d,sys; print(d.datetime.fromtimestamp(int(sys.argv[1]), d.timezone.utc))' 1700000000
+```
+
+```text
+2023-11-14 22:13:20+00:00
+```
+
+I don't need to reach for different `date` flags on Linux and macOS. The same `datetime` objects are also useful when I need to compare timestamps or calculate durations in a longer script.
+
+## Parse a URL
+
+Suppose I want just the hostname from an endpoint, without the scheme, port or path.
+
+```bash
+python3 -c 'import sys; from urllib.parse import urlsplit; print(urlsplit(sys.argv[1]).hostname)' https://example.com:8443/api
+```
+
+```text
+example.com
+```
+
+Given a well-formed absolute URL, I can use the existing parser instead of trying to derive the right sequence of `cut` operations or write a regular expression that handles every variation. It also understands things like bracketed IPv6 addresses and query strings.
 
 ## Check IP addresses
 
@@ -199,7 +219,19 @@ python3 -c 'import ipaddress as ip,sys; net = ip.ip_network(sys.argv[1]); sys.st
 
 There's no need to construct a regular expression for the subnet or split an address into octets. The `ipaddress` module already understands addresses and networks. Malformed input raises an error, which is what I want when inspecting an inventory that's supposed to be valid.
 
-Also notice how the subnet is passed as a command-line argument rather than interpolated into the Python source.
+The assignment expression (`:=`, or the walrus operator) lets me strip each line once and use the result for both the membership check and the output.
+
+What if I'm about to allocate a subnet and need to check whether it overlaps an existing one?
+
+```bash
+python3 -c 'import ipaddress as ip,sys; print(ip.ip_network(sys.argv[1]).overlaps(ip.ip_network(sys.argv[2])))' 10.0.0.0/16 10.0.1.0/24
+```
+
+```text
+True
+```
+
+This is the sort of operation for which I would reach for Python first. There is no need to work out the binary arithmetic myself. In both examples, the networks are passed as arguments, not interpolated into the Python source.
 
 ## Validate before doing something
 
@@ -214,6 +246,32 @@ python3 -c 'import os,sys; sys.exit(0 if all(os.getenv(k) for k in sys.argv[1:])
 This can go straight into a shell conditional or a Makefile recipe. `all()` stops as soon as it finds a false condition; `any()` stops at the first true one. Neither requires me to collect all the results first.
 
 For a fixed pair of variables, a shell test such as `[[ -n $AWS_REGION && -n $ENVIRONMENT ]]` would be perfectly fine in Bash (with those variables defined, or nounset disabled). Python is more interesting when the validation includes structured data or more varied conditions.
+
+## A small standard library toolbox
+
+The more of the standard library I know, the less often I need to search for another command or reinvent an operation.
+
+| I need to... | Module |
+| --- | --- |
+| Match text patterns | `re` |
+| Count occurrences | `collections` |
+| Calculate statistics | `statistics` |
+| Inspect or manipulate files | `pathlib`, `shutil` |
+| Parse structured data | `csv`, `json` |
+| Parse dates and calculate durations | `datetime` |
+| Compute checksums | `hashlib` |
+| Encode or decode Base64 | `base64` |
+| Parse URLs | `urllib.parse` |
+| Work with IP addresses and subnets | `ipaddress` |
+| Resolve hostnames or open connections | `socket` |
+| Query a local database | `sqlite3` |
+| Compress or decompress files | `gzip`, `zipfile` |
+
+These are the same modules I'd use in a regular Python program. Some, such as `json.tool`, can even run directly with `python3 -m` without writing an expression:
+
+```bash
+python3 -m json.tool < instances.json
+```
 
 ## When to stop
 
