@@ -127,26 +127,19 @@ That's the point where one-liners start to feel natural. Replace the list of str
 python3 -c 'import sys; print(sum(1 for ms in map(int, sys.stdin) if ms >= 100))' < latencies.txt
 ```
 
-### Decide what you want to produce
+### Learn a small set of patterns
 
-These are the patterns I reach for most often:
+These are the patterns I'd learn first:
 
-| I want... | Use |
+| I want to... | Use |
 | --- | --- |
-| To transform each value | `map()` or a comprehension |
-| To keep matching values | `filter()` or a comprehension with `if` |
-| A collection | List, set or dictionary comprehension |
-| A count or total | `sum()` with a generator expression |
-| The largest or smallest value | `max()` or `min()` |
-| The first match | `next()` with a filtered generator and a default |
-| Whether any or all values match | `any()` or `all()` |
-| Counts grouped by a key | `collections.Counter` |
+| Transform or filter values | `map()`, comprehensions, generator expressions |
+| Aggregate values | `sum()`, `min()`, `max()` |
+| Check conditions | `any()`, `all()` |
 
-A simple distinction is worth remembering: `[x for x in values if condition]` filters items out, whereas `[a if condition else b for x in values]` chooses a value for every item. The latter is a conditional expression, not a filter.
+Learn these well, then combine them. I can look up a more specialised operation in the standard library when a particular task calls for it.
 
-Occasionally I need a computed value both in a condition and in the result. An assignment expression (`:=`) can bind it once. I'd use it sparingly when a normal comprehension or `map()` won't express the operation as clearly.
-
-I am not trying to turn Python into a purely functional language. Imports, ordinary assignments and a final print or write are perfectly fine. I just want the data processing to produce values, rather than simulate a series of state changes. If the task is inherently about performing a series of actions with error handling and side effects, I'd go back to procedural code.
+I am not trying to turn Python into a purely functional language. Imports, ordinary assignments and a final print or write are perfectly fine. If a task is about performing a series of actions with error handling and side effects, I'd go back to procedural code.
 
 The examples below assume Python 3.9 or newer and a Bash-like shell.
 
@@ -279,19 +272,9 @@ example.com
 
 Given a well-formed absolute URL, I can use the existing parser instead of trying to derive the right sequence of `cut` operations or write a regular expression that handles every variation. It also understands things like bracketed IPv6 addresses and query strings.
 
-## Check IP addresses
+## Check subnet overlap
 
-Here's a small example where a general-purpose standard library is useful. Suppose `addresses.txt` contains one valid IPv4 or IPv6 address per line, and I'd like to print the addresses belonging to a particular subnet.
-
-```bash
-python3 -c 'import ipaddress as ip,sys; net = ip.ip_network(sys.argv[1]); sys.stdout.writelines(s + "\n" for line in sys.stdin if ip.ip_address(s := line.strip()) in net)' 10.20.30.0/24 < addresses.txt
-```
-
-There's no need to construct a regular expression for the subnet or split an address into octets. The `ipaddress` module already understands addresses and networks. Malformed input raises an error, which is what I want when inspecting an inventory that's supposed to be valid.
-
-The assignment expression (`:=`, or the walrus operator) lets me strip each line once and use the result for both the membership check and the output.
-
-What if I'm about to allocate a subnet and need to check whether it overlaps an existing one?
+Suppose I'm about to allocate a subnet and need to know whether it overlaps an existing one.
 
 ```bash
 python3 -c 'import ipaddress as ip,sys; print(ip.ip_network(sys.argv[1]).overlaps(ip.ip_network(sys.argv[2])))' 10.0.0.0/16 10.0.1.0/24
@@ -301,7 +284,7 @@ python3 -c 'import ipaddress as ip,sys; print(ip.ip_network(sys.argv[1]).overlap
 True
 ```
 
-This is the sort of operation for which I would reach for Python first. There is no need to work out the binary arithmetic myself. In both examples, the networks are passed as arguments, not interpolated into the Python source.
+This is the sort of operation for which I'd reach for Python first. The standard library already understands addresses and networks, so I don't need to work out the binary arithmetic myself. The networks are passed as arguments, not interpolated into Python source.
 
 ## Validate before doing something
 
